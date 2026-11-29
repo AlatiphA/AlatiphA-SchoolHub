@@ -18,9 +18,11 @@ test('school profile replaces stale teacher defaults while head teacher edits re
  assert.equal(saved.currentYear,teacher?'2026/2027':'');
  }
 });
-test('Grades is reachable from the teacher bottom navigation',()=>{
- const ctx={isHeadTeacher:()=>false};vm.createContext(ctx);vm.runInContext(fn('floatingPillItems')+'\nglobalThis.items=floatingPillItems();',ctx);
+test('the bottom navigation offers Grades and Profile without a Fees shortcut',()=>{
+ const ctx={};vm.createContext(ctx);vm.runInContext(fn('floatingPillItems')+'\nglobalThis.items=floatingPillItems();',ctx);
  assert(ctx.items.some(x=>x.view==='grades'));
+ assert(ctx.items.some(x=>x.view==='profile'&&x.label==='Profile'));
+ assert(!ctx.items.some(x=>x.view==='fees'));
 });
 
 test('fresh-device defaults do not override the cloud but real Setup edits survive',()=>{
