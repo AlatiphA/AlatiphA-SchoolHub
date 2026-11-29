@@ -22,11 +22,11 @@ function fixture(){
   vm.runInContext(section("document.getElementById('generateAllBtn').addEventListener", '/* ---------- CSV export'),ctx);
   return {ctx,button,batch,list,calls,alerts};
 }
-test('a KG pupil with no saved scores shows no results and no false zero average',()=>{
+test('a KG pupil with no complete scores shows no false zero average',()=>{
   const f=fixture();
   f.ctx.computeClassResults=()=>[{student:{id:'pupil',name:'Example Pupil'},entries:[],subjectCount:4,avg:0}];
   f.ctx.renderReportsStudentList();
-  assert.match(f.list.rows[0].innerHTML,/0 of 4 subject\(s\) · Avg — · No results entered/);
+  assert.match(f.list.rows[0].innerHTML,/0 of 4 subject\(s\) · Avg — · No complete results yet/);
   assert.doesNotMatch(f.list.rows[0].innerHTML,/Avg 0\.0|Incomplete results/);
 });
 test('individual report button passes the current academic year and reaches PDF generation',async()=>{
