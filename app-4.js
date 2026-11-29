@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.139';
+const APP_VERSION = '40.1.140';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -8503,7 +8503,7 @@ function renderReportsStudentList() {
     li.className = 'report-student-row';
     li.innerHTML = `<div class="report-student-info"><strong>${escapeHtml(r.student.name)}</strong>
         <label class="report-share-select"><input type="checkbox" class="report-share-check" data-id="${escapeHtml(String(r.student.id))}" ${reportShareSelection.has(String(r.student.id)) ? 'checked' : ''}> Add to sharing list</label>
-        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.avg.toFixed(1)}${r.entries.length<r.subjectCount?' · Incomplete results':''}</div></div>
+        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.entries.length ? r.avg.toFixed(1) : '—'}${r.entries.length ? (r.entries.length < r.subjectCount ? ' · Incomplete results' : '') : ' · No results entered'}</div></div>
       <div class="actions report-student-actions">
         <button class="gen" data-id="${r.student.id}">Generate PDF</button>
         <button class="share" data-id="${r.student.id}">Share summary</button>
@@ -8842,7 +8842,7 @@ function renderHistoryBody() {
   results.forEach(r => {
     const li = document.createElement('li');
     li.innerHTML = `<div><strong>${escapeHtml(r.student.name)}</strong>
-        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.avg.toFixed(1)}${r.entries.length<r.subjectCount?' · Incomplete results':''} · Position ${r.position ? ordinal(r.position) : '-'}</div></div>
+        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.entries.length ? r.avg.toFixed(1) : '—'}${r.entries.length ? (r.entries.length < r.subjectCount ? ' · Incomplete results' : '') : ' · No results entered'} · Position ${r.position ? ordinal(r.position) : '-'}</div></div>
       ${canPrintClassReports(classId)?`<div class="actions"><button class="gen" data-id="${r.student.id}">PDF</button></div>`:''}`;
     list.appendChild(li);
   });

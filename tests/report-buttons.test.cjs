@@ -7,7 +7,7 @@ function fixture(){
   const calls=[],alerts=[];
   const button={dataset:{id:'pupil'},textContent:'Generate PDF',disabled:false,addEventListener(_,fn){this.click=fn;}};
   const batch={classList:{toggle(){}},textContent:'Generate class PDF',addEventListener(_,fn){this.click=()=>fn({currentTarget:this});}};
-  const list={innerHTML:'',appendChild(){},querySelectorAll:selector=>selector==='.gen'?[button]:[]};
+  const list={innerHTML:'',rows:[],appendChild(row){this.rows.push(row);},querySelectorAll:selector=>selector==='.gen'?[button]:[]};
   const settings={currentYear:'2026/2027',currentTerm:'Term 1'};
   const result={student:{id:'pupil',name:'Example Pupil'},entries:[{}],avg:70};
   const ctx={hasSchoolBillingAccount:()=>false,console,alert:msg=>alerts.push(msg),renderReportCreditStatus(){},isHeadTeacher:()=>false,canAccessClass:()=>true,canPrintClassReports:()=>true,
@@ -20,8 +20,15 @@ function fixture(){
   vm.runInContext(section('async function runReportAction(', 'function reportUsesCredits('),ctx);
   vm.runInContext(section("let reportShareScope = ''", '// Opens a WhatsApp'),ctx);
   vm.runInContext(section("document.getElementById('generateAllBtn').addEventListener", '/* ---------- CSV export'),ctx);
-  return {ctx,button,batch,calls,alerts};
+  return {ctx,button,batch,list,calls,alerts};
 }
+test('a KG pupil with no saved scores shows no results and no false zero average',()=>{
+  const f=fixture();
+  f.ctx.computeClassResults=()=>[{student:{id:'pupil',name:'Example Pupil'},entries:[],subjectCount:4,avg:0}];
+  f.ctx.renderReportsStudentList();
+  assert.match(f.list.rows[0].innerHTML,/0 of 4 subject\(s\) · Avg — · No results entered/);
+  assert.doesNotMatch(f.list.rows[0].innerHTML,/Avg 0\.0|Incomplete results/);
+});
 test('individual report button passes the current academic year and reaches PDF generation',async()=>{
   const f=fixture();f.ctx.renderReportsStudentList();await f.button.click();
   assert.equal(f.calls[0][0],'single');assert.equal(f.calls[0][3],1);assert.deepEqual(f.alerts,[]);
