@@ -518,7 +518,7 @@
     <div class="class-add-toolbar">
       <div>
         <strong>Add Class</strong>
-        <p class="hint">Create a class only when needed. You can assign a Class Teacher when adding or editing it.</p>
+        <p class="hint">Choose Nursery/KG, Primary or JHS, then set the subjects for that class and assign a Class Teacher.</p>
       </div>
       <button type="button" id="toggleAddClassBtn" class="class-toggle-btn" aria-expanded="false">Expand</button>
     </div>
@@ -527,6 +527,10 @@
       <label>Class Teacher
         <select id="newClassTeacherSelect"></select>
       </label>
+      <label>School level
+        <select id="newClassLevel"><option value="primary">Primary</option><option value="early-years">Nursery / Kindergarten</option><option value="jhs">JHS</option></select>
+      </label>
+      <div id="newClassSubjectChoices" class="class-subject-choices"></div>
       <button id="addClassBtn" class="btn-primary">Add Class</button>
       <button type="button" id="closeAddClassBtn" data-close-form="addClassForm" data-form-toggle="toggleAddClassBtn" data-dismiss-ui>Close</button>
     </div>
@@ -643,7 +647,7 @@
     </div>
     <div class="subject-order-toolbar">
       <button id="toggleSubjectArrangeBtn" class="btn-text" type="button">Arrange Order</button>
-      <span id="subjectOrderHint" class="hint">Aggregate uses the first 4 subjects in this order, plus the 2 best grades from the remaining subjects.</span>
+      <span id="subjectOrderHint" class="hint">Primary and JHS aggregate uses the first 4 selected subjects, plus the 2 best remaining grades. Nursery/KG uses its four subjects.</span>
     </div>
     <ul id="subjectList" class="list"></ul>
     <p class="hint">Leave both scores blank for a subject a student does not take — it will be skipped on their report.</p>
@@ -1092,9 +1096,10 @@
 
       <section class="inline-doc-section">
         <h2>Grades, remarks &amp; reports</h2>
+        <details><summary>How do I set Nursery/KG or JHS subjects?</summary><div class="inline-doc-answer"><p>A Head Teacher opens <strong>Classes → Add Class</strong> or edits a class and chooses its school level. Nursery/KG starts with Literacy, Numeracy, Creative Arts and Our World, Our People; SchoolHub adds missing names when the class is saved. For JHS, tick the subjects that class studies from the school's Subjects list. Primary can also select its own subjects. Add a new subject in <strong>Subjects</strong> first if it is missing, then assign it to the appropriate Teachers in <strong>Manage Teachers</strong>. Earlier term subject selections remain attached to those reports.</p></div></details>
         <details><summary>How do I enter grades?</summary><div class="inline-doc-answer"><p>Open <strong>Grades</strong>, choose a class, enter the required scores and save the grade sheet. Wide grade tables can scroll horizontally when many subjects are present and score inputs support full three-digit values.</p></div></details>
         <details><summary>How do reports work?</summary><div class="inline-doc-answer"><p>Add grades and remarks, then open <strong>Reports</strong>. Select the class/student and generate the available report. Themes can be previewed where enabled. Complete the subject results before issuing a final report; incomplete results can affect the subjects shown and aggregate.</p></div></details>
-        <details><summary>Why is the aggregate a dash, or why are fewer subjects shown?</summary><div class="inline-doc-answer"><p>An aggregate is not calculated when fewer than <strong>six subject results are complete</strong>; the report shows a dash and no aggregate-based class position. Only completed results available for that report are listed. When results are missing, the report explains the subjects shown and the dash near the footer. Ask the school for clarification or an updated report.</p></div></details>
+        <details><summary>Why is the aggregate a dash, or why are fewer subjects shown?</summary><div class="inline-doc-answer"><p>Primary and JHS need <strong>six complete subject results</strong> for an aggregate; Nursery/KG needs its <strong>four selected subjects</strong>. An incomplete set shows a dash and no aggregate-based class position. Only completed results are listed. The report explains missing results near the footer.</p></div></details>
         <details><summary>Why is Billing &amp; Credits sometimes unavailable?</summary><div class="inline-doc-answer"><p>Head Teachers select a school package in Billing &amp; Credits, pay by MoMo and submit the transaction ID. The SchoolHub owner verifies the received payment before activating a licence or adding credits. Pending requests do not activate access. Test balances remain separate.</p></div></details>
       </section>
 
@@ -1399,7 +1404,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.138</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.139</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

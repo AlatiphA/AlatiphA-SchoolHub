@@ -223,7 +223,8 @@ function register({ onCall, HttpsError, db, admin }) {
       school.collection('classes').get(),
       school.collection('subjects').get()
     ]);
-    const classes = new Map(classSnap.docs.map(doc => [doc.id, String(doc.data()?.name || '')]));
+    const classRecords = new Map(classSnap.docs.map(doc => [doc.id, doc.data() || {}]));
+    const classes = new Map([...classRecords].map(([id, row]) => [id, String(row.name || '')]));
     const subjects = new Map(subjectSnap.docs.map(doc => [doc.id, String(doc.data()?.name || doc.id)]));
     const students = studentSnaps.flatMap((doc, i) => doc.exists
       ? [linkedStudent(doc.data() || {}, studentIds[i], classes.get(doc.data()?.classId))] : []);
@@ -274,7 +275,12 @@ function register({ onCall, HttpsError, db, admin }) {
           if (String(row.classId || '') !== pupil.classId || !entries[pupil.id] || typeof entries[pupil.id] !== 'object') continue;
           if (kind === 'grades') {
             const scores = entries[pupil.id];
-            const subjectsForPupil = Object.entries(scores).map(([subjectId, mark]) => ({
+            const classRecord = classRecords.get(pupil.classId) || {};
+            const period = classRecord.subjectSets?.[encodeURIComponent(term + '__' + recordYear)];
+            const selectedIds = Array.isArray(period?.ids) ? period.ids
+              : term === currentTerm && recordYear === year && Array.isArray(classRecord.subjectIds) ? classRecord.subjectIds : null;
+            const allowed = selectedIds ? new Set(selectedIds) : null;
+            const subjectsForPupil = Object.entries(scores).filter(([subjectId]) => !allowed || allowed.has(subjectId)).map(([subjectId, mark]) => ({
               subject: String(subjects.get(subjectId) || subjectId).slice(0, 120),
               classScore: Number.isFinite(Number(mark?.c)) ? Number(mark.c) : null,
               examScore: Number.isFinite(Number(mark?.e)) ? Number(mark.e) : null

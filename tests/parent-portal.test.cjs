@@ -181,6 +181,20 @@ test('parent data is restricted to linked learners and returns only safe attenda
   );
 });
 
+test('parent grades show only the subjects selected for that class and term', async () => {
+  const f = fixture();
+  f.records.get('schools/school1/classes/class1').subjectIds = ['math'];
+  f.records.get('schools/school1/classes/class1').subjectSets = {
+    [encodeURIComponent('Term 1__2026-2027')]: { level: 'early-years', ids: ['math'] }
+  };
+  f.records.get('schools/school1/grades/class1__Term 1__2026-2027').entries.pupil1.extra = { e: 95 };
+  f.records.set('schools/school1/subjects/extra', { name: 'Unselected subject' });
+  const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
+  await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
+  const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
+  assert.deepEqual(result.grades[0].subjects.map(item => item.subject), ['Mathematics']);
+});
+
 test('Head Teacher can inspect linked parents and revoke the last learner link', async () => {
   const f = fixture();
   const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));

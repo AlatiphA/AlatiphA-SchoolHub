@@ -28,7 +28,8 @@ const required = [
   'Save draft &amp; add another',
   'Saved request drafts',
   'Waiting to reconnect',
-  'six subject results are complete',
+  'six complete subject results',
+  'four selected subjects',
   '15 seconds',
   'My Details and stock request drafts are not submitted automatically'
 
