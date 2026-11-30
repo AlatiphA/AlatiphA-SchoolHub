@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.143';
+const APP_VERSION = '40.1.145';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -4130,8 +4130,8 @@ async function showStudentDetails(studentId) {
   const syncStatus = syncProblem ? 'A learner or class-result change needs attention in Sync Center. Saved changes remain on this device.'
     : pendingWork ? 'A learner or class-result change is saved on this device; waiting for cloud confirmation.'
     : 'No local learner or class-result changes waiting to sync.';
-  const contactStatus = st.parentEmail ? 'Parent email saved. Check invitation and published PDF status in Parent Portal.'
-    : 'Add a Parent/Guardian Email to prepare invitations and direct report email.';
+  const contactStatus = st.parentEmail ? `Email: ${st.parentEmail}.` : 'Email missing: Add a Parent/Guardian Email for direct report email and invitations.';
+  const phoneStatus = st.parentPhone ? `Phone: ${st.parentPhone}.` : 'Phone missing: add a Parent/Guardian phone for WhatsApp sharing.';
 
   const rows = [
     ['Full name', st.name || '—'],
@@ -4171,7 +4171,32 @@ async function showStudentDetails(studentId) {
       ? `<div class="student-detail-photo-wrap"><img src="${escapeHtml(photo)}" alt="Student photo" class="student-detail-photo"></div>`
       : '') +
     rows.map(([label, value]) => `<div class="staff-detail-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('') +
-    `<section class="learner-journey" aria-label="Learner progress"><h3>Next steps for this learner</h3><p><strong>Results:</strong> ${escapeHtml(scoreStatus)}</p><p><strong>Sync:</strong> ${escapeHtml(syncStatus)}</p>${isHeadTeacher() ? `<p><strong>Parent access:</strong> ${escapeHtml(contactStatus)}</p>` : ''}<div class="student-detail-links"><button type="button" class="btn-secondary" data-student-grades>Open Grades</button>${canReviewReport ? '<button type="button" class="btn-secondary" data-student-report>Open Reports</button>' : ''}${isHeadTeacher() ? '<button type="button" class="btn-secondary" data-student-communication>Message parent</button><button type="button" class="btn-secondary" data-student-portal>Parent Portal</button>' : ''}${pendingWork ? '<button type="button" class="btn-secondary" data-student-sync>Open Sync Center</button>' : ''}</div></section>`;
+    `<section class="learner-journey" aria-label="Learner progress"><h3>Learner journey</h3><p><strong>Report readiness:</strong> ${escapeHtml(scoreStatus)}</p><p><strong>Sync:</strong> ${escapeHtml(syncStatus)}</p>${isHeadTeacher() ? `<p><strong>Contact:</strong> ${escapeHtml(contactStatus)} ${escapeHtml(phoneStatus)}</p><div data-learner-cloud-status role="status" aria-live="polite">Checking parent link and communication history…</div>` : ''}<div class="student-detail-links"><button type="button" class="btn-secondary" data-student-grades>Open Grades</button>${canReviewReport ? '<button type="button" class="btn-secondary" data-student-report>Open Reports</button>' : ''}${isHeadTeacher() ? '<button type="button" class="btn-secondary" data-student-communication>Message parent</button><button type="button" class="btn-secondary" data-student-portal>Parent Portal</button>' : ''}${pendingWork ? '<button type="button" class="btn-secondary" data-student-sync>Open Sync Center</button>' : ''}</div></section>`;
+  if (isHeadTeacher()) {
+    const cloudStatus = content.querySelector('[data-learner-cloud-status]');
+    if (cloudStatus && currentSchoolId && typeof firebase !== 'undefined') {
+      const responseSchoolId = currentSchoolId;
+      firebase.functions().httpsCallable('getLearnerJourneyStatus')({ expectedSchoolId: currentSchoolId, studentId: st.id })
+        .then(response => {
+          if (!cloudStatus.isConnected || currentSchoolId !== responseSchoolId) return;
+          const data = response.data || {};
+          const linked = data.linkedParents || [];
+          const invites = data.invitations || [];
+          const published = data.publishedReports || [];
+          const emails = data.emailHistory || [];
+          const currentReport = published.find(item => item.term === settings.currentTerm && item.year === settings.currentYear);
+          const parentText = linked.length ? `Linked: ${linked.map(item => item.email).join(', ')}`
+            : invites.length ? `Invitation awaiting parent sign-in: ${invites.map(item => item.email).join(', ')}` : 'No parent account linked or active invitation.';
+          const history = emails.length ? emails.slice(0, 5).map(item => {
+            const date = item.at ? new Date(item.at).toLocaleDateString() : 'Date unavailable';
+            const state = item.state === 'accepted' ? 'Email accepted by mail server' : item.state === 'needs-review' ? 'Email needs review' : 'Email send started';
+            return `<li>${escapeHtml(date)} · ${escapeHtml(state)} · ${escapeHtml(item.recipient)}</li>`;
+          }).join('') : '<li>No direct report email attempts recorded.</li>';
+          cloudStatus.innerHTML = `<p><strong>Parent Portal:</strong> ${escapeHtml(parentText)}</p><p><strong>Current report PDF:</strong> ${currentReport ? 'Published; linked parents can open it' : 'Not published for this term'}</p><strong>Communication history:</strong><ul>${history}</ul><p class="hint">Email history shows SchoolHub direct report emails only. Email and WhatsApp drafts opened in another app cannot be confirmed here.</p>`;
+        })
+        .catch(() => { if (cloudStatus.isConnected) cloudStatus.textContent = 'Could not load parent links and communication history. Reconnect and reopen this learner.'; });
+    }
+  }
   const openLearnerRow = (view, selector, render) => {
     closeStudentDetails();
     showView(view);
@@ -9966,7 +9991,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'preparedReportTitle');
-  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
+  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><div class="learner-journey" data-report-readiness hidden></div><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
   overlay.querySelector('.prepared-report-name').textContent = filename;
   const download = overlay.querySelector('[data-report-download]');
   const shareButton = overlay.querySelector('[data-report-share]');
@@ -9982,6 +10007,10 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   overlay.querySelector('[data-report-open]').href = url;
   if (reportContext && currentSchoolId && canPrintClassReports(reportContext.classId)) {
     const savedRecipient = String(reportContext.parentEmail || '').trim().toLowerCase();
+    const missingSubjects = Array.isArray(reportContext.missingSubjects) ? reportContext.missingSubjects : [];
+    const readiness = overlay.querySelector('[data-report-readiness]');
+    readiness.hidden = false;
+    readiness.innerHTML = `<strong>Check before sending</strong><p>${missingSubjects.length ? `Missing scores: ${escapeHtml(missingSubjects.join(', '))}. The PDF is incomplete.` : 'All selected subject scores are present.'}</p><p>${savedRecipient ? `Saved parent email: ${escapeHtml(savedRecipient)}` : 'Parent email missing. Add it in Students to send directly.'}</p><p>${reportContext.parentPhone ? `Saved parent phone: ${escapeHtml(reportContext.parentPhone)}` : 'Parent phone missing. Add it in Students to share through WhatsApp.'}</p>`;
     const requestedRecipient = deliveryOptions?.channel === 'email' ? String(deliveryOptions.recipient || '').trim().toLowerCase() : savedRecipient;
     const subject = String(deliveryOptions?.subject || `${reportContext.studentName}'s ${reportContext.term} ${reportContext.year} report card`);
     const message = String(deliveryOptions?.channel === 'email' ? deliveryOptions.text :
@@ -10028,7 +10057,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     });
     emailButton.addEventListener('click', async () => {
       if (!publishedReportId || !mailStatus?.configured) return;
-      if (!confirm(`Send this published PDF from ${mailStatus.from} to ${savedRecipient}?\n\nSubject: ${subject}\n\n${message}`)) return;
+      if (!confirm(`Send this published PDF from ${mailStatus.from} to ${savedRecipient}?${missingSubjects.length ? `\n\nWarning: missing scores for ${missingSubjects.join(', ')}. This report is incomplete.` : ''}\n\nSubject: ${subject}\n\n${message}`)) return;
       emailButton.disabled = true;
       emailButton.textContent = 'Sending…';
       publishStatus.textContent = 'Sending the PDF to the saved parent email…';
@@ -10203,7 +10232,8 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
   const reportStudent = typeof reportShareStudent === 'function' ? reportShareStudent(result) : result.student;
   return await downloadGeneratedReport(doc, `${result.student.name.replace(/\s+/g, '_')}_report.pdf`, 1, reportUsesCredits(settings) ? 'paid' : 'bw-single', classInfo?.id||result.student.classId, shareOptions,
     { schoolId: typeof currentSchoolId === 'undefined' ? '' : currentSchoolId, studentId: result.student.id, studentName: result.student.name, classId: classInfo?.id || result.student.classId,
-      term: settings.currentTerm, year: settings.currentYear, parentEmail: reportStudent.parentEmail || '',
+      term: settings.currentTerm, year: settings.currentYear, parentEmail: reportStudent.parentEmail || '', parentPhone: reportStudent.parentPhone || '',
+      missingSubjects: reportSubjectsForClass(classInfo?.id || result.student.classId, settings.currentTerm, settings.currentYear).filter(subject => !result.entries.some(entry => entry.subject?.id === subject.id)).map(subject => subject.name),
       guardianName: reportStudent.guardianName || '', schoolName: settings.schoolName || 'School' });
   } finally { reportGenerationBusy = false; }
 }

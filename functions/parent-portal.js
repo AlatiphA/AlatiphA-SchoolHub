@@ -357,6 +357,35 @@ function register({ onCall, HttpsError, db, admin }) {
     return { parents: linkedParents.filter(Boolean).sort((a, b) => a.email.localeCompare(b.email)) };
   });
 
+  const getLearnerJourneyStatus = call(async req => {
+    const user = await headTeacher(req);
+    const studentId = req.data?.studentId;
+    if (!recordIdValid(studentId)) fail('invalid-argument', 'Choose a learner.');
+    const school = schoolRef(user.schoolId);
+    const studentSnap = await school.collection('students').doc(studentId).get();
+    if (!studentSnap.exists || studentSnap.data()?.isActive === false) fail('not-found', 'The active learner was not found.');
+    const [linksSnap, invitesSnap, reportsSnap, sendsSnap] = await Promise.all([
+      school.collection('parentPortalAccess').where('studentIds', 'array-contains', studentId).limit(20).get(),
+      school.collection('parentPortalInvites').where('studentId', '==', studentId).limit(30).get(),
+      school.collection('publishedReports').where('studentId', '==', studentId).limit(30).get(),
+      school.collection('reportEmailSends').where('studentId', '==', studentId).limit(30).get()
+    ]);
+    const linkedUids = linksSnap.docs.filter(doc => Array.isArray(doc.data()?.studentIds) && doc.data().studentIds.includes(studentId)).map(doc => doc.id);
+    const accountSnaps = await Promise.all(linkedUids.map(uid => db.collection('users').doc(uid).get()));
+    const linkedParents = accountSnaps.flatMap(snap => snap.exists && snap.data()?.status === 'active' && snap.data()?.schoolId === user.schoolId
+      ? [{ email: normalizeEmail(snap.data()?.email) }] : []);
+    const now = Date.now();
+    const invitations = invitesSnap.docs.map(doc => doc.data() || {}).filter(invite => invite.status === 'pending' && Number(invite.expiresAtMs || 0) > now)
+      .map(invite => ({ email: normalizeEmail(invite.email), expiresAtMs: Number(invite.expiresAtMs) }));
+    const timestamp = value => typeof value?.toMillis === 'function' ? value.toMillis() : null;
+    const publishedReports = reportsSnap.docs.map(doc => ({ term: String(doc.data()?.term || ''), year: String(doc.data()?.year || ''), at: timestamp(doc.data()?.publishedAt) }))
+      .sort((a, b) => (b.at || 0) - (a.at || 0));
+    const emailHistory = sendsSnap.docs.map(doc => ({ recipient: normalizeEmail(doc.data()?.recipient), state: String(doc.data()?.state || ''),
+      at: timestamp(doc.data()?.acceptedAt) || timestamp(doc.data()?.reviewedAt) || timestamp(doc.data()?.createdAt) }))
+      .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 10);
+    return { linkedParents, invitations, publishedReports, emailHistory };
+  });
+
   const revokeParentPortalLink = call(async req => {
     const user = await headTeacher(req);
     const parentUid = req.data?.parentUid;
@@ -383,7 +412,7 @@ function register({ onCall, HttpsError, db, admin }) {
     });
   });
 
-  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, revokeParentPortalLink, publishParentReportCard, getParentReportCard };
+  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, getLearnerJourneyStatus, revokeParentPortalLink, publishParentReportCard, getParentReportCard };
 }
 
 module.exports = { register };

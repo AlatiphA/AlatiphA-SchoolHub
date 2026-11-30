@@ -39,8 +39,8 @@ function fixture() {
     path,
     doc(id) { return doc(`${path}/${id}`); },
     where(field, op, value) {
-      assert.equal(op, '==');
-      return collection(path, [...filters, [field, value]], cap);
+      assert.ok(op === '==' || op === 'array-contains');
+      return collection(path, [...filters, [field, value, op]], cap);
     },
     limit(count) { return collection(path, filters, count); },
     async get() {
@@ -48,7 +48,8 @@ function fixture() {
       const docs = [...records.entries()]
         .filter(([key, value]) => key.startsWith(`${path}/`)
           && key.split('/').length === directChildDepth
-          && filters.every(([field, expected]) => value?.[field] === expected))
+          && filters.every(([field, expected, op]) => op === 'array-contains'
+            ? Array.isArray(value?.[field]) && value[field].includes(expected) : value?.[field] === expected))
         .slice(0, cap)
         .map(([key, value]) => ({ id: key.split('/').at(-1), exists: true, data: () => clone(value) }));
       return { docs };
@@ -124,6 +125,25 @@ test('approved report PDF is published only by an authorized school member and r
     error => error.code === 'permission-denied');
   await f.handlers.revokeParentPortalLink(f.headRequest({ parentUid: 'parent', studentId: 'pupil1' }));
   await assert.rejects(f.handlers.getParentReportCard(f.request('parent', 'parent@example.com', { reportId: result.reportId })),
+    error => error.code === 'permission-denied');
+});
+
+test('learner journey reveals only one school learner’s parent link and report communications to the Head Teacher', async () => {
+  const f = fixture();
+  const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
+  const pending = await f.handlers.getLearnerJourneyStatus(f.headRequest({ studentId: 'pupil1' }));
+  assert.equal(pending.invitations[0].email, 'parent@example.com');
+  assert.equal(pending.linkedParents.length, 0);
+  await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
+  f.records.set('schools/school1/publishedReports/report1', { studentId: 'pupil1', term: 'Term 1', year: '2026-2027' });
+  f.records.set('schools/school1/reportEmailSends/send1', { studentId: 'pupil1', recipient: 'parent@example.com', state: 'accepted' });
+  f.records.set('schools/school1/reportEmailSends/other', { studentId: 'pupil2', recipient: 'other@example.com', state: 'accepted' });
+  const status = await f.handlers.getLearnerJourneyStatus(f.headRequest({ studentId: 'pupil1' }));
+  assert.deepEqual(status.linkedParents, [{ email: 'parent@example.com' }]);
+  assert.equal(status.publishedReports.length, 1);
+  assert.equal(status.emailHistory.length, 1);
+  assert.equal(status.emailHistory[0].recipient, 'parent@example.com');
+  await assert.rejects(f.handlers.getLearnerJourneyStatus(f.request('teacher', 'teacher@example.com', { expectedSchoolId: 'school1', studentId: 'pupil1' })),
     error => error.code === 'permission-denied');
 });
 

@@ -9,6 +9,7 @@ function fixture({ theme = 'premium', failDraw = false, failOutput = false, enou
     window: { jspdf: { jsPDF: class { addPage() {} output() { if (failOutput) throw Error('serialization failed'); return {}; } } } },
     DB: { get: () => ({}) }, KEYS: { settings: 'settings' },
     getReportTheme: () => ({ id: theme }),
+    reportSubjectsForClass: () => [],
     ensureCreditsAvailable: async () => enough,
     consumeReportCredits: async (n, id, reportType) => { requests.push({ n, reportType }); if (reportType !== 'bw-single') deductions.push(n); },
     crypto: {randomUUID: () => 'test-generation-id'}, enforceGuestTrial: () => true, requireParentReportAccess:async()=>true,confirmParentReportCompleteness:()=>true, isActiveGuest: () => false,
