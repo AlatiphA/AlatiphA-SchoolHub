@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.142';
+const APP_VERSION = '40.1.143';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -4105,11 +4105,33 @@ document.getElementById('bulkAddStaffBtn').addEventListener('click', () => bulkA
 
 async function showStudentDetails(studentId) {
   const st = DB.get(KEYS.students, []).find(x => x.id === studentId);
-  if (!st) return;
+  if (!st || (isTeacher() && !canAccessClass(st.classId))) return;
   const classes = DB.get(KEYS.classes, []);
   const cls = classes.find(c => c.id === st.classId);
   const content = document.getElementById('studentDetailsContent');
   if (!content) return;
+  const settings = DB.get(KEYS.settings, {});
+  const periodReady = !!(settings.currentTerm && settings.currentYear && st.classId);
+  const canReviewReport = periodReady && canPrintClassReports(st.classId);
+  const gradeRecordId = periodReady ? gradeKey(st.classId, settings.currentTerm, settings.currentYear) : '';
+  const pendingStudent = dirtyIdsFor(KEYS.students).includes(st.id);
+  const pendingGrades = gradeRecordId && dirtyIdsFor(KEYS.grades).includes(gradeRecordId);
+  const pendingRemarks = gradeRecordId && dirtyIdsFor(KEYS.remarks).includes(gradeRecordId);
+  const pendingWork = pendingStudent || pendingGrades || pendingRemarks;
+  const syncProblem = (pendingStudent && syncErrors.has(KEYS.students)) || (pendingGrades && syncErrors.has(KEYS.grades)) || (pendingRemarks && syncErrors.has(KEYS.remarks));
+  const result = canReviewReport ? computeClassResults(st.classId, settings.currentTerm, settings.currentYear).find(row => row.student.id === st.id) : null;
+  const selectedSubjects = canReviewReport ? reportSubjectsForClass(st.classId, settings.currentTerm, settings.currentYear) : [];
+  const completeIds = new Set(result?.entries.map(entry => entry.subject.id) || []);
+  const missingNames = selectedSubjects.filter(subject => !completeIds.has(subject.id)).map(subject => subject.name);
+  const scoreStatus = !periodReady ? 'Set the current term, year and class before preparing a report.'
+    : !canReviewReport ? 'Your assigned class and subjects can be opened in Grades. The Head Teacher or class/form teacher prepares complete reports.'
+    : result?.subjectCount ? `${result.entries.length} of ${result.subjectCount} subject results complete${missingNames.length ? '. Still needed: ' + missingNames.join(', ') : '. Ready to review in Reports.'}`
+    : 'Select subjects for this class before preparing a report.';
+  const syncStatus = syncProblem ? 'A learner or class-result change needs attention in Sync Center. Saved changes remain on this device.'
+    : pendingWork ? 'A learner or class-result change is saved on this device; waiting for cloud confirmation.'
+    : 'No local learner or class-result changes waiting to sync.';
+  const contactStatus = st.parentEmail ? 'Parent email saved. Check invitation and published PDF status in Parent Portal.'
+    : 'Add a Parent/Guardian Email to prepare invitations and direct report email.';
 
   const rows = [
     ['Full name', st.name || '—'],
@@ -4149,7 +4171,18 @@ async function showStudentDetails(studentId) {
       ? `<div class="student-detail-photo-wrap"><img src="${escapeHtml(photo)}" alt="Student photo" class="student-detail-photo"></div>`
       : '') +
     rows.map(([label, value]) => `<div class="staff-detail-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('') +
-    (isHeadTeacher() ? '<div class="student-detail-links"><button type="button" class="btn-secondary" data-student-communication>Message parent</button><button type="button" class="btn-secondary" data-student-portal>Parent Portal</button></div>' : '');
+    `<section class="learner-journey" aria-label="Learner progress"><h3>Next steps for this learner</h3><p><strong>Results:</strong> ${escapeHtml(scoreStatus)}</p><p><strong>Sync:</strong> ${escapeHtml(syncStatus)}</p>${isHeadTeacher() ? `<p><strong>Parent access:</strong> ${escapeHtml(contactStatus)}</p>` : ''}<div class="student-detail-links"><button type="button" class="btn-secondary" data-student-grades>Open Grades</button>${canReviewReport ? '<button type="button" class="btn-secondary" data-student-report>Open Reports</button>' : ''}${isHeadTeacher() ? '<button type="button" class="btn-secondary" data-student-communication>Message parent</button><button type="button" class="btn-secondary" data-student-portal>Parent Portal</button>' : ''}${pendingWork ? '<button type="button" class="btn-secondary" data-student-sync>Open Sync Center</button>' : ''}</div></section>`;
+  const openLearnerRow = (view, selector, render) => {
+    closeStudentDetails();
+    showView(view);
+    const select = document.getElementById(view === 'grades' ? 'gradesClassSelect' : 'reportsClassSelect');
+    if (select) { select.value = st.classId; render(); }
+    const rowButton = [...document.querySelectorAll(selector)].find(button => button.dataset.student === st.id || button.dataset.id === st.id);
+    rowButton?.closest('tr, li')?.scrollIntoView({ block: 'center' });
+  };
+  content.querySelector('[data-student-grades]')?.addEventListener('click', () => openLearnerRow('grades', '#gradesTableWrap input[data-student]', renderGradesTable));
+  content.querySelector('[data-student-report]')?.addEventListener('click', () => openLearnerRow('reports', '#reportsStudentList button[data-id]', renderReportsStudentList));
+  content.querySelector('[data-student-sync]')?.addEventListener('click', () => { closeStudentDetails(); document.getElementById('profileSyncCenterBtn')?.click(); });
   content.querySelector('[data-student-communication]')?.addEventListener('click', () => {
     closeStudentDetails();
     openLearnerCommunication(st.id, 'report-card');
