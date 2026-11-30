@@ -386,6 +386,57 @@ function register({ onCall, HttpsError, db, admin }) {
     return { linkedParents, invitations, publishedReports, emailHistory };
   });
 
+  const getReportDeliveryOverview = call(async req => {
+    requireSignedIn(req);
+    const user = (await db.collection('users').doc(req.auth.uid).get()).data();
+    if (!user || user.status !== 'active' || !schoolIdValid(user.schoolId)
+      || !['headteacher', 'teacher'].includes(user.role) || req.data?.expectedSchoolId !== user.schoolId) {
+      fail('permission-denied', 'School report access is required.');
+    }
+    const classId = req.data?.classId;
+    const studentIds = req.data?.studentIds;
+    if (!recordIdValid(classId) || !Array.isArray(studentIds) || studentIds.length < 1 || studentIds.length > 25
+      || studentIds.some(id => !recordIdValid(id)) || new Set(studentIds).size !== studentIds.length) {
+      fail('invalid-argument', 'Choose up to 25 learners from one class.');
+    }
+    if (user.role === 'teacher' && (!(user.assignedClassIds || []).includes(classId) || !(user.formClassIds || []).includes(classId))) {
+      fail('permission-denied', 'Only the Head Teacher or assigned class/form teacher can review report delivery.');
+    }
+    const school = schoolRef(user.schoolId);
+    const profile = (await school.get()).data()?.profile || {};
+    const term = String(profile.currentTerm || '');
+    const year = String(profile.currentYear || '');
+    if (!term || !year) fail('failed-precondition', 'Set the current school term and year first.');
+    const rows = await Promise.all(studentIds.map(async studentId => {
+      const reportId = reportIdFor(studentId, term, year);
+      const [studentSnap, reportSnap, sendsSnap, linksSnap] = await Promise.all([
+        school.collection('students').doc(studentId).get(),
+        school.collection('publishedReports').doc(reportId).get(),
+        school.collection('reportEmailSends').where('studentId', '==', studentId).limit(30).get(),
+        school.collection('parentPortalAccess').where('studentIds', 'array-contains', studentId).limit(20).get()
+      ]);
+      const student = studentSnap.data() || {};
+      if (!studentSnap.exists || student.isActive === false || student.classId !== classId) {
+        fail('failed-precondition', 'A selected learner changed class or is unavailable. Refresh Reports.');
+      }
+      const recipient = normalizeEmail(student.parentEmail);
+      const published = reportSnap.exists && reportSnap.data()?.studentId === studentId && reportSnap.data()?.classId === classId;
+      const time = value => typeof value?.toMillis === 'function' ? value.toMillis() : Number(value || 0);
+      const publishedAt = published ? time(reportSnap.data()?.publishedAt) : 0;
+      const sends = sendsSnap.docs.map(doc => doc.data() || {}).filter(send => send.reportId === reportId && normalizeEmail(send.recipient) === recipient)
+        .sort((a, b) => time(b.acceptedAt || b.reviewedAt || b.createdAt) - time(a.acceptedAt || a.reviewedAt || a.createdAt));
+      const latest = sends[0] || null;
+      const parentAccounts = await Promise.all(linksSnap.docs.map(doc => db.collection('users').doc(doc.id).get()));
+      const parentLinked = parentAccounts.some(snap => snap.exists && snap.data()?.role === 'parent'
+        && snap.data()?.status === 'active' && snap.data()?.schoolId === user.schoolId);
+      const emailAt = latest ? time(latest.acceptedAt || latest.reviewedAt || latest.createdAt) : 0;
+      const emailState = latest?.state === 'accepted' && publishedAt > emailAt ? 'outdated' : latest ? String(latest.state || '') : '';
+      return { studentId, recipient, published, reportId: published ? reportId : '', parentLinked,
+        emailState, emailAt };
+    }));
+    return { term, year, rows };
+  });
+
   const revokeParentPortalLink = call(async req => {
     const user = await headTeacher(req);
     const parentUid = req.data?.parentUid;
@@ -412,7 +463,7 @@ function register({ onCall, HttpsError, db, admin }) {
     });
   });
 
-  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, getLearnerJourneyStatus, revokeParentPortalLink, publishParentReportCard, getParentReportCard };
+  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, getLearnerJourneyStatus, getReportDeliveryOverview, revokeParentPortalLink, publishParentReportCard, getParentReportCard };
 }
 
 module.exports = { register };

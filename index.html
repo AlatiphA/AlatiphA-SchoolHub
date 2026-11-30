@@ -804,15 +804,19 @@
     </div>
     <section id="reportShareQueue" class="report-share-panel" aria-labelledby="reportShareTitle">
       <div class="report-share-panel-head">
-        <div><h3 id="reportShareTitle">Batch sharing list</h3><p class="hint">Select learners below. Each parent gets a separate report PDF. Check the recipient in your email or WhatsApp app before sending.</p></div>
+        <div><h3 id="reportShareTitle">Batch sharing list</h3><p class="hint">Select learners below. Check each published PDF, direct email status and Parent Portal access. Direct emails send only after your review; email or WhatsApp app handoffs remain manual.</p></div>
         <span id="reportShareCount" aria-live="polite">0 selected</span>
       </div>
       <div class="report-share-toolbar">
         <button type="button" id="reportShareSelectReady" class="btn-secondary">Select learners with contact</button>
+        <button type="button" id="reportShareRefresh" class="btn-secondary">Refresh delivery status</button>
+        <button type="button" id="reportShareSendReady" class="btn-secondary">Send ready emails</button>
         <button type="button" id="reportShareClear" class="btn-secondary">Clear selection</button>
       </div>
+      <p id="reportShareProgress" class="hint" role="status" aria-live="polite"></p>
+      <div id="reportShareRetryList" class="report-share-retry-list"></div>
       <div id="reportShareQueueEntries" aria-live="polite"><p class="hint">Choose learners from the report list below.</p></div>
-      <p class="hint">SchoolHub prepares each PDF separately. Your device handles the handoff; mark a report sent only after you confirm it in the messaging app. Report credit rules still apply.</p>
+      <p class="hint">Direct email requires a published PDF, a saved parent email and configured school outgoing mail. “Accepted” means the mail server accepted it; receipt and reading are not confirmed. If a send needs review, check the school Sent folder before retrying to avoid duplicates. Manual sharing still uses your device and report credit rules still apply.</p>
     </section>
     <ul id="reportsStudentList" class="list"></ul>
     <div id="classStatsWrap" class="backup-section"></div>
@@ -1404,7 +1408,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.145</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.146</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

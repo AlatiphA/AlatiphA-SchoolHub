@@ -1255,13 +1255,17 @@ html.profile-menu-open #schoolHubFloatingPill{display:none}
 .report-share-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
 .report-share-panel-head h3{margin:0 0 6px}
 .report-share-panel-head .hint{margin:0;max-width:68ch}
-#reportShareCount{font-weight:700;white-space:nowrap}
+#reportShareCount{font-weight:700;max-width:100%;overflow-wrap:anywhere}
 .report-share-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .report-share-toolbar button{width:auto}
 .report-share-queue-list{list-style:none;padding:0;margin:0}
 .report-share-queue-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--border)}
 .report-share-queue-person{display:flex;flex-direction:column;min-width:0;gap:4px;overflow-wrap:anywhere}
 .report-share-queue-person span,.report-share-queue-person small{color:var(--muted)}
+.report-delivery-labels{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.report-delivery-labels span{display:inline-block;padding:4px 7px;border:1px solid var(--border);border-radius:9px;font-size:12px;line-height:1.35}
+.report-share-retry-list{margin:8px 0;color:var(--danger,#8b2d23)}
+.report-share-retry-list ul{margin:5px 0;padding-left:22px}
 .report-share-queue-actions{display:flex;flex-wrap:wrap;gap:8px;flex:none}
 .report-share-queue-actions button{width:auto;white-space:nowrap}
 .report-share-queue-actions button:disabled{opacity:.45;cursor:not-allowed}

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.145';
+const APP_VERSION = '40.1.146';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -8469,6 +8469,45 @@ function renderReportCreditStatus() {
 let reportShareScope = '';
 const reportShareSelection = new Set();
 const reportShareStatus = new Map();
+const reportDeliveryStatus = new Map();
+let reportDeliveryBusy = false;
+let reportSendBusy = false;
+let reportShareProgress = '';
+
+async function refreshReportDeliveryStatuses(results, settings) {
+  if (reportDeliveryBusy || !currentSchoolId || typeof firebase === 'undefined' || !firebase.functions) return;
+  const selected = results.filter(result => reportShareSelection.has(String(result.student.id)));
+  if (!selected.length) return;
+  const scope = reportShareScope;
+  reportDeliveryBusy = true;
+  let checked = false;
+  reportShareProgress = `Checking delivery for ${selected.length} learner${selected.length === 1 ? '' : 's'}…`;
+  renderReportShareQueue(results, settings);
+  try {
+    for (let i = 0; i < selected.length; i += 25) {
+      const batch = selected.slice(i, i + 25);
+      const response = await firebase.functions().httpsCallable('getReportDeliveryOverview')({
+        expectedSchoolId: currentSchoolId, classId: batch[0].student.classId,
+        studentIds: batch.map(result => String(result.student.id))
+      });
+      if (scope !== reportShareScope) return;
+      (response.data?.rows || []).forEach(row => reportDeliveryStatus.set(String(row.studentId), row));
+      checked = true;
+      reportShareProgress = `Checked ${Math.min(i + 25, selected.length)} of ${selected.length} learners.`;
+      renderReportShareQueue(results, settings);
+    }
+  } catch (error) {
+    reportShareProgress = `Could not check delivery: ${error.message || error}. Try Refresh status.`;
+  } finally {
+    reportDeliveryBusy = false;
+    if (scope === reportShareScope) {
+      renderReportShareQueue(results, settings);
+      if (checked && results.some(result => reportShareSelection.has(String(result.student.id)) && !reportDeliveryStatus.has(String(result.student.id)))) {
+        refreshReportDeliveryStatuses(results, settings);
+      }
+    }
+  }
+}
 
 function reportShareStudent(result) {
   const records = DB.get(KEYS.students, []);
@@ -8485,6 +8524,48 @@ function reportShareStatusText(state) {
   return ({ ready: 'PDF ready. Use Share PDF in the open window.', handoff: 'Handed to your device. Confirm it was sent before marking sent.', fallback: 'Tap Save PDF, open the parent draft, attach the file, then mark sent.', cancelled: 'Sharing closed. Nothing is marked sent.', unmarked: 'Not marked sent. Prepare the PDF again if needed.', sent: 'Marked sent by you.' })[state] || 'Not prepared';
 }
 
+function reportDeliveryLabels(result) {
+  const row = reportDeliveryStatus.get(String(result.student.id));
+  if (!row) return ['PDF: status not checked', 'Email: status not checked', 'Parent Portal: status not checked'];
+  const pdf = row.published ? 'PDF: published and ready' : 'PDF: not published';
+  const email = row.emailState === 'accepted' ? 'Email: accepted by mail server'
+    : row.emailState === 'outdated' ? 'Email: earlier PDF sent; updated PDF not sent'
+    : row.emailState === 'needs-review' ? 'Email: failed or unconfirmed; check Sent before retrying'
+    : row.emailState === 'sending' ? 'Email: sending or unconfirmed; refresh status'
+    : 'Email: not sent directly';
+  const portal = row.published && row.parentLinked ? 'Parent Portal: published report available'
+    : row.published ? 'Parent Portal: PDF published, no linked parent' : 'Parent Portal: report unavailable';
+  return [pdf, email, portal];
+}
+
+async function sendReportEmailFromQueue(result, settings, scope, retry = false, senderStatus = null) {
+  const student = reportShareStudent(result);
+  const id = String(student.id);
+  const row = reportDeliveryStatus.get(id);
+  if (!row?.published || !row.reportId || !row.recipient) throw Error('Publish the PDF and save a parent email before sending.');
+  if (row.emailState === 'accepted') return 'already accepted';
+  if (row.emailState === 'sending') throw Error('An earlier send may still be in progress. Refresh status before retrying.');
+  if (row.emailState === 'needs-review' && !retry) throw Error('Check the school mailbox Sent folder before retrying this unconfirmed email.');
+  const status = senderStatus || await firebase.functions().httpsCallable('getSchoolMailStatus')({ expectedSchoolId: currentSchoolId });
+  if (!status.data?.configured) throw Error('Connect the school outgoing email in Settings first.');
+  if (scope !== reportShareScope) throw Error('The selected class changed.');
+  const subject = `${student.name}'s ${settings.currentTerm || ''} ${settings.currentYear || ''} report card`;
+  const message = `Dear ${student.guardianName || 'Parent/Guardian'},\n\nPlease find ${student.name}'s report card attached.\n\n${settings.schoolName || 'School'}`;
+  reportDeliveryStatus.set(id, { ...row, emailState: 'sending' });
+  try {
+    const response = await firebase.functions().httpsCallable('sendParentReportEmail')({
+      expectedSchoolId: currentSchoolId, reportId: row.reportId, requestId: crypto.randomUUID(),
+      recipient: row.recipient, subject, text: message
+    });
+    if (!response.data?.accepted) throw Error('The mail server did not confirm acceptance. Check Sent before retrying.');
+    reportDeliveryStatus.set(id, { ...row, emailState: 'accepted', emailAt: Date.now() });
+    return 'accepted';
+  } catch (error) {
+    reportDeliveryStatus.set(id, { ...row, emailState: 'needs-review' });
+    throw error;
+  }
+}
+
 function renderReportShareQueue(results, settings) {
   const panel = document.getElementById('reportShareQueue');
   const entries = document.getElementById('reportShareQueueEntries');
@@ -8492,19 +8573,43 @@ function renderReportShareQueue(results, settings) {
   if (!panel || !entries || !count) return;
   const selected = results.filter(result => reportShareSelection.has(String(result.student.id)));
   const sent = selected.filter(result => reportShareStatus.get(String(result.student.id)) === 'sent').length;
-  count.textContent = `${selected.length} selected · ${sent} marked sent`;
+  const accepted = selected.filter(result => reportDeliveryStatus.get(String(result.student.id))?.emailState === 'accepted').length;
+  const retryCount = selected.filter(result => reportDeliveryStatus.get(String(result.student.id))?.emailState === 'needs-review').length;
+  count.textContent = `${selected.length} selected · ${accepted} email accepted · ${retryCount} need review · ${sent} manually marked sent`;
+  const progress = document.getElementById('reportShareProgress');
+  if (progress) progress.textContent = reportShareProgress;
+  const retryList = document.getElementById('reportShareRetryList');
+  if (retryList) {
+    const failures = selected.filter(result => reportDeliveryStatus.get(String(result.student.id))?.emailState === 'needs-review');
+    retryList.innerHTML = failures.length ? `<strong>Retry after checking Sent (${failures.length})</strong><ul>${failures.map(result => `<li>${escapeHtml(reportShareStudent(result).name || 'Learner')} · ${escapeHtml(reportDeliveryStatus.get(String(result.student.id)).recipient || 'No parent email')}</li>`).join('')}</ul>` : '';
+  }
   entries.innerHTML = selected.length ? `<ul class="report-share-queue-list">${selected.map(result => {
     const student = reportShareStudent(result);
     const contact = reportShareContact(student);
     const id = escapeHtml(String(result.student.id));
     const state = reportShareStatus.get(String(result.student.id)) || '';
+    const delivery = reportDeliveryStatus.get(String(result.student.id));
+    const labels = reportDeliveryLabels(result);
     const noResults = !result.entries.length;
     return `<li class="report-share-queue-row">
-      <div class="report-share-queue-person"><strong>${escapeHtml(student.name || 'Learner')}</strong><span>Email: ${contact.email ? escapeHtml(contact.email) : 'Not saved'} · WhatsApp: ${contact.phone ? escapeHtml(String(student.parentPhone)) : 'Not saved'}</span><small>${escapeHtml(noResults ? 'No grades entered for this learner yet.' : reportShareStatusText(state))}</small></div>
-      <div class="report-share-queue-actions"><button type="button" class="report-share-prepare" data-id="${id}" data-channel="email" ${contact.email && !noResults ? '' : 'disabled'}>Email PDF</button><button type="button" class="report-share-prepare" data-id="${id}" data-channel="whatsapp" ${contact.phone && !noResults ? '' : 'disabled'}>WhatsApp PDF</button><button type="button" class="report-share-mark" data-id="${id}" ${['handoff', 'fallback', 'sent'].includes(state) ? '' : 'disabled'}>${state === 'sent' ? 'Undo sent' : 'Mark sent'}</button></div>
+      <div class="report-share-queue-person"><strong>${escapeHtml(student.name || 'Learner')}</strong><span>Email: ${contact.email ? escapeHtml(contact.email) : 'Not saved'} · WhatsApp: ${contact.phone ? escapeHtml(String(student.parentPhone)) : 'Not saved'}</span><small>${escapeHtml(noResults ? 'No grades entered for this learner yet.' : reportShareStatusText(state))}</small><div class="report-delivery-labels">${labels.map(label => `<span>${escapeHtml(label)}</span>`).join('')}</div></div>
+      <div class="report-share-queue-actions"><button type="button" class="report-share-prepare" data-id="${id}" data-channel="email" ${contact.email && !noResults ? '' : 'disabled'}>Email PDF</button><button type="button" class="report-share-prepare" data-id="${id}" data-channel="whatsapp" ${contact.phone && !noResults ? '' : 'disabled'}>WhatsApp PDF</button><button type="button" class="report-share-send" data-id="${id}" ${delivery?.published && delivery?.recipient && !['accepted', 'sending'].includes(delivery?.emailState) ? '' : 'disabled'}>${delivery?.emailState === 'needs-review' ? 'Retry direct email' : 'Send direct email'}</button><button type="button" class="report-share-mark" data-id="${id}" ${['handoff', 'fallback', 'sent'].includes(state) ? '' : 'disabled'}>${state === 'sent' ? 'Undo sent' : 'Mark sent'}</button></div>
     </li>`;
   }).join('')}</ul>` : '<p class="hint">Choose learners from the report list below.</p>';
   const scope = reportShareScope;
+  entries.querySelectorAll('.report-share-send').forEach(button => button.addEventListener('click', async () => {
+    const result = results.find(item => String(item.student.id) === button.dataset.id);
+    if (!result || scope !== reportShareScope) return;
+    const row = reportDeliveryStatus.get(button.dataset.id);
+    const retry = row?.emailState === 'needs-review';
+    if (!confirm(`${retry ? 'Check the school Sent folder first. Retry' : 'Send'} ${result.student.name}'s published report PDF to ${row.recipient}?`)) return;
+    button.disabled = true;
+    reportShareProgress = `Sending to ${result.student.name}…`;
+    renderReportShareQueue(results, settings);
+    try { await sendReportEmailFromQueue(result, settings, scope, retry); reportShareProgress = `Email accepted for ${result.student.name}.`; }
+    catch (error) { reportShareProgress = `${result.student.name}: ${error.message || error}`; }
+    if (scope === reportShareScope) renderReportShareQueue(results, settings);
+  }));
   entries.querySelectorAll('.report-share-prepare').forEach(button => button.addEventListener('click', () => runReportAction(button, async () => {
     const result = results.find(item => String(item.student.id) === button.dataset.id);
     if (!result || scope !== reportShareScope) return;
@@ -8553,7 +8658,7 @@ function renderReportsStudentList() {
   if (!classId) { list.innerHTML = '<li class="empty">Add a class first.</li>'; return; }
   const settings = DB.get(KEYS.settings, {});
   const scope = [typeof currentSchoolId === 'undefined' ? 'guest' : (currentSchoolId || 'guest'), typeof currentUid === 'undefined' ? 'guest' : (currentUid || 'guest'), classId, settings.currentTerm, settings.currentYear].join('|');
-  if (scope !== reportShareScope) { reportShareScope = scope; reportShareSelection.clear(); reportShareStatus.clear(); }
+  if (scope !== reportShareScope) { reportShareScope = scope; reportShareSelection.clear(); reportShareStatus.clear(); reportDeliveryStatus.clear(); reportShareProgress = ''; }
   const results = computeClassResults(classId, settings.currentTerm, settings.currentYear);
   if (!results.length) { list.innerHTML = '<li class="empty">No students in this class.</li>'; return; }
   results.forEach(r => {
@@ -8595,6 +8700,7 @@ function renderReportsStudentList() {
     if (input.checked) reportShareSelection.add(input.dataset.id);
     else reportShareSelection.delete(input.dataset.id);
     renderReportShareQueue(results, settings);
+    refreshReportDeliveryStatuses(results, settings);
   }));
   const selectReady = document.getElementById('reportShareSelectReady');
   const clear = document.getElementById('reportShareClear');
@@ -8602,6 +8708,35 @@ function renderReportsStudentList() {
     results.forEach(result => { const contact = reportShareContact(reportShareStudent(result)); if (result.entries.length && (contact.email || contact.phone)) reportShareSelection.add(String(result.student.id)); });
     list.querySelectorAll('.report-share-check').forEach(input => { input.checked = reportShareSelection.has(input.dataset.id); });
     renderReportShareQueue(results, settings);
+    refreshReportDeliveryStatuses(results, settings);
+  };
+  const refresh = document.getElementById('reportShareRefresh');
+  if (refresh) refresh.onclick = () => refreshReportDeliveryStatuses(results, settings);
+  const sendReady = document.getElementById('reportShareSendReady');
+  if (sendReady) sendReady.onclick = async () => {
+    if (reportSendBusy || reportDeliveryBusy) return;
+    const ready = results.filter(result => {
+      const row = reportDeliveryStatus.get(String(result.student.id));
+      return reportShareSelection.has(String(result.student.id)) && row?.published && row?.recipient && (!row.emailState || row.emailState === 'outdated');
+    });
+    if (!ready.length) { reportShareProgress = 'No unsent, published reports with saved parent email are ready. Refresh status or review the list.'; renderReportShareQueue(results, settings); return; }
+    if (!confirm(`Send ${ready.length} separate published report PDF${ready.length === 1 ? '' : 's'} from the school's outgoing email? Review the selected learners and recipients first. Failed or unconfirmed emails are skipped until you check Sent and retry each one.`)) return;
+    reportSendBusy = true;
+    const activeScope = reportShareScope;
+    let accepted = 0, failed = 0;
+    try {
+      const senderStatus = await firebase.functions().httpsCallable('getSchoolMailStatus')({ expectedSchoolId: currentSchoolId });
+      if (!senderStatus.data?.configured) throw Error('Connect the school outgoing email in Settings first.');
+      for (let i = 0; i < ready.length; i++) {
+        if (activeScope !== reportShareScope) break;
+        reportShareProgress = `Sending ${i + 1} of ${ready.length}: ${ready[i].student.name} · ${accepted} accepted · ${failed} need review`;
+        renderReportShareQueue(results, settings);
+        try { await sendReportEmailFromQueue(ready[i], settings, activeScope, false, senderStatus); accepted++; }
+        catch { failed++; }
+      }
+      reportShareProgress = `Batch finished: ${accepted} email${accepted === 1 ? '' : 's'} accepted; ${failed} need review. Check Sent before retrying an unconfirmed email.`;
+    } catch (error) { reportShareProgress = error.message || 'Batch sending could not start. Check outgoing mail settings.'; }
+    finally { reportSendBusy = false; if (activeScope === reportShareScope) renderReportShareQueue(results, settings); }
   };
   if (clear) clear.onclick = () => {
     reportShareSelection.clear();

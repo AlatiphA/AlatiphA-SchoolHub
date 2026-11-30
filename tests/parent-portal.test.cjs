@@ -147,6 +147,31 @@ test('learner journey reveals only one school learner’s parent link and report
     error => error.code === 'permission-denied');
 });
 
+test('report delivery overview distinguishes published PDF, linked parent and accepted or failed email per learner', async () => {
+  const f = fixture();
+  const invite = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
+  await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invite.inviteCode }));
+  const published = await f.handlers.publishParentReportCard(f.headRequest({
+    studentId: 'pupil1', term: 'Term 1', year: '2026-2027', pdfBase64: Buffer.from('%PDF-1.7\nreport').toString('base64')
+  }));
+  f.records.set('schools/school1/students/pupil1', { ...f.records.get('schools/school1/students/pupil1'), parentEmail: 'parent@example.com' });
+  f.records.set('schools/school1/reportEmailSends/sent', { studentId: 'pupil1', reportId: published.reportId, recipient: 'parent@example.com', state: 'accepted', acceptedAt: 20000 });
+  f.records.set('schools/school1/reportEmailSends/old', { studentId: 'pupil1', reportId: 'old-report', recipient: 'parent@example.com', state: 'needs-review', reviewedAt: 900 });
+  const status = await f.handlers.getReportDeliveryOverview(f.headRequest({ classId: 'class1', studentIds: ['pupil1', 'pupil2'] }));
+  assert.equal(status.rows[0].published, true);
+  assert.equal(status.rows[0].parentLinked, true);
+  assert.equal(status.rows[0].emailState, 'accepted');
+  assert.equal(status.rows[1].published, false);
+  assert.equal(status.rows[1].parentLinked, false);
+  f.records.set('schools/school1/publishedReports/' + published.reportId, { ...f.records.get('schools/school1/publishedReports/' + published.reportId), publishedAt: 30000 });
+  const updated = await f.handlers.getReportDeliveryOverview(f.headRequest({ classId: 'class1', studentIds: ['pupil1'] }));
+  assert.equal(updated.rows[0].emailState, 'outdated');
+  await assert.rejects(f.handlers.getReportDeliveryOverview(f.request('teacher', 'teacher@example.com', { expectedSchoolId: 'school1', classId: 'class1', studentIds: ['pupil1'] })),
+    error => error.code === 'permission-denied');
+  await assert.rejects(f.handlers.getReportDeliveryOverview(f.headRequest({ classId: 'class1', studentIds: ['pupil1', 'pupil1'] })),
+    error => error.code === 'invalid-argument');
+});
+
 test('Parent Portal invitations require an active Head Teacher and verified email, and claim only for the invited email', async () => {
   const f = fixture();
   await assert.rejects(

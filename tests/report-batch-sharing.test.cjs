@@ -49,14 +49,49 @@ test('batch sharing shows parent contacts, keeps missing contacts unavailable, a
   f.ctx.renderReportShareQueue(f.results, f.settings);
   assert.match(f.entries.innerHTML, /parent@example\.com/);
   assert.match(f.entries.innerHTML, /data-id="other" data-channel="email" disabled/);
-  assert.match(f.count.textContent, /2 selected · 0 marked sent/);
+  assert.match(f.count.textContent, /2 selected · 0 email accepted/);
   await f.actions.email();
   assert.equal(f.calls[0].studentId, 'pupil');
   assert.equal(f.calls[0].options.recipient, 'parent@example.com');
   assert.match(f.entries.innerHTML, /PDF ready/);
   f.calls[0].options.onResult('shared');
   assert.match(f.entries.innerHTML, /Confirm it was sent/);
-  assert.match(f.count.textContent, /0 marked sent/);
+  assert.match(f.count.textContent, /0 manually marked sent/);
   f.actions.mark();
-  assert.match(f.count.textContent, /1 marked sent/);
+  assert.match(f.count.textContent, /1 manually marked sent/);
+});
+
+test('batch sharing distinguishes accepted direct email, portal availability and a retry list', () => {
+  const f = fixture();
+  vm.runInContext("reportDeliveryStatus.set('pupil', { studentId: 'pupil', recipient: 'parent@example.com', published: true, parentLinked: true, emailState: 'accepted' }); reportDeliveryStatus.set('other', { studentId: 'other', recipient: '', published: true, parentLinked: false, emailState: 'needs-review' });", f.ctx);
+  f.ctx.renderReportShareQueue(f.results, f.settings);
+  assert.match(f.entries.innerHTML, /PDF: published and ready/);
+  assert.match(f.entries.innerHTML, /Email: accepted by mail server/);
+  assert.match(f.entries.innerHTML, /Parent Portal: published report available/);
+  assert.match(f.entries.innerHTML, /Email: failed or unconfirmed/);
+  assert.match(f.count.textContent, /1 email accepted · 1 need review/);
+});
+
+test('direct batch email uses the published PDF and records acceptance or an explicit retry state', async () => {
+  const f = fixture();
+  const sent = [];
+  f.ctx.currentSchoolId = 'school1';
+  f.ctx.crypto = { randomUUID: () => 'request-1' };
+  f.ctx.firebase = { functions: () => ({ httpsCallable: name => async data => {
+    if (name === 'getSchoolMailStatus') return { data: { configured: true } };
+    sent.push(data);
+    return { data: { accepted: true } };
+  } }) };
+  vm.runInContext("reportDeliveryStatus.set('pupil', { studentId: 'pupil', recipient: 'parent@example.com', published: true, reportId: 'published-report', emailState: '' });", f.ctx);
+  assert.equal(await f.ctx.sendReportEmailFromQueue(f.results[0], f.settings, 'school|class|term'), 'accepted');
+  assert.equal(sent[0].reportId, 'published-report');
+  assert.equal(sent[0].recipient, 'parent@example.com');
+  assert.equal(f.ctx.reportDeliveryLabels(f.results[0])[1], 'Email: accepted by mail server');
+  vm.runInContext("reportDeliveryStatus.set('pupil', { studentId: 'pupil', recipient: 'parent@example.com', published: true, reportId: 'published-report', emailState: '' });", f.ctx);
+  f.ctx.firebase = { functions: () => ({ httpsCallable: name => async () => {
+    if (name === 'getSchoolMailStatus') return { data: { configured: true } };
+    throw Error('mail server unavailable');
+  } }) };
+  await assert.rejects(f.ctx.sendReportEmailFromQueue(f.results[0], f.settings, 'school|class|term'), /mail server unavailable/);
+  assert.match(f.ctx.reportDeliveryLabels(f.results[0])[1], /failed or unconfirmed/);
 });
