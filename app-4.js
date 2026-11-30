@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.146';
+const APP_VERSION = '40.1.148';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -9,6 +9,27 @@ const STAFF_RESULTS_PAGE_SIZE = 50;
 let staffListVisibleCount = STAFF_RESULTS_PAGE_SIZE;
 let staffTableVisibleCount = STAFF_RESULTS_PAGE_SIZE;
 let staffTableVisible = true;
+const REPORT_RESULTS_PAGE_SIZE = 40;
+let reportListVisibleCount = REPORT_RESULTS_PAGE_SIZE;
+let reportQueueVisibleCount = 30;
+let reportListFocusId = '';
+const screenRenderSamples = new Map();
+function recordScreenRender(name, started, rows) {
+  if (!started || typeof performance === 'undefined') return;
+  const samples = screenRenderSamples.get(name) || [];
+  samples.push({ ms: Math.round(performance.now() - started), rows });
+  if (samples.length > 30) samples.shift();
+  screenRenderSamples.set(name, samples);
+}
+function screenRenderSummary() {
+  if (!screenRenderSamples.size) return 'Open Students, Staff or Reports, then run diagnostics to measure this device.';
+  return [...screenRenderSamples].map(([name, samples]) => {
+    const times = samples.map(sample => sample.ms).sort((a, b) => a - b);
+    const p95 = times[Math.ceil(times.length * .95) - 1];
+    const latest = samples[samples.length - 1];
+    return `${name}: ${latest.ms} ms for ${latest.rows} rows; slowest recent ${p95} ms (${samples.length} sample${samples.length === 1 ? '' : 's'})`;
+  }).join(' · ');
+}
 window.SchoolHubUpdates?.init(APP_VERSION);
 
 /* ---------- storage helpers ---------- */
@@ -2119,6 +2140,8 @@ async function checkHealth() {
 
   setStatusRow('healthRole', currentRole && currentStatus === 'active' ? 'ok' : currentRole ? 'warn' : 'warn', currentRole ? `✓ ${currentRole} (${currentStatus || 'unknown'})` : '⚠ No active role');
   setStatusRow('healthReport', typeof window.jspdf !== 'undefined' || typeof window.jsPDF !== 'undefined' ? 'ok' : 'warn', (typeof window.jspdf !== 'undefined' || typeof window.jsPDF !== 'undefined') ? '✓ jsPDF library available' : '⚠ jsPDF library not detected');
+  const screenTiming = document.getElementById('healthScreenTiming');
+  if (screenTiming) screenTiming.textContent = screenRenderSummary();
 
   const quota = await getStorageQuotaInfo();
   if (quota && quota.usage != null && quota.quota) {
@@ -3619,6 +3642,7 @@ function renderStudentClassSummary() {
 }
 
 function renderStudents() {
+  const renderStarted = typeof performance !== 'undefined' ? performance.now() : 0;
   installStudentTabUpgrade();
   renderStudentClassSummary();
   const count = document.getElementById('studentSearchCount');
@@ -3901,6 +3925,7 @@ function renderStudents() {
   list.querySelectorAll('.del-student').forEach(btn => {
     btn.addEventListener('click', () => deleteRecordsV40('students', [String(btn.dataset.id)]));
   });
+  recordScreenRender('Students', renderStarted, pageStudents.length);
 }
 
 document.getElementById('studentClassSelect').addEventListener('change', e => {
@@ -4201,7 +4226,7 @@ async function showStudentDetails(studentId) {
     closeStudentDetails();
     showView(view);
     const select = document.getElementById(view === 'grades' ? 'gradesClassSelect' : 'reportsClassSelect');
-    if (select) { select.value = st.classId; render(); }
+    if (select) { select.value = st.classId; if (view === 'reports') reportListFocusId = String(st.id); render(); }
     const rowButton = [...document.querySelectorAll(selector)].find(button => button.dataset.student === st.id || button.dataset.id === st.id);
     rowButton?.closest('tr, li')?.scrollIntoView({ block: 'center' });
   };
@@ -5199,6 +5224,7 @@ function canManageStaffWorkspace() {
 }
 
 function renderStaff() {
+  const renderStarted = typeof performance !== 'undefined' ? performance.now() : 0;
   const list = document.getElementById('staffList');
   const count = document.getElementById('staffTableCount');
   const ready = canManageStaffWorkspace();
@@ -5365,6 +5391,7 @@ function renderStaff() {
   list.querySelectorAll('.del-staff').forEach(btn => {
     btn.addEventListener('click', () => deleteRecordsV40('staff', [String(btn.dataset.id)]));
   });
+  recordScreenRender('Staff', renderStarted, editorRows.length);
 }
 
 function showStaffDetails(staffId) {
@@ -8583,7 +8610,7 @@ function renderReportShareQueue(results, settings) {
     const failures = selected.filter(result => reportDeliveryStatus.get(String(result.student.id))?.emailState === 'needs-review');
     retryList.innerHTML = failures.length ? `<strong>Retry after checking Sent (${failures.length})</strong><ul>${failures.map(result => `<li>${escapeHtml(reportShareStudent(result).name || 'Learner')} · ${escapeHtml(reportDeliveryStatus.get(String(result.student.id)).recipient || 'No parent email')}</li>`).join('')}</ul>` : '';
   }
-  entries.innerHTML = selected.length ? `<ul class="report-share-queue-list">${selected.map(result => {
+  entries.innerHTML = selected.length ? `<ul class="report-share-queue-list">${selected.slice(0, reportQueueVisibleCount).map(result => {
     const student = reportShareStudent(result);
     const contact = reportShareContact(student);
     const id = escapeHtml(String(result.student.id));
@@ -8595,8 +8622,9 @@ function renderReportShareQueue(results, settings) {
       <div class="report-share-queue-person"><strong>${escapeHtml(student.name || 'Learner')}</strong><span>Email: ${contact.email ? escapeHtml(contact.email) : 'Not saved'} · WhatsApp: ${contact.phone ? escapeHtml(String(student.parentPhone)) : 'Not saved'}</span><small>${escapeHtml(noResults ? 'No grades entered for this learner yet.' : reportShareStatusText(state))}</small><div class="report-delivery-labels">${labels.map(label => `<span>${escapeHtml(label)}</span>`).join('')}</div></div>
       <div class="report-share-queue-actions"><button type="button" class="report-share-prepare" data-id="${id}" data-channel="email" ${contact.email && !noResults ? '' : 'disabled'}>Email PDF</button><button type="button" class="report-share-prepare" data-id="${id}" data-channel="whatsapp" ${contact.phone && !noResults ? '' : 'disabled'}>WhatsApp PDF</button><button type="button" class="report-share-send" data-id="${id}" ${delivery?.published && delivery?.recipient && !['accepted', 'sending'].includes(delivery?.emailState) ? '' : 'disabled'}>${delivery?.emailState === 'needs-review' ? 'Retry direct email' : 'Send direct email'}</button><button type="button" class="report-share-mark" data-id="${id}" ${['handoff', 'fallback', 'sent'].includes(state) ? '' : 'disabled'}>${state === 'sent' ? 'Undo sent' : 'Mark sent'}</button></div>
     </li>`;
-  }).join('')}</ul>` : '<p class="hint">Choose learners from the report list below.</p>';
+  }).join('')}</ul>${selected.length > reportQueueVisibleCount ? `<button type="button" class="btn-secondary report-share-more">Show ${Math.min(30, selected.length - reportQueueVisibleCount)} more selected learners</button>` : ''}` : '<p class="hint">Choose learners from the report list below.</p>';
   const scope = reportShareScope;
+  entries.querySelector('.report-share-more')?.addEventListener('click', () => { reportQueueVisibleCount += 30; renderReportShareQueue(results, settings); });
   entries.querySelectorAll('.report-share-send').forEach(button => button.addEventListener('click', async () => {
     const result = results.find(item => String(item.student.id) === button.dataset.id);
     if (!result || scope !== reportShareScope) return;
@@ -8643,6 +8671,9 @@ function renderReportShareQueue(results, settings) {
 }
 
 function renderReportsStudentList() {
+  const renderStarted = typeof performance !== 'undefined' ? performance.now() : 0;
+  const reportPager = document.getElementById('reportsListPagination');
+  if (reportPager) reportPager.hidden = true;
   renderReportCreditStatus();
   if (hasSchoolBillingAccount()) refreshBillingAccount(true).then(() => renderReportCreditStatus());
   const classId = document.getElementById('reportsClassSelect').value;
@@ -8658,10 +8689,25 @@ function renderReportsStudentList() {
   if (!classId) { list.innerHTML = '<li class="empty">Add a class first.</li>'; return; }
   const settings = DB.get(KEYS.settings, {});
   const scope = [typeof currentSchoolId === 'undefined' ? 'guest' : (currentSchoolId || 'guest'), typeof currentUid === 'undefined' ? 'guest' : (currentUid || 'guest'), classId, settings.currentTerm, settings.currentYear].join('|');
-  if (scope !== reportShareScope) { reportShareScope = scope; reportShareSelection.clear(); reportShareStatus.clear(); reportDeliveryStatus.clear(); reportShareProgress = ''; }
+  if (scope !== reportShareScope) { reportShareScope = scope; reportShareSelection.clear(); reportShareStatus.clear(); reportDeliveryStatus.clear(); reportShareProgress = ''; reportListVisibleCount = REPORT_RESULTS_PAGE_SIZE; reportQueueVisibleCount = 30; }
   const results = computeClassResults(classId, settings.currentTerm, settings.currentYear);
   if (!results.length) { list.innerHTML = '<li class="empty">No students in this class.</li>'; return; }
-  results.forEach(r => {
+  if (reportListFocusId) {
+    const focusIndex = results.findIndex(result => String(result.student.id) === reportListFocusId);
+    if (focusIndex >= 0) reportListVisibleCount = Math.max(reportListVisibleCount, focusIndex + 1);
+    reportListFocusId = '';
+  }
+  const shownResults = results.slice(0, reportListVisibleCount);
+  const pagination = document.getElementById('reportsListPagination');
+  if (pagination) pagination.hidden = shownResults.length >= results.length;
+  const paginationStatus = document.getElementById('reportsListPaginationStatus');
+  if (paginationStatus) paginationStatus.textContent = `Showing ${shownResults.length} of ${results.length} learners.`;
+  const moreReports = document.getElementById('reportsListMoreBtn');
+  if (moreReports) {
+    moreReports.textContent = `Show ${Math.min(REPORT_RESULTS_PAGE_SIZE, results.length - shownResults.length)} more learners`;
+    moreReports.onclick = () => { reportListVisibleCount += REPORT_RESULTS_PAGE_SIZE; renderReportsStudentList(); };
+  }
+  shownResults.forEach(r => {
     const li = document.createElement('li');
     li.className = 'report-student-row';
     li.innerHTML = `<div class="report-student-info"><strong>${escapeHtml(r.student.name)}</strong>
@@ -8744,6 +8790,7 @@ function renderReportsStudentList() {
     renderReportShareQueue(results, settings);
   };
   renderReportShareQueue(results, settings);
+  recordScreenRender('Reports', renderStarted, shownResults.length);
 }
 
 // Opens a WhatsApp chat with the student's saved parent phone number,

@@ -124,6 +124,18 @@
   @media(prefers-reduced-motion:reduce){#app .qa-card{transition:none;}}
 }
 
+@media screen and (max-width:600px){
+  #app :is(.student-list-actions,.staff-list-actions,.report-student-actions,.report-share-queue-actions) button,
+  #app :is(.student-results-pagination,.staff-results-pagination,.report-share-toolbar) button,
+  #app .report-share-more{
+    min-width:44px;min-height:44px;padding:9px 11px;font-size:14px;line-height:1.3;
+  }
+  #app :is(.student-list-main,.staff-list-main,.report-student-info) .meta{font-size:14px;line-height:1.4;color:var(--muted);}
+  #app .report-share-select{min-height:44px;padding:8px 0;gap:10px;font-size:14px;}
+  #app .report-share-select input{width:22px;height:22px;flex:none;}
+  #app .report-share-queue-person :is(span,small){font-size:14px;line-height:1.4;}
+}
+
 
 /* v40 Students toolbar cleanup
    Match the Staff tab's clean action layout and keep the import file picker hidden. */

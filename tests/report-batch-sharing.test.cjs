@@ -11,6 +11,7 @@ function fixture() {
   const actions = {};
   const entries = {
     innerHTML: '',
+    querySelector: () => null,
     querySelectorAll(selector) {
       if (selector === '.report-share-prepare') return [button('email', 'pupil')];
       if (selector === '.report-share-mark') return [button('', 'pupil')];
@@ -37,6 +38,7 @@ function fixture() {
     generateCommunicationReport: async (studentId, options) => { calls.push({ studentId, options }); return 'ready'; }
   };
   vm.createContext(ctx);
+  vm.runInContext('let reportQueueVisibleCount = 30;', ctx);
   vm.runInContext(source.slice(start, end), ctx);
   vm.runInContext("reportShareScope = 'school|class|term'; reportShareSelection.add('pupil'); reportShareSelection.add('other');", ctx);
   const results = students.map(student => ({ student, entries: [{}] }));

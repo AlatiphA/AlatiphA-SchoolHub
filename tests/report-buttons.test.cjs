@@ -7,20 +7,23 @@ function fixture(){
   const calls=[],alerts=[];
   const button={dataset:{id:'pupil'},textContent:'Generate PDF',disabled:false,addEventListener(_,fn){this.click=fn;}};
   const batch={classList:{toggle(){}},textContent:'Generate class PDF',addEventListener(_,fn){this.click=()=>fn({currentTarget:this});}};
-  const list={innerHTML:'',rows:[],appendChild(row){this.rows.push(row);},querySelectorAll:selector=>selector==='.gen'?[button]:[]};
+  const list={innerHTML:'',rows:[],appendChild(row){this.rows.push(row);},querySelector:()=>null,querySelectorAll:selector=>selector==='.gen'?[button]:[]};
+  const more={textContent:'',onclick:null},paginationStatus={textContent:''};
+  const elements={reportsListPagination:{},reportsListPaginationStatus:paginationStatus,reportsListMoreBtn:more,reportShareQueue:{},reportShareCount:{},reportShareQueueEntries:{innerHTML:'',querySelector:()=>null,querySelectorAll:()=>[]},reportShareSelectReady:{},reportShareClear:{},reportShareRefresh:{},reportShareSendReady:{}};
   const settings={currentYear:'2026/2027',currentTerm:'Term 1'};
   const result={student:{id:'pupil',name:'Example Pupil'},entries:[{}],avg:70};
   const ctx={hasSchoolBillingAccount:()=>false,console,alert:msg=>alerts.push(msg),renderReportCreditStatus(){},isHeadTeacher:()=>false,canAccessClass:()=>true,canPrintClassReports:()=>true,
     DB:{get:key=>key==='settings'?settings:key==='classes'?[{id:'class1'}]:{}},KEYS:{settings:'settings',classes:'classes',remarks:'remarks'},
-    document:{getElementById:id=>id==='reportsClassSelect'?{value:'class1'}:id==='generateAllBtn'?batch:list,createElement:()=>({})},
+    document:{getElementById:id=>id==='reportsClassSelect'?{value:'class1'}:id==='generateAllBtn'?batch:id==='reportsStudentList'?list:elements[id]||{},createElement:()=>({})},
     escapeHtml:x=>x,computeClassResults:()=>[result],computeSubjectPositions:()=>({}),gradeKey:()=> 'term',
     studentsForClassYear:(id,year)=>{assert.equal(id,'class1');assert.equal(year,'2026/2027');return [result.student];},
     generateSinglePDF:async(...args)=>calls.push(['single',...args]),generateBatchPDF:async(...args)=>calls.push(['batch',...args])};
   vm.createContext(ctx);
+  vm.runInContext("const REPORT_RESULTS_PAGE_SIZE = 40; let reportListVisibleCount = 40; let reportQueueVisibleCount = 30; let reportListFocusId = ''; function recordScreenRender() {}",ctx);
   vm.runInContext(section('async function runReportAction(', 'function reportUsesCredits('),ctx);
   vm.runInContext(section("let reportShareScope = ''", '// Opens a WhatsApp'),ctx);
   vm.runInContext(section("document.getElementById('generateAllBtn').addEventListener", '/* ---------- CSV export'),ctx);
-  return {ctx,button,batch,list,calls,alerts};
+  return {ctx,button,batch,list,more,paginationStatus,calls,alerts};
 }
 test('a KG pupil with no complete scores shows no false zero average',()=>{
   const f=fixture();
@@ -48,4 +51,14 @@ test('report button displays progress until generation finishes',async()=>{
 });
 test('missing PDF library produces an actionable error',()=>{
   const f=fixture();f.ctx.window={};assert.throws(()=>f.ctx.reportPdfConstructor(),/Reconnect to the internet/);
+});
+test('reports show forty learners first and load the next group on demand',()=>{
+  const f=fixture();
+  f.ctx.computeClassResults=()=>Array.from({length:95},(_,i)=>({student:{id:'p'+i,name:'Pupil '+i},entries:[{}],subjectCount:1,avg:70}));
+  f.ctx.renderReportsStudentList();
+  assert.equal(f.list.rows.length,40);
+  assert.match(f.paginationStatus.textContent,/Showing 40 of 95 learners/);
+  f.list.rows=[];
+  f.more.onclick();
+  assert.equal(f.list.rows.length,80);
 });

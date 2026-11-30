@@ -819,6 +819,10 @@
       <p class="hint">Direct email requires a published PDF, a saved parent email and configured school outgoing mail. “Accepted” means the mail server accepted it; receipt and reading are not confirmed. If a send needs review, check the school Sent folder before retrying to avoid duplicates. Manual sharing still uses your device and report credit rules still apply.</p>
     </section>
     <ul id="reportsStudentList" class="list"></ul>
+    <div id="reportsListPagination" class="student-results-pagination" hidden>
+      <p id="reportsListPaginationStatus" class="hint" role="status" aria-live="polite"></p>
+      <button type="button" id="reportsListMoreBtn" class="btn-secondary">Show more learners</button>
+    </div>
     <div id="classStatsWrap" class="backup-section"></div>
   </section>
 
@@ -988,6 +992,7 @@
       <div><span>Image synchronization</span><strong id="healthImages">Checking…</strong></div>
       <div><span>Report engine</span><strong id="healthReport">Checking…</strong></div>
     </div>
+    <p id="healthScreenTiming" class="hint about-status" role="status">Open Students, Staff or Reports, then run diagnostics to measure this device.</p>
     <p id="healthQuota" class="hint about-status"></p>
     <p id="healthSummary" class="hint about-status">Running diagnostics…</p>
     <div id="secureImageLinksWrap" class="hidden"><h3>Private school images</h3><p class="hint">Secure previously issued photo and signature links. Updated SchoolHub uses signed-in downloads; saved offline copies remain available.</p><button type="button" id="secureImageLinksBtn" class="btn-secondary">Secure old image links</button><p id="secureImageLinksStatus" class="hint" role="status"></p></div>
@@ -1408,7 +1413,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.146</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.148</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
