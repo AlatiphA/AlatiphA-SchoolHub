@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.148';
+const APP_VERSION = '40.1.149';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -7795,7 +7795,7 @@ document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
   DB.set(KEYS.attendance, all);
   auditAction('update', 'studentAttendance', key, `Saved student attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderAttendanceForm();
-  alert('Student attendance saved. Report-card attendance totals use the saved registers.');
+  alert('Student attendance saved on this device. Check Sync Center for cloud confirmation. Report-card attendance totals use the saved registers.');
 });
 
 document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', () => {
@@ -7815,7 +7815,7 @@ document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', ()
   DB.set(KEYS.teacherAttendance, all);
   auditAction('update', 'teacherAttendance', key, `Saved teacher attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderTeacherAttendanceForm();
-  alert('Teacher attendance saved.');
+  alert('Teacher attendance saved on this device. Check Sync Center for cloud confirmation.');
 });
 
 /* ---------- Grades entry (Class Score /60 + Exam Score /100 per subject) ---------- */
