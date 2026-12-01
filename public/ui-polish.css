@@ -1399,3 +1399,39 @@
  #app #schoolCalendarTabWrap .school-calendar-editor-fields{grid-template-columns:1fr;}
  #app #schoolCalendarTabWrap .school-calendar-period{grid-template-columns:1fr auto;}
 }
+
+/* Compact record actions keep their full name for screen readers and show it on focus/hover. */
+#app button.row-icon-action,
+#app #schoolCalendarWrap button.row-icon-action,
+#app #schoolCalendarTabWrap button.row-icon-action{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 auto;
+  width:44px;
+  min-width:44px;
+  height:44px;
+  min-height:44px;
+  padding:0;
+  line-height:1;
+  vertical-align:middle;
+}
+#app button.row-icon-action svg{display:block;flex:none;}
+#app button.row-icon-action:is(:hover,:focus)::after{
+  content:attr(data-tip);
+  position:absolute;
+  z-index:20;
+  right:0;
+  bottom:calc(100% + 7px);
+  width:max-content;
+  max-width:min(220px,calc(100vw - 32px));
+  padding:6px 9px;
+  border-radius:6px;
+  background:var(--paper);
+  color:var(--ink);
+  font:500 13px 'IBM Plex Sans',sans-serif;
+  white-space:normal;
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+  pointer-events:none;
+}

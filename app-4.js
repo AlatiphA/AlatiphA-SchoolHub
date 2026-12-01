@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.151';
+const APP_VERSION = '40.1.152';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -3365,6 +3365,17 @@ document.getElementById('importBackupInput').addEventListener('change', e => {
 /* ---------- Classes ---------- */
 let editingClassId = null;
 
+function rowActionIcon(action, className, attribute, value, itemLabel) {
+  const icons = {
+    view: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    delete: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
+  };
+  const verb = action === 'delete' ? 'Delete' : action === 'edit' ? 'Edit' : 'View';
+  const label = `${verb} ${itemLabel}`;
+  return `<button type="button" class="row-icon-action ${className}" ${attribute}="${escapeHtml(value)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-tip="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[action]}</svg></button>`;
+}
+
 function classLevelLabel(level) { return level === 'early-years' ? 'Nursery / Kindergarten' : level === 'jhs' ? 'JHS' : 'Primary'; }
 function renderClassSubjectChoices(host, level, selectedIds) {
   if (!host) return;
@@ -3457,8 +3468,8 @@ function renderClasses() {
           <div class="class-teacher-line">${teacherPart}</div>
         </div>
         <div class="class-list-actions">
-          <button data-id="${c.id}" class="edit-class" type="button">Edit</button>
-          <button data-id="${c.id}" class="del-class" type="button">Delete</button>
+          ${rowActionIcon('edit', 'edit-class', 'data-id', c.id, 'class')}
+          ${rowActionIcon('delete', 'del-class', 'data-id', c.id, 'class')}
         </div>`;
     }
     list.appendChild(li);
@@ -3765,9 +3776,9 @@ function renderStudents() {
           </div>
         </div>
         <div class="student-list-actions">
-          <button data-id="${st.id}" class="view-student" type="button">View</button>
-          <button data-id="${st.id}" class="edit-student" type="button">Edit</button>
-          <button data-id="${st.id}" class="del-student" type="button">Delete</button>
+          ${rowActionIcon('view', 'view-student', 'data-id', st.id, 'student')}
+          ${rowActionIcon('edit', 'edit-student', 'data-id', st.id, 'student')}
+          ${rowActionIcon('delete', 'del-student', 'data-id', st.id, 'student')}
         </div>`;
     }
     list.appendChild(li);
@@ -4410,8 +4421,8 @@ function renderSubjects() {
     } else {
       li.innerHTML = `<div class="subject-row-main"><strong>${escapeHtml(sub.name)}</strong></div>
         <div class="actions">
-          <button data-id="${sub.id}" class="edit-subject">Edit</button>
-          <button data-id="${sub.id}" class="del-subject">Delete</button>
+          ${rowActionIcon('edit', 'edit-subject', 'data-id', sub.id, 'subject')}
+          ${rowActionIcon('delete', 'del-subject', 'data-id', sub.id, 'subject')}
         </div>`;
     }
     list.appendChild(li);
@@ -5087,7 +5098,7 @@ function renderStudentDetailsTableLegacy() {
       <div class="table-scroll" tabindex="0"><table class="grades-table student-details-table"><thead><tr>
       <th>Full Name</th><th>Student ID</th><th>Sex</th><th>DOB</th><th>Age</th><th>Disability</th><th>Parent/Guardian</th><th>Phone</th><th>Parent/Guardian Email</th><th>House No. / GhanaPost GPS</th><th>Class</th><th>Actions</th>
       </tr></thead><tbody>` +
-      (rows.length ? rows.map(st => `<tr><td>${escapeHtml(st.name||'—')}</td><td>${escapeHtml(st.admissionId||'—')}</td><td>${escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—')}</td><td>${escapeHtml(st.dob||'—')}</td><td>${escapeHtml(calculateStudentAge(st.dob)||'—')}</td><td>${escapeHtml(st.disability||'—')}</td><td>${escapeHtml(st.guardianName||'—')}</td><td>${escapeHtml(st.parentPhone||'—')}</td><td>${escapeHtml(st.parentEmail||'—')}</td><td>${escapeHtml(st.houseGps||'—')}</td><td>${escapeHtml(studentClassName(st)||'—')}</td><td><button type="button" class="table-view-student" data-id="${st.id}">View</button> <button type="button" class="table-edit-student" data-id="${st.id}">Edit</button></td></tr>`).join('') : '<tr><td colspan="12" class="empty">No students to display.</td></tr>') +
+      (rows.length ? rows.map(st => `<tr><td>${escapeHtml(st.name||'—')}</td><td>${escapeHtml(st.admissionId||'—')}</td><td>${escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—')}</td><td>${escapeHtml(st.dob||'—')}</td><td>${escapeHtml(calculateStudentAge(st.dob)||'—')}</td><td>${escapeHtml(st.disability||'—')}</td><td>${escapeHtml(st.guardianName||'—')}</td><td>${escapeHtml(st.parentPhone||'—')}</td><td>${escapeHtml(st.parentEmail||'—')}</td><td>${escapeHtml(st.houseGps||'—')}</td><td>${escapeHtml(studentClassName(st)||'—')}</td><td>${rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student')} ${rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student')}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">No students to display.</td></tr>') +
       '</tbody></table></div></div>';
   document.getElementById('toggleStudentTableBtn').onclick = () => { studentTableVisible=!studentTableVisible; renderStudentDetailsTable(); };
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
@@ -5113,7 +5124,7 @@ function renderStudentDetailsTable() {
     '</td><td>' + escapeHtml(calculateStudentAge(st.dob)||'—') + '</td><td>' + escapeHtml(st.disability||'—') +
     '</td><td>' + escapeHtml(st.guardianName||'—') + '</td><td>' + escapeHtml(st.parentPhone||'—') +
     '</td><td>' + escapeHtml(st.parentEmail||'—') + '</td><td>' + escapeHtml(st.houseGps||'—') + '</td><td>' + escapeHtml(studentClassName(st)||'—') +
-    '</td><td><button type="button" class="table-view-student" data-id="' + escapeHtml(st.id) + '">View</button> <button type="button" class="table-edit-student" data-id="' + escapeHtml(st.id) + '">Edit</button></td></tr>').join('');
+    '</td><td>' + rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student') + ' ' + rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student') + '</td></tr>').join('');
   const toolbar = '<div class="staff-data-toolbar"><strong>Student details table</strong><button type="button" id="toggleStudentTableBtn" aria-controls="studentDetailsTableWrap" aria-expanded="' +
     studentTableVisible + '">' + (studentTableVisible?'Hide table':'Show table') + '</button></div>';
   const table = studentTableVisible
@@ -5245,7 +5256,7 @@ function renderStaff() {
   const header = columns.map(f => '<th scope="col">' + escapeHtml(f.label) + '</th>').join('');
   const tableRows = visible.slice(0, staffTableVisibleCount);
   const rows = tableRows.map(st => '<tr>' + columns.map(f => '<td>' + (f.key === 'name' ? '<span class="staff-name-text">' : '') + escapeHtml(String(st[f.key] || '—')) + (f.key === 'name' ? '</span>' : '') + '</td>').join('') +
-    '<td class="staff-table-actions"><button type="button" class="view-staff" data-id="' + escapeHtml(st.id) + '">View</button><button type="button" class="edit-staff" data-id="' + escapeHtml(st.id) + '">Edit</button><button type="button" class="del-staff" data-id="' + escapeHtml(st.id) + '">Delete</button></td></tr>').join('');
+    '<td class="staff-table-actions">' + rowActionIcon('view', 'view-staff', 'data-id', st.id, 'staff member') + rowActionIcon('edit', 'edit-staff', 'data-id', st.id, 'staff member') + rowActionIcon('delete', 'del-staff', 'data-id', st.id, 'staff member') + '</td></tr>').join('');
   list.innerHTML = visible.length ? '' : '<p class="empty">' + (staff.length ? 'No staff match your search.' : 'No staff yet. Add a staff member above or import a file.') + '</p>';
   const editor = document.createElement('ul');
   editor.className = 'list staff-editor-list';
@@ -5288,7 +5299,7 @@ function renderStaff() {
       </div>`;
     }
     if (editingStaffId !== st.id) {
-      li.innerHTML = '<div class="staff-list-main"><strong>' + escapeHtml(st.name || 'Unnamed staff') + '</strong><div class="meta">' + escapeHtml(st.role || 'Teacher') + ' · Staff ID: ' + escapeHtml(st.staffId || '—') + '</div></div><div class="staff-list-actions"><button type="button" class="view-staff" data-id="' + escapeHtml(st.id) + '">View</button><button type="button" class="edit-staff" data-id="' + escapeHtml(st.id) + '">Edit</button><button type="button" class="del-staff" data-id="' + escapeHtml(st.id) + '">Delete</button></div>';
+      li.innerHTML = '<div class="staff-list-main"><strong>' + escapeHtml(st.name || 'Unnamed staff') + '</strong><div class="meta">' + escapeHtml(st.role || 'Teacher') + ' · Staff ID: ' + escapeHtml(st.staffId || '—') + '</div></div><div class="staff-list-actions">' + rowActionIcon('view', 'view-staff', 'data-id', st.id, 'staff member') + rowActionIcon('edit', 'edit-staff', 'data-id', st.id, 'staff member') + rowActionIcon('delete', 'del-staff', 'data-id', st.id, 'staff member') + '</div>';
     }
     editor.appendChild(li);
   });
@@ -6764,7 +6775,7 @@ function renderSchoolCalendarTab() {
   if (!agendaItems.length) html += '<p class="hint">No key dates have been added for this month.</p>';
   agendaItems.forEach(item => {
     html += '<div class="school-calendar-agenda-row"><time datetime="' + escapeHtml(item.date) + '">' + escapeHtml(schoolCalendarTabDateLabel(item.date)) + '</time><span>' + escapeHtml(item.title) + '</span>';
-    if (item.item && isHeadTeacher()) html += '<span class="school-calendar-row-actions"><button type="button" data-edit-school-date="' + escapeHtml(item.date) + '">Edit</button><button type="button" data-remove-school-date="' + escapeHtml(item.date) + '">Remove</button></span>';
+    if (item.item && isHeadTeacher()) html += '<span class="school-calendar-row-actions">' + rowActionIcon('edit', 'school-date-edit', 'data-edit-school-date', item.date, 'school date') + rowActionIcon('delete', 'school-date-remove', 'data-remove-school-date', item.date, 'school date') + '</span>';
     html += '</div>';
   });
   html += '</div>';
@@ -6903,7 +6914,7 @@ function renderSchoolCalendar() {
   records.forEach(x => {
     const d = parseDateOnly(x.date);
     const day = d ? d.toLocaleDateString(undefined, {weekday:'short'}) : '';
-    html += `<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(day)}</td><td>${escapeHtml(calendarLabel(String(x.record.type || '').toLowerCase()))}</td><td>${escapeHtml(x.record.note || '')}</td><td><div class="calendar-row-actions"><button type="button" class="calendar-edit" data-date="${escapeHtml(x.date)}">Edit</button><button type="button" class="calendar-delete" data-date="${escapeHtml(x.date)}">Remove</button></div></td></tr>`;
+    html += `<tr><td>${escapeHtml(x.date)}</td><td>${escapeHtml(day)}</td><td>${escapeHtml(calendarLabel(String(x.record.type || '').toLowerCase()))}</td><td>${escapeHtml(x.record.note || '')}</td><td><div class="calendar-row-actions">${rowActionIcon('edit', 'calendar-edit', 'data-date', x.date, 'calendar day')}${rowActionIcon('delete', 'calendar-delete', 'data-date', x.date, 'calendar day')}</div></td></tr>`;
   });
   html += '</tbody></table></div>';
   html += '<p class="hint">Only weekdays inside the term count toward Times Open. Holiday, Midterm and Strike days are excluded. Weekends are automatically excluded.</p>';
