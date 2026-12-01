@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.150';
+const APP_VERSION = '40.1.151';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1450,7 +1450,7 @@ function tourSlidesForHeadTeacher() {
   },
   {
     "title": "6. Grades and reports",
-    "body": "Enter scores and remarks for the selected class and subject, then save. Generate report cards from Reports. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs its four. Check missing-result notes before issuing a report."
+    "body": "Enter scores and remarks for the selected class and subject, then save. Generate report cards from Reports. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs every subject selected for its class. Check missing-result notes before issuing a report."
   },
   {
     "title": "7. Weekly Supervision",
@@ -1519,7 +1519,7 @@ function tourSlidesForTeacher() {
   },
   {
     "title": "6. Grades, remarks and reports",
-    "body": "Use assigned teaching subjects to enter scores and save. Export your subject results from Grades. Only the Head Teacher and assigned class/form teachers add class remarks and print complete parent reports. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs four."
+    "body": "Use assigned teaching subjects to enter scores and save. Export your subject results from Grades. Only the Head Teacher and assigned class/form teachers add class remarks and print complete parent reports. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs every subject selected for its class."
   },
   {
     "title": "7. My Details and account security",
@@ -3369,7 +3369,11 @@ function classLevelLabel(level) { return level === 'early-years' ? 'Nursery / Ki
 function renderClassSubjectChoices(host, level, selectedIds) {
   if (!host) return;
   if (level === 'early-years') {
-    host.innerHTML = `<strong>Four nursery / KG subjects</strong><p class="hint">${EARLY_YEARS_SUBJECTS.map(escapeHtml).join(' · ')}. Missing subjects are added to this school when you save the class. Primary and JHS lists stay separate.</p>`;
+    const subjects = sortSubjectsByOrder(DB.get(KEYS.subjects, []));
+    const defaults = EARLY_YEARS_SUBJECTS.map(name => subjects.find(subject => subjectNameKey(subject.name) === subjectNameKey(name)) || { id: `default:${name}`, name });
+    const choices = [...defaults, ...subjects.filter(subject => !defaults.some(item => item.id === subject.id))];
+    const selected = selectedIds ? new Set(selectedIds) : new Set(defaults.map(subject => subject.id));
+    host.innerHTML = `<strong>Nursery / KG subjects for this class</strong><p class="hint">The four usual subjects are selected by default. Untick any you do not teach, or add a name in Subjects and tick it here. All selected subjects need complete scores for an aggregate. Missing default subjects are added when you save.</p><div class="class-subject-checklist">${choices.map(subject => `<label><input type="checkbox" value="${escapeHtml(subject.id)}" ${selected.has(subject.id) ? 'checked' : ''}> ${escapeHtml(subject.name)}</label>`).join('')}</div>`;
     return;
   }
   const subjects = sortSubjectsByOrder(DB.get(KEYS.subjects, [])).filter(subject => !subject.earlyYearsOnly);
@@ -3377,18 +3381,20 @@ function renderClassSubjectChoices(host, level, selectedIds) {
   host.innerHTML = `<strong>${level === 'jhs' ? 'JHS' : 'Primary'} subjects for this class</strong><p class="hint">Select the subjects this class studies. Add missing names in Subjects first. Six completed results are needed for an aggregate and class position.</p><div class="class-subject-checklist">${subjects.map(subject => `<label><input type="checkbox" value="${escapeHtml(subject.id)}" ${selected.has(subject.id) ? 'checked' : ''}> ${escapeHtml(subject.name)}</label>`).join('') || '<p>Add subjects in the Subjects tab first.</p>'}</div>`;
 }
 function selectedClassSubjectIds(form, level) {
-  if (level === 'early-years') {
-    const subjects = DB.get(KEYS.subjects, []);
-    let added = false;
-    const ids = EARLY_YEARS_SUBJECTS.map(name => {
-      let subject = subjects.find(item => subjectNameKey(item.name) === subjectNameKey(name));
-      if (!subject) { subject = { id: uid(), name, order: subjects.length, earlyYearsOnly: true }; subjects.push(subject); added = true; }
-      return subject.id;
-    });
-    if (added) DB.set(KEYS.subjects, subjects);
-    return ids;
-  }
   return [...form.querySelectorAll('.class-subject-choices input:checked')].map(input => input.value);
+}
+function resolveClassSubjectIds(ids) {
+  const subjects = DB.get(KEYS.subjects, []);
+  let added = false;
+  const resolved = ids.map(id => {
+    if (!id.startsWith('default:')) return id;
+    const name = id.slice('default:'.length);
+    let subject = subjects.find(item => subjectNameKey(item.name) === subjectNameKey(name));
+    if (!subject) { subject = { id: uid(), name, order: subjects.length, earlyYearsOnly: true }; subjects.push(subject); added = true; }
+    return subject.id;
+  });
+  if (added) DB.set(KEYS.subjects, subjects);
+  return resolved;
 }
 function saveClassSubjectSet(item, level, ids) {
   const settings = DB.get(KEYS.settings, {});
@@ -3480,11 +3486,12 @@ function renderClasses() {
       if (!name) return;
       const classTeacherId = li.querySelector('.edit-class-teacher').value;
       const level = li.querySelector('.edit-class-level').value;
-      if (level !== 'early-years' && !li.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
+      if (!li.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
       const classes = DB.get(KEYS.classes, []);
       const c = classes.find(x => x.id === btn.dataset.id);
-      const ids = selectedClassSubjectIds(li, level);
-      if (c && !confirmClassSubjectChange(c, ids)) return;
+      const selectedIds = selectedClassSubjectIds(li, level);
+      if (c && !confirmClassSubjectChange(c, selectedIds)) return;
+      const ids = resolveClassSubjectIds(selectedIds);
       if (c) { c.name = name; c.classTeacherId = classTeacherId; saveClassSubjectSet(c, level, ids); }
       DB.set(KEYS.classes, classes);
       auditAction('update', 'class', c ? c.id : btn.dataset.id, `Updated class: ${name}`);
@@ -3524,8 +3531,8 @@ document.getElementById('addClassBtn').addEventListener('click', () => {
   }
   const classTeacherId = document.getElementById('newClassTeacherSelect').value;
   const level = newClassLevel.value;
-  if (level !== 'early-years' && !addClassForm.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
-  const ids = selectedClassSubjectIds(addClassForm, level);
+  if (!addClassForm.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
+  const ids = resolveClassSubjectIds(selectedClassSubjectIds(addClassForm, level));
   const classes = DB.get(KEYS.classes, []);
   const record = { id: uid(), name, classTeacherId };
   saveClassSubjectSet(record, level, ids);
@@ -4369,8 +4376,8 @@ function renderSubjects() {
   if (arrangeBtn) arrangeBtn.textContent = subjectArrangeMode ? 'Done Arranging' : 'Arrange Order';
   if (orderHint) {
     orderHint.textContent = subjectArrangeMode
-      ? 'Drag to set Primary/JHS subject order. Each class chooses its subjects in Classes; Nursery/KG uses its four-subject set.'
-      : 'Primary/JHS aggregate uses the first 4 selected subjects plus the 2 best remaining grades. Nursery/KG uses its four subjects.';
+      ? 'Drag to set Primary/JHS subject order. Each class chooses its subjects in Classes, including Nursery/KG.'
+      : 'Primary/JHS aggregate uses the first 4 selected subjects plus the 2 best remaining grades. Nursery/KG uses all subjects selected for that class.';
   }
 
   if (!orderedSubjects.length) {
@@ -8322,8 +8329,8 @@ document.getElementById('saveNextRemarksBtn').addEventListener('click', () => {
 // subjects are listed) + the 2 best (lowest-numbered, i.e. best) grades
 // among the remaining subjects. Lower aggregate is better; 6 is the
 // best possible score. This mirrors standard BECE-style aggregate scoring.
-function computeAggregate(entries, earlyYears = false) {
-  if (earlyYears) return entries.length === 4 ? entries.reduce((sum, entry) => sum + entry.grade, 0) : null;
+function computeAggregate(entries, earlyYears = false, subjectCount = 4) {
+  if (earlyYears) return subjectCount > 0 && entries.length === subjectCount ? entries.reduce((sum, entry) => sum + entry.grade, 0) : null;
   // Require six completed subjects before combining four core and two electives.
   if (entries.length < 6) return null;
   const core = entries.slice(0, 4);
@@ -8377,7 +8384,7 @@ function computeClassResults(classId, term, year) {
       });
     const totalSum = entries.reduce((a, b) => a + b.total, 0);
     const avg = entries.length ? totalSum / entries.length : 0;
-    const aggregate = computeAggregate(entries, earlyYears && subjectCount === 4);
+    const aggregate = computeAggregate(entries, earlyYears, subjectCount);
     return {
       student: st, entries, totalSum, avg, aggregate, subjectCount, earlyYears,
       overallRemark: entries.length ? getRemarkFor(avg) : null
@@ -9518,7 +9525,7 @@ function reportCompletenessNotes(result) {
   const listed = Number.isInteger(result.subjectCount) ? Math.max(completed, result.subjectCount) : completed;
   const notes = [];
   if (completed < listed) notes.push('Subjects shown: ' + completed + ' of ' + listed + '. Only completed results available for this report are shown; other subject results are incomplete or unavailable.');
-  if (result.aggregate === null) notes.push(result.earlyYears ? 'Aggregate: - because the four nursery/KG subject results are not all complete. No aggregate-based class position is assigned.' : 'Aggregate: - because fewer than six subject results are complete. No aggregate-based class position is assigned.');
+  if (result.aggregate === null) notes.push(result.earlyYears ? `Aggregate: - because all ${listed} selected nursery/KG subject results are not complete. No aggregate-based class position is assigned.` : 'Aggregate: - because fewer than six subject results are complete. No aggregate-based class position is assigned.');
   if (notes.length) notes.push('Please contact the school for clarification or an updated report.');
   return notes;
 }

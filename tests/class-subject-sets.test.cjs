@@ -70,6 +70,23 @@ test('four complete nursery/KG results rank; three are clearly incomplete', () =
   assert.equal(jhs.aggregate, 12);
 });
 
+test('nursery/KG readiness follows the class selection when a subject is removed or added', () => {
+  const { context, classes, subjects } = fixture();
+  const kg = classes.find(item => item.id === 'kg');
+  const period = encodeURIComponent('Term 1__2026/2027');
+  kg.subjectSets[period].ids = ['literacy', 'numeracy', 'art'];
+  let [complete, missing] = context.computeClassResults('kg', 'Term 1', '2026/2027');
+  assert.equal(complete.subjectCount, 3);
+  assert.equal(complete.aggregate, 6);
+  assert.equal(missing.aggregate, 6);
+  subjects.push({ id: 'play', name: 'Play', order: 9 });
+  kg.subjectSets[period].ids.push('play');
+  [complete, missing] = context.computeClassResults('kg', 'Term 1', '2026/2027');
+  assert.equal(complete.subjectCount, 4);
+  assert.equal(complete.aggregate, null);
+  assert.equal(missing.aggregate, null);
+});
+
 test('a later subject edit does not change a saved earlier term', () => {
   const { context, classes } = fixture();
   const jhs = classes.find(item => item.id === 'jhs');

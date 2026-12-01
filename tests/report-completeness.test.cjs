@@ -14,7 +14,7 @@ test('zero completed results and fewer than six listed subjects remain clear',()
 test('nursery/KG report explains a missing fourth subject without citing six subjects',()=>{
  const c={};vm.createContext(c);vm.runInContext(source,c);
  const lines=Array.from(c.reportCompletenessNotes({entries:[{},{},{}],subjectCount:4,aggregate:null,earlyYears:true}));
- assert.match(lines[0],/3 of 4/);assert.match(lines[1],/four nursery\/KG/);assert(!lines.join(' ').includes('six subject'));
+ assert.match(lines[0],/3 of 4/);assert.match(lines[1],/all 4 selected nursery\/KG/);assert(!lines.join(' ').includes('six subject'));
 });
 test('result snapshots count selected class subjects even with restricted accessible subjects',()=>{
  const c={studentsForClassYear:()=>[{id:'p'}],getAccessibleSubjects:()=>[{id:'a'}],reportSubjectsForClass:()=>[{id:'a'}],classSubjectSet:()=>({level:'primary',ids:Array.from({length:9},(_,i)=>String(i))}),gradeKey:()=> 'key',KEYS:{subjects:'subjects',grades:'grades',settings:'settings'},DB:{get:k=>k==='subjects'?Array.from({length:9},(_,i)=>({id:String(i)})):k==='grades'?{key:{p:{a:{e:90}}}}:{reportLayout:'simple'}},getGradeFor:()=>1,getRemarkFor:()=> 'Remark'};
