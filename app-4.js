@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.152';
+const APP_VERSION = '40.1.153';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -3365,15 +3365,18 @@ document.getElementById('importBackupInput').addEventListener('change', e => {
 /* ---------- Classes ---------- */
 let editingClassId = null;
 
-function rowActionIcon(action, className, attribute, value, itemLabel) {
+function rowActionIcon(action, className, attribute, value, itemLabel, extraAttributes = '') {
   const icons = {
     view: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    delete: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'
+    delete: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    disable: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9M8 16l8-8"/>',
+    reactivate: '<path d="M20 11a8 8 0 1 1-3-6M20 4v5h-5"/>',
+    remove: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 2-6 6-6 2 0 3.5.5 4.5 1.5M16 17h6"/>'
   };
-  const verb = action === 'delete' ? 'Delete' : action === 'edit' ? 'Edit' : 'View';
+  const verb = { view: 'View', edit: 'Edit', delete: 'Delete', disable: 'Disable', reactivate: 'Reactivate', remove: 'Remove' }[action];
   const label = `${verb} ${itemLabel}`;
-  return `<button type="button" class="row-icon-action ${className}" ${attribute}="${escapeHtml(value)}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-tip="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[action]}</svg></button>`;
+  return `<button type="button" class="row-icon-action ${className}" ${attribute}="${escapeHtml(value)}" ${extraAttributes} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-tip="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[action]}</svg></button>`;
 }
 
 function classLevelLabel(level) { return level === 'early-years' ? 'Nursery / Kindergarten' : level === 'jhs' ? 'JHS' : 'Primary'; }
@@ -13127,8 +13130,9 @@ function renderManageTeachers(options={}) {
             <div class="teacher-assignment-summary">${classCount} class${classCount === 1 ? '' : 'es'} · ${subjectCount} subject${subjectCount === 1 ? '' : 's'} · ${formClasses.length} form class(es)</div>
           </div>
           <div class="teacher-summary-actions">
-            <button class="edit-teacher-btn" data-uid="${m.uid}">Edit</button>
-            ${disableButton}${m.status!=='pending'?`<button class="remove-teacher-btn" data-uid="${m.uid}">Remove</button>`:''}
+            ${rowActionIcon('edit', 'edit-teacher-btn', 'data-uid', m.uid, 'teacher account')}
+            ${m.status === 'disabled' ? rowActionIcon('reactivate', 'edit-student reactivate-teacher-btn', 'data-uid', m.uid, 'teacher account') : rowActionIcon('disable', 'del-student disable-teacher-btn', 'data-uid', m.uid, 'teacher account')}
+            ${m.status !== 'pending' ? rowActionIcon('remove', 'remove-teacher-btn', 'data-uid', m.uid, 'teacher from school') : ''}
           </div>
         </div>`;
       }
