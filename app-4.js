@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.157';
+const APP_VERSION = '40.1.158';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1734,6 +1734,17 @@ document.getElementById('profileBtn').addEventListener('click', e => {
   document.getElementById('profileBtn').setAttribute('aria-expanded',String(!document.getElementById('profileDropdown').classList.contains('hidden')));
 });
 document.getElementById('profileSettingsBtn').addEventListener('click',()=>{document.getElementById('profileDropdown').classList.add('hidden');showView('app-settings');});
+const SHOW_ACTION_LABELS_KEY = 'schoolhub_show_action_labels_v1';
+const showActionLabelsSetting = document.getElementById('showActionLabelsSetting');
+if (showActionLabelsSetting) {
+  try { showActionLabelsSetting.checked = localStorage.getItem(SHOW_ACTION_LABELS_KEY) === 'true'; } catch (_) {}
+  const applyActionLabels = () => document.getElementById('app')?.classList.toggle('show-action-labels', showActionLabelsSetting.checked);
+  applyActionLabels();
+  showActionLabelsSetting.addEventListener('change', () => {
+    applyActionLabels();
+    try { localStorage.setItem(SHOW_ACTION_LABELS_KEY, String(showActionLabelsSetting.checked)); } catch (_) {}
+  });
+}
 document.getElementById('profileMailBtn').addEventListener('click',()=>showView('outgoing-mail'));
 document.getElementById('profileHelpBtn').addEventListener('click',()=>{document.getElementById('profileDropdown').classList.add('hidden');showView('help-about');});
 
@@ -3376,7 +3387,7 @@ function rowActionIcon(action, className, attribute, value, itemLabel, extraAttr
   };
   const verb = { view: 'View', edit: 'Edit', delete: 'Delete', disable: 'Disable', reactivate: 'Reactivate', remove: 'Remove' }[action];
   const label = `${verb} ${itemLabel}`;
-  return `<button type="button" class="row-icon-action ${className}" ${attribute}="${escapeHtml(value)}" ${extraAttributes} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-tip="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[action]}</svg></button>`;
+  return `<button type="button" class="row-icon-action ${className}" ${attribute}="${escapeHtml(value)}" ${extraAttributes} aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" data-tip="${escapeHtml(label)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[action]}</svg><span class="row-icon-label" aria-hidden="true">${verb}</span></button>`;
 }
 
 function classLevelLabel(level) { return level === 'early-years' ? 'Nursery / Kindergarten' : level === 'jhs' ? 'JHS' : 'Primary'; }
