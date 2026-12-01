@@ -1,4 +1,4 @@
-const { onCall: rawOnCall, HttpsError } = require('firebase-functions/v2/https');
+const { onCall: rawOnCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 
@@ -374,3 +374,5 @@ if(parentPortal)Object.assign(exports,parentPortal.register({onCall,HttpsError,d
 const schoolMailKey = defineSecret('SCHOOLHUB_MAIL_KEY');
 const communicationsMail = require('./communications-mail');
 if(communicationsMail)Object.assign(exports,communicationsMail.register({onCall,HttpsError,db,admin,mailKey:schoolMailKey}));
+const completeBackup = require('./complete-backup');
+if (completeBackup) Object.assign(exports, completeBackup.register({ onCall, onRequest, HttpsError, db, admin }));

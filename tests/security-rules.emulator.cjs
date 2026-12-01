@@ -101,6 +101,19 @@ test('storage enforces pupil class and head-only school assets',async()=>{
   await assertSucceeds(uploadBytes(ref(env.authenticatedContext('head').storage(),'schools/s/signatures/head.png'),bytes));
   await assertFails(getBytes(ref(env.authenticatedContext('outsider').storage(),'schools/s/signatures/head.png')));
 });
+
+test('school archive uploads are Head Teacher only and saved archives are server private', async () => {
+  const bytes = new Uint8Array([31, 139, 8, 0]);
+  const head = env.authenticatedContext('head').storage();
+  const teacher = env.authenticatedContext('teacher').storage();
+  const upload = 'schools/s/backup-uploads/head_archive1.json.gz';
+  await assertSucceeds(uploadBytes(ref(head, upload), bytes, { contentType: 'application/gzip' }));
+  await assertSucceeds(getBytes(ref(head, upload)));
+  await assertFails(uploadBytes(ref(teacher, 'schools/s/backup-uploads/teacher_archive1.json.gz'), bytes));
+  await assertFails(getBytes(ref(teacher, upload)));
+  await assertFails(uploadBytes(ref(head, 'schools/s/backups/saved.json.gz'), bytes));
+  await assertFails(getBytes(ref(head, 'schools/s/backups/saved.json.gz')));
+});
 test('callables save and restore atomically against real Firestore transactions',async()=>{
   const admin=require('../functions/node_modules/firebase-admin');
   const app=admin.initializeApp({projectId:'demo-schoolhub-audit'},'audit-server');

@@ -79,8 +79,14 @@ service firebase.storage {
     }
 
     match /schools/{schoolId}/{assetType}/{fileName} {
-      allow read: if isMember(schoolId);
-      allow write: if noDownloadTokenWrite() && isHeadTeacher(schoolId);
+      allow read: if assetType != 'backups' && assetType != 'backup-uploads' && isMember(schoolId);
+      allow write: if assetType != 'backups' && assetType != 'backup-uploads' && noDownloadTokenWrite() && isHeadTeacher(schoolId);
+      allow delete: if assetType != 'backups' && assetType != 'backup-uploads' && isHeadTeacher(schoolId);
+    }
+
+    match /schools/{schoolId}/backup-uploads/{fileName} {
+      allow read: if isHeadTeacher(schoolId) && fileName.matches('^[A-Za-z0-9_-]+_[A-Za-z0-9_-]+[.]json[.]gz$');
+      allow create, update: if isHeadTeacher(schoolId) && fileName.matches('^[A-Za-z0-9_-]+_[A-Za-z0-9_-]+[.]json[.]gz$') && request.resource.size < 96 * 1024 * 1024 && noDownloadTokenWrite();
       allow delete: if isHeadTeacher(schoolId);
     }
   }

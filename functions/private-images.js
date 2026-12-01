@@ -1,6 +1,6 @@
 'use strict';
 const crypto=require('node:crypto');
-const PRIVATE=/^schools\/([^/]+)\/(student-photos|signatures|logos)\/.+/;
+const PRIVATE=/^schools\/([^/]+)\/(student-photos|signatures|logos|backups|backup-uploads)\/.+/;
 function privatePath(name){return typeof name==='string'&&PRIVATE.test(name);}
 function tokens(meta){return String(meta.metadata?.firebaseStorageDownloadTokens||'').split(',').filter(Boolean);}
 async function revoke(file){
