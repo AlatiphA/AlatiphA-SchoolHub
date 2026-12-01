@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.158';
+const APP_VERSION = '40.1.159';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -22,7 +22,7 @@ function recordScreenRender(name, started, rows) {
   screenRenderSamples.set(name, samples);
 }
 function screenRenderSummary() {
-  if (!screenRenderSamples.size) return 'Open Students, Staff or Reports, then run diagnostics to measure this device.';
+  if (!screenRenderSamples.size) return 'Open Students, Staff, Reports or Stores, then run diagnostics to measure this device.';
   return [...screenRenderSamples].map(([name, samples]) => {
     const times = samples.map(sample => sample.ms).sort((a, b) => a - b);
     const p95 = times[Math.ceil(times.length * .95) - 1];
