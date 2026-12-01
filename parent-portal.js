@@ -220,6 +220,9 @@
   }
 
   async function showSignedIn(user) {
+    document.getElementById('parentPassword').value = '';
+    document.getElementById('parentConfirmPassword').value = '';
+    window.SchoolHubSecretVisibility?.hideAll(authForm);
     hideAll();
     if (!user.emailVerified) {
       verifyBox.hidden = false;

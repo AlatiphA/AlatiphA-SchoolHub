@@ -40,6 +40,7 @@
       <button id="schoolMailDisconnect" class="btn-secondary" type="button" hidden>Disconnect school sender</button>
       <p id="schoolMailFeedback" role="status" aria-live="polite"></p>
     </div>`;
+    window.SchoolHubSecretVisibility?.enhance(wrap);
     const from = wrap.querySelector('#schoolMailFrom');
     const user = wrap.querySelector('#schoolMailUser');
     const provider = wrap.querySelector('#schoolMailProvider');
