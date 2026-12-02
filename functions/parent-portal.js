@@ -277,6 +277,8 @@ function register({ onCall, HttpsError, db, admin }) {
             const scores = entries[pupil.id];
             const classRecord = classRecords.get(pupil.classId) || {};
             const period = classRecord.subjectSets?.[encodeURIComponent(term + '__' + recordYear)];
+            const currentPeriod = term === currentTerm && recordYear === year;
+            const classLevel = period?.level || (classRecord.subjectSets && !currentPeriod ? 'primary' : classRecord.level || 'primary');
             const selectedIds = Array.isArray(period?.ids) ? period.ids
               : term === currentTerm && recordYear === year && Array.isArray(classRecord.subjectIds) ? classRecord.subjectIds : null;
             const allowed = selectedIds ? new Set(selectedIds) : null;
@@ -287,9 +289,9 @@ function register({ onCall, HttpsError, db, admin }) {
             }));
             const gradingPeriod = `${term}__${recordYear}`;
             const savedPreset = profile.gradingWeightsByTerm?.[gradingPeriod];
-            const currentPeriod = term === currentTerm && recordYear === year;
             const preset = savedPreset || (currentPeriod ? profile.gradingWeightPreset : '') || '50-50';
             destination.push({ studentId: pupil.id, term, year: recordYear,
+              classLevel,
               simpleLayout: profile.reportLayout === 'simple',
               classWeight: preset === '30-70' ? 30 : 50,
               examWeight: preset === '30-70' ? 70 : 50,

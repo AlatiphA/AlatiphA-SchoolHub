@@ -143,7 +143,13 @@
     return ({ P: 'Present', L: 'Late', A: 'Absent', E: 'Excused', O: 'On leave', S: 'On strike' })[code]
       || code.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase()) || '—';
   }
-  function schoolGradeAndRemark(total, classWeight) {
+  function schoolGradeAndRemark(total, classWeight, classLevel = 'primary') {
+    if (classLevel === 'early-years') {
+      const bands = [[80, 'A', 'Excellent'], [70, 'B', 'Very Good'], [60, 'C', 'Good'],
+        [50, 'D', 'Pass'], [0, 'E', 'Needs Improvement']];
+      const band = bands.find(([minimum]) => total >= minimum);
+      return { grade: band[1], remark: band[2] };
+    }
     const waec = [[80, 1, 'Highest'], [70, 2, 'Higher'], [65, 3, 'High'],
       [60, 4, 'High Average'], [55, 5, 'Average'], [50, 6, 'Low Average'],
       [45, 7, 'Low'], [40, 8, 'Lower'], [0, 9, 'Lowest']];
@@ -176,10 +182,10 @@
           const total = mark.examScore == null || (!sheet.simpleLayout && mark.classScore == null) ? '—'
             : sheet.simpleLayout ? Number(mark.examScore)
               : Math.round(Number(mark.classScore) / 60 * classWeight) + Math.round(Number(mark.examScore) / 100 * examWeight);
-          const assessment = total === '—' ? null : schoolGradeAndRemark(total, classWeight);
+          const assessment = total === '—' ? null : schoolGradeAndRemark(total, classWeight, sheet.classLevel);
           return `<tr><td>${escape(mark.subject)}</td><td>${mark.classScore == null ? '—' : escape(mark.classScore)}</td><td>${mark.examScore == null ? '—' : escape(mark.examScore)}</td><td>${escape(total)}</td><td>${assessment ? assessment.grade : '—'}</td><td>${assessment ? escape(assessment.remark) : '—'}</td></tr>`;
         }).join('');
-        return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4>${classWeight === 30 ? '<p class="parent-empty">School estimate; official WAEC BECE grade boundaries vary.</p>' : ''}<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th><th>Grade</th><th>Remark</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+        return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.classLevel === 'early-years' ? 'Nursery/KG school scale' : sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4>${sheet.classLevel === 'early-years' ? '<p class="parent-empty">School-defined numeric scale; not the official NaCCA KG assessment scale.</p>' : classWeight === 30 ? '<p class="parent-empty">School estimate; official WAEC BECE grade boundaries vary.</p>' : ''}<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th><th>Grade</th><th>Remark</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
       }).join('');
       const reportSections = reports.map(report => {
         const notes = [['Attendance', report.attendance], ['Promotion', report.promoted], ['Conduct', report.conduct], ['Attitude', report.attitude], ['Interest', report.interest], ['Teacher comment', report.comment]].filter(([, value]) => String(value || '').trim());

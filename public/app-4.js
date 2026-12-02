@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.164';
+const APP_VERSION = '40.1.165';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1091,13 +1091,23 @@ const WAEC_STYLE_BANDS = [
   { min: 40, max: 44, grade: 8, label: 'Lower' },
   { min: 0, max: 39, grade: 9, label: 'Lowest' }
 ];
+// School-defined numeric scale for Nursery/KG; not NaCCA's official KG assessment.
+const EARLY_YEARS_BANDS = [
+  { min: 80, max: 100, grade: 'A', label: 'Excellent' },
+  { min: 70, max: 79, grade: 'B', label: 'Very Good' },
+  { min: 60, max: 69, grade: 'C', label: 'Good' },
+  { min: 50, max: 59, grade: 'D', label: 'Pass' },
+  { min: 0, max: 49, grade: 'E', label: 'Needs Improvement' }
+];
 
 function getGradeFor(total, scheme = '50-50') {
+  if (scheme === 'early-years') return EARLY_YEARS_BANDS.find(b => total >= b.min)?.grade ?? 'E';
   if (scheme === '30-70') return WAEC_STYLE_BANDS.find(b => total >= b.min)?.grade ?? 9;
   for (const b of GRADE_BANDS) { if (total >= b.min) return b.grade; }
   return 9;
 }
 function getRemarkFor(total, scheme = '50-50') {
+  if (scheme === 'early-years') return EARLY_YEARS_BANDS.find(b => total >= b.min)?.label || 'Needs Improvement';
   if (scheme === '30-70') return WAEC_STYLE_BANDS.find(b => total >= b.min)?.label || 'Lowest';
   for (const b of REMARK_BANDS) { if (total >= b.min) return b.label; }
   return 'Emerging';
@@ -8391,7 +8401,7 @@ document.getElementById('saveNextRemarksBtn').addEventListener('click', () => {
 // among the remaining subjects. Lower aggregate is better; 6 is the
 // best possible score. This mirrors standard BECE-style aggregate scoring.
 function computeAggregate(entries, earlyYears = false, subjectCount = 4) {
-  if (earlyYears) return subjectCount > 0 && entries.length === subjectCount ? entries.reduce((sum, entry) => sum + entry.grade, 0) : null;
+  if (earlyYears) return subjectCount > 0 && entries.length === subjectCount ? entries.reduce((sum, entry) => sum + ('ABCDE'.indexOf(entry.grade) + 1), 0) : null;
   // Require six completed subjects before combining four core and two electives.
   if (entries.length < 6) return null;
   const core = entries.slice(0, 4);
@@ -8414,7 +8424,7 @@ function computeClassResults(classId, term, year) {
   const settings = DB.get(KEYS.settings, {});
   const simple = settings.reportLayout === 'simple';
   const weights = gradingWeights(settings, term, year);
-  const gradingScheme = weights.class === 30 ? '30-70' : '50-50';
+  const gradingScheme = earlyYears ? 'early-years' : weights.class === 30 ? '30-70' : '50-50';
 
   const results = students.map(st => {
     const scores = classGrades[st.id] || {};
@@ -8892,8 +8902,8 @@ function shareResultViaWhatsApp(result, classInfo, settings) {
   window.open(url, '_blank');
 }
 
-// Pass/fail threshold matches the report's existing weak-grade rule:
-// Grade 1-6 (score 50+) is a pass, Grade 7-9 (score below 50) is a fail.
+// Pass/fail uses the total score so numeric grades and Nursery/KG letters
+// are counted consistently (50+ is a pass).
 function computeClassStatistics(classId, term, year) {
   const results = computeClassResults(classId, term, year);
   const subjects = reportSubjectsForClass(classId, term, year);
@@ -8909,7 +8919,7 @@ function computeClassStatistics(classId, term, year) {
     const average = sum / scores.length;
     const highest = scores.reduce((a, b) => (b.value > a.value ? b : a));
     const lowest = scores.reduce((a, b) => (b.value < a.value ? b : a));
-    const passCount = scores.filter(s => s.grade <= 6).length;
+    const passCount = scores.filter(s => s.value >= 50).length;
     const passRate = (passCount / scores.length) * 100;
     return { subject: sub, count: scores.length, average, highest, lowest, passRate };
   });
@@ -8917,7 +8927,7 @@ function computeClassStatistics(classId, term, year) {
   const withAgg = results.filter(r => r.aggregate !== null);
   const allEntries = results.flatMap(r => r.entries);
   const classAverage = allEntries.length ? allEntries.reduce((a, b) => a + b.total, 0) / allEntries.length : 0;
-  const overallPassCount = allEntries.filter(e => e.grade <= 6).length;
+  const overallPassCount = allEntries.filter(e => e.total >= 50).length;
   const overallPassRate = allEntries.length ? (overallPassCount / allEntries.length) * 100 : 0;
   const topStudent = withAgg.length ? withAgg.slice().sort((a, b) => a.aggregate - b.aggregate)[0] : null;
 
@@ -9752,7 +9762,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
 
   let y = tableY + headerH;
   result.entries.forEach((en, idx) => {
-    const weak = en.grade >= 7;
+    const weak = result.earlyYears ? en.grade === 'E' : en.grade >= 7;
     const pos = positions[en.subject.id] && positions[en.subject.id][result.student.id];
     setFill(idx % 2 === 0 ? WHITE : LIGHT);
     doc.rect(left, y, tableW, rowH, 'F');
@@ -9856,7 +9866,16 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     let yy = y + 11;
     lines.forEach(line => { doc.setFont('helvetica','normal'); doc.setFontSize(5.8); setText(TEXT); doc.text(line, x + 4, yy); yy += 5; });
   }
-  if (gradingWeights(settings, settings.currentTerm, settings.currentYear).class === 30) {
+  if (result.earlyYears) {
+    legendBox(left, 'NURSERY / KG SCHOOL SCALE', [
+      '80-100 A Excellent   70-79 B Very Good   60-69 C Good',
+      '50-59 D Pass   0-49 E Needs Improvement'
+    ]);
+    legendBox(left + legendW + legendGap, 'ABOUT THIS SCALE', [
+      'School-defined numeric scale for Nursery / KG.',
+      'Not the official NaCCA KG assessment scale.'
+    ]);
+  } else if (gradingWeights(settings, settings.currentTerm, settings.currentYear).class === 30) {
     setFill(WHITE); doc.roundedRect(left, y, contentW, legendH, theme.cardRadius, theme.cardRadius, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(left, y, contentW, legendH, theme.cardRadius, theme.cardRadius, 'S'); }
     setFill(PRIMARY); doc.roundedRect(left, y, contentW, 6.5, 2.5, 2.5, 'F'); doc.rect(left, y + 4, contentW, 2.5, 'F');

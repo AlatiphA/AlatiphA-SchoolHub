@@ -22,7 +22,7 @@ test('each school uses its selected weights, grades, remarks and keeps older ter
       KEYS: { settings: 'settings', grades: 'grades' },
       studentsForClassYear: () => [{ id: 'pupil' }],
       reportSubjectsForClass: () => subjects,
-      classSubjectSet: () => ({ level: 'early-years', ids: ['math'] }),
+      classSubjectSet: () => ({ level: 'primary', ids: ['math'] }),
       gradeKey: (classId, term, year) => `${classId}__${term}__${year}`
     };
     vm.createContext(context);
@@ -70,6 +70,23 @@ test('Parent Portal grades and remarks match the school report for both schemes'
       assert.equal(parent.grade, context.getGradeFor(score, scheme));
       assert.equal(parent.remark, context.getRemarkFor(score, scheme));
     }
+  }
+});
+
+test('Nursery/KG uses the school-defined A–E scale in results and Parent Portal', () => {
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(bands + parentScale, context);
+  for (const [score, grade, remark] of [
+    [100, 'A', 'Excellent'], [80, 'A', 'Excellent'], [79, 'B', 'Very Good'],
+    [70, 'B', 'Very Good'], [69, 'C', 'Good'], [60, 'C', 'Good'],
+    [59, 'D', 'Pass'], [50, 'D', 'Pass'], [49, 'E', 'Needs Improvement'],
+    [0, 'E', 'Needs Improvement']
+  ]) {
+    assert.equal(context.getGradeFor(score, 'early-years'), grade);
+    assert.equal(context.getRemarkFor(score, 'early-years'), remark);
+    assert.equal(context.schoolGradeAndRemark(score, 50, 'early-years').grade, grade);
+    assert.equal(context.schoolGradeAndRemark(score, 30, 'early-years').remark, remark);
   }
 });
 

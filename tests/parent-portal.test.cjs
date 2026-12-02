@@ -213,7 +213,7 @@ test('parent data is restricted to linked learners and returns only safe attenda
   const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
   assert.deepEqual(result.students, [{ id: 'pupil1', name: 'Pupil One', admissionId: 'A-1', classId: 'class1', className: 'Class One', isActive: true }]);
   assert.deepEqual(result.attendance, [{ studentId: 'pupil1', date: '2026-11-25', term: 'Term 1', year: '2026-2027', status: 'Present' }]);
-  assert.deepEqual(result.grades, [{ studentId: 'pupil1', term: 'Term 1', year: '2026-2027', simpleLayout: false, classWeight: 50, examWeight: 50, subjects: [{ subject: 'Mathematics', classScore: 18, examScore: 72 }] }]);
+  assert.deepEqual(result.grades, [{ studentId: 'pupil1', term: 'Term 1', year: '2026-2027', classLevel: 'primary', simpleLayout: false, classWeight: 50, examWeight: 50, subjects: [{ subject: 'Mathematics', classScore: 18, examScore: 72 }] }]);
   f.records.get('schools/school1').profile.gradingWeightPreset = '30-70';
   f.records.get('schools/school1').profile.gradingWeightsByTerm = { 'Term 1__2026-2027': '30-70' };
   const weighted = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
@@ -243,6 +243,7 @@ test('parent grades show only the subjects selected for that class and term', as
   await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
   const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
   assert.deepEqual(result.grades[0].subjects.map(item => item.subject), ['Mathematics']);
+  assert.equal(result.grades[0].classLevel, 'early-years');
 });
 
 test('Head Teacher can inspect linked parents and revoke the last learner link', async () => {

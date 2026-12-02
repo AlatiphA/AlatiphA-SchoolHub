@@ -39,7 +39,7 @@ function fixture() {
     canPrintClassReports: () => true,
     studentsForClassYear: () => pupils,
     gradeKey: classId => classId,
-    getGradeFor: () => 2,
+    getGradeFor: (_total, scheme) => scheme === 'early-years' ? 'B' : 2,
     getRemarkFor: () => 'Good',
     gradingWeights: () => ({ class: 50, exam: 50 })
   };
