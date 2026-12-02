@@ -12,19 +12,56 @@ function fixture(){
  ['schools/s/subjects/math',{name:'Math'}],
  ['schools/s/staff/h',{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'}]
  ]);let failCommit=false;
- const ref=path=>({path,collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+id),where:(field,op,value)=>({...ref(path),filter:[field,value]})});
+ const ref=path=>({path,get:()=>get({path}),collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+id),where:(field,op,value)=>({...ref(path),filter:[field,value]})});
  const get=async r=>{
   if(r.path.split('/').length%2===1){const docs=[...records].filter(([k])=>k.startsWith(r.path+'/')&&k.split('/').length===r.path.split('/').length+1).filter(([,v])=>!r.filter||v[r.filter[0]]===r.filter[1]).map(([k,v])=>({id:k.split('/').at(-1),data:()=>structuredClone(v)}));return {docs};}
   return {exists:records.has(r.path),data:()=>structuredClone(records.get(r.path))};
  };
  const db={collection:ref,runTransaction:async fn=>{const writes=[];const tx={get,set:(r,v)=>writes.push(['set',r.path,v]),create:(r,v)=>{if(records.has(r.path))throw Error('already exists');writes.push(['set',r.path,v]);},update:(r,v)=>writes.push(['set',r.path,{...records.get(r.path),...v}]),delete:r=>writes.push(['delete',r.path])};const result=await fn(tx);if(failCommit)throw Error('injected commit failure');writes.forEach(([op,k,v])=>{if(op==='delete')records.delete(k);else records.set(k,v);});return result;}};
  const firestore={FieldValue:{serverTimestamp:()=>123}};
- const authVerified=new Map();
- const handlers=register({db,onCall:(_,fn)=>fn,HttpsError,admin:{firestore,auth:()=>({getUser:async uid=>({uid,email:records.get('users/'+uid)?.email||'',emailVerified:authVerified.get(uid)!==false,disabled:false})})}});
- return {records,handlers,setVerified:(uid,v)=>authVerified.set(uid,v),setFail:()=>failCommit=true,req:(data,uid='head')=>({auth:{uid},data})};
+ const authVerified=new Map(),authCreated=new Map();
+ const handlers=register({db,onCall:(_,fn)=>fn,HttpsError,admin:{firestore,auth:()=>({
+  getUser:async uid=>({uid,email:records.get('users/'+uid)?.email||'',emailVerified:authVerified.get(uid)!==false,disabled:false}),
+  createUser:async data=>{if([...authCreated.values()].some(user=>user.email===data.email)||[...records].some(([key,user])=>key.startsWith('users/')&&user.email===data.email)){const error=Error('Email exists');error.code='auth/email-already-exists';throw error;}const uid='created-'+(authCreated.size+1);authCreated.set(uid,data);return {uid};},
+  deleteUser:async uid=>{authCreated.delete(uid);}
+ })}});
+ return {records,handlers,authCreated,setVerified:(uid,v)=>authVerified.set(uid,v),setFail:()=>failCommit=true,req:(data,uid='head',verified=true)=>({auth:{uid,token:{email_verified:verified}},data})};
 }
 const save={action:'save',teacherUid:'teacher',name:'Ibrahim',assignedClassIds:['c1'],assignedSubjectIds:['math']};
 const staffRecords=f=>[...f.records].filter(([k])=>k.startsWith('schools/s/staff/')&&k!=='schools/s/staff/h');
+test('Head Teacher creates one teacher login linked to existing Staff; password is returned once and never stored',async()=>{
+ const f=fixture();f.records.set('schools/s/staff/new',{name:'Ama Teacher',email:'ama@example.test',role:'Teacher'});
+ const result=await f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'}));
+ assert.equal(result.email,'ama@example.test');assert(result.temporaryPassword.length>=20);
+ assert.equal(f.authCreated.get(result.uid).password,result.temporaryPassword);
+ assert.equal(f.authCreated.get(result.uid).emailVerified,false);
+ const member=f.records.get('users/'+result.uid);
+ assert.equal(member.status,'pending');assert.equal(member.staffId,'new');assert.deepEqual(member.assignedClassIds,[]);
+ assert.equal(member.temporaryPassword,undefined);
+ assert.equal(f.records.get('schools/s/staff/new').userUid,result.uid);
+ await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'})),e=>e.code==='already-exists');
+ f.setVerified(result.uid,false);
+ await assert.rejects(f.handlers.activateProvisionedTeacher(f.req({},result.uid,false)),e=>e.code==='failed-precondition');
+ assert.equal(member.status,'pending');
+ f.setVerified(result.uid,true);
+ assert.equal((await f.handlers.activateProvisionedTeacher(f.req({},result.uid))).status,'active');
+ assert.equal(f.records.get('users/'+result.uid).status,'active');
+});
+test('Teacher provisioning refuses another role, wrong school, missing email and existing login',async()=>{
+ const f=fixture();f.records.set('schools/s/staff/new',{name:'Ama Teacher',email:'ama@example.test',role:'Teacher'});
+ for(const request of [{data:{staffId:'new',expectedSchoolId:'s'},uid:'teacher'},{data:{staffId:'new',expectedSchoolId:'other'},uid:'head'}])await assert.rejects(f.handlers.provisionTeacherAccount(f.req(request.data,request.uid)));
+ f.records.get('schools/s/staff/new').email='';
+ await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'})),e=>e.code==='failed-precondition');
+ f.records.get('schools/s/staff/new').email='teacher@example.test';
+ f.records.get('users/teacher').email='teacher@example.test';
+ await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'})),e=>e.code==='already-exists');
+ assert.equal(f.authCreated.size,0);
+});
+test('Teacher provisioning removes a newly created Auth login if school linking fails',async()=>{
+ const f=fixture();f.records.set('schools/s/staff/new',{name:'Ama Teacher',email:'ama@example.test',role:'Teacher'});f.setFail();
+ await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'})),/injected/);
+ assert.equal(f.authCreated.size,0);assert.equal(f.records.get('schools/s/staff/new').userUid,undefined);
+});
 test('pending approval, unlink, relink, disable and reactivation retain exactly one Staff record',async()=>{
  const f=fixture();f.records.set('users/teacher',{schoolId:'s',role:'teacher',status:'pending',email:'ibrahim@example.test'});
  assert.equal(staffRecords(f).length,0);const call=d=>f.handlers.manageTeacherLifecycle(f.req(d));

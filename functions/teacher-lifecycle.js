@@ -8,6 +8,67 @@ function register({onCall,HttpsError,db,admin}){
  const call=fn=>onCall({region:'us-central1',invoker:'public'},fn);
  async function member(tx,r,head=false){if(!r.auth)fail('unauthenticated','Sign in first.');const u=(await tx.get(db.collection('users').doc(r.auth.uid))).data();if(!u||!u.schoolId||u.status!=='active'||!['teacher','headteacher'].includes(u.role)||(head&&u.role!=='headteacher'))fail('permission-denied','Active school access required.');return u;}
  return {
+ provisionTeacherAccount:call(async r=>{
+  if(!r.auth)fail('unauthenticated','Sign in first.');
+  const d=r.data||{},staffId=d.staffId;
+  if(typeof staffId!=='string'||!staffId||staffId.includes('/'))fail('invalid-argument','Choose an existing Staff record.');
+  const head=(await db.collection('users').doc(r.auth.uid).get()).data();
+  if(!head||head.role!=='headteacher'||head.status!=='active'||!head.schoolId)fail('permission-denied','Only an active Head Teacher can create teacher accounts.');
+  if(d.expectedSchoolId!==head.schoolId)fail('failed-precondition','Your school session changed. Reopen Manage Teachers.');
+  const school=db.collection('schools').doc(head.schoolId),staffRef=school.collection('staff').doc(staffId);
+  const initial=(await staffRef.get()).data();
+  if(!initial)fail('not-found','Staff record not found. Refresh Staff and try again.');
+  const email=norm(initial.email),name=String(initial.name||'').trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)fail('failed-precondition','Add a valid email to this Staff record first.');
+  if(!name||name.length>200||String(initial.role||'').toLowerCase().includes('head teacher'))fail('failed-precondition','Choose a teacher Staff record with a valid name.');
+  if(initial.userUid)fail('already-exists','This Staff record already has a linked account. Open that account in Manage Teachers.');
+  const password=crypto.randomBytes(18).toString('base64url');
+  let authUser;
+  try{authUser=await admin.auth().createUser({email,password,emailVerified:false,displayName:name});}
+  catch(error){if(error.code==='auth/email-already-exists')fail('already-exists','An account already uses this email. Ask the teacher to sign in and join with the school code, then approve and link the existing account.');throw error;}
+  try{
+   await db.runTransaction(async tx=>{
+    const headNow=(await tx.get(db.collection('users').doc(r.auth.uid))).data();
+    if(!headNow||headNow.role!=='headteacher'||headNow.status!=='active'||headNow.schoolId!==head.schoolId)fail('permission-denied','Your Head Teacher access changed. No account was linked.');
+    const staffSnap=await tx.get(staffRef),staff=staffSnap.data();
+    if(!staff||staff.userUid||norm(staff.email)!==email)fail('failed-precondition','This Staff record changed. Reopen Manage Teachers.');
+    const identityRef=school.collection('identityEmails').doc(emailLockId(email)),identity=await tx.get(identityRef);
+    if(identity.exists&&identity.data().uid&&identity.data().uid!==authUser.uid)fail('already-exists','This email is already linked to another school account.');
+    const members=await tx.get(db.collection('users').where('schoolId','==',head.schoolId));
+    if(members.docs.some(doc=>{const u=doc.data();return ['teacher','headteacher'].includes(u.role)&&['pending','active','disabled'].includes(u.status)&&norm(u.email)===email;}))fail('already-exists','This email is already linked to another school account.');
+    const now=admin.firestore.FieldValue.serverTimestamp();
+    tx.create(db.collection('users').doc(authUser.uid),{schoolId:head.schoolId,role:'teacher',status:'pending',email,displayName:name,staffId,assignedClassIds:[],assignedSubjectIds:[],formClassIds:[],provisionedByHead:true,createdAt:now});
+    tx.set(staffRef,{...staff,userUid:authUser.uid});
+    tx.set(school.collection('teacherLinks').doc(authUser.uid),{staffId});
+    tx.set(identityRef,{uid:authUser.uid,email,status:'pending',updatedAt:now});
+    tx.set(school.collection('activity').doc(crypto.randomUUID()),{action:'create',entity:'teacher',entityId:authUser.uid,uid:r.auth.uid,role:'headteacher',actorName:headNow.displayName||headNow.email||'Head Teacher',at:new Date().toISOString(),summary:'Teacher account created for '+name});
+   });
+  }catch(error){
+   const linked=(await db.collection('users').doc(authUser.uid).get()).exists;
+   if(!linked)await admin.auth().deleteUser(authUser.uid).catch(()=>{});
+   throw error;
+  }
+  return {uid:authUser.uid,email,temporaryPassword:password};
+ }),
+ activateProvisionedTeacher:call(async r=>{
+  if(!r.auth)fail('unauthenticated','Sign in first.');
+  const authUser=await admin.auth().getUser(r.auth.uid);
+  if(authUser.disabled||!authUser.emailVerified||r.auth.token?.email_verified!==true)fail('failed-precondition','Verify your login email before opening school data.');
+  return db.runTransaction(async tx=>{
+   const userRef=db.collection('users').doc(r.auth.uid),u=(await tx.get(userRef)).data();
+   if(!u||u.role!=='teacher'||!u.provisionedByHead||!u.schoolId||!u.staffId||!['pending','active'].includes(u.status))fail('permission-denied','This account was not created by your Head Teacher.');
+   if(norm(u.email)!==norm(authUser.email))fail('failed-precondition','Your login email changed. Ask the Head Teacher to review this account.');
+   if(u.status==='active')return {status:'active',schoolId:u.schoolId};
+   const school=db.collection('schools').doc(u.schoolId),staff=(await tx.get(school.collection('staff').doc(u.staffId))).data();
+   if(!staff||staff.userUid!==r.auth.uid)fail('failed-precondition','Your Staff link changed. Ask the Head Teacher to review it.');
+   const identityRef=school.collection('identityEmails').doc(emailLockId(u.email)),identity=await tx.get(identityRef);
+   if(identity.exists&&identity.data().uid!==r.auth.uid)fail('already-exists','This email is linked to another school account. Ask the Head Teacher to review it.');
+   tx.update(userRef,{status:'active'});
+   tx.set(identityRef,{uid:r.auth.uid,email:norm(u.email),status:'active',updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+   tx.set(school.collection('activity').doc(crypto.randomUUID()),{action:'activate',entity:'teacher',entityId:r.auth.uid,uid:r.auth.uid,role:'teacher',actorName:u.displayName||u.email,at:new Date().toISOString(),summary:'Head-created teacher login verified'});
+   return {status:'active',schoolId:u.schoolId};
+  });
+ }),
  joinSchoolWithCodeSafe:call(async r=>{
   if(!r.auth)fail('unauthenticated','Sign in first.');
   if(r.auth.token?.email_verified!==true)fail('failed-precondition','Verify your login email before joining a school.');

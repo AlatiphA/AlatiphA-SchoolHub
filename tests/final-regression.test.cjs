@@ -57,6 +57,6 @@ test('Manage Teachers uses compact red Remove action',()=>{
  assert.match(source,/class="remove-teacher-btn"[^>]*>Remove<\/button>/);
  assert.match(css,/\.teacher-summary-actions \.remove-teacher-btn\{color:var\(--red\);font-weight:600;\}/);
  assert.match(css,/\.edit-actions \.remove-teacher-btn\{[^}]*color:var\(--red\)/);
- assert.match(html,/Disable temporarily blocks access without deleting data\. Remove takes a teacher out of the school/);
+ assert.match(html,/Disable temporarily blocks access without deleting data\. Remove clears school access while preserving Staff details and historical records/);
  assert.match(source,/Remove this teacher from the school\?/);
 });

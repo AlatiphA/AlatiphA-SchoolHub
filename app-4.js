@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.159';
+const APP_VERSION = '40.1.162';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -566,6 +566,7 @@ function startCachedAuthenticatedSession(user, cached) {
 }
 
 function resetWorkspaceState() {
+  if(typeof clearCreatedTeacherCredentials==='function')clearCreatedTeacherCredentials();
   if(typeof optimizeReportImage==='function')optimizeReportImage.cache=null;
   if (typeof stopLiveClassSync === 'function') stopLiveClassSync();
   if (typeof stopLiveStudentSync === 'function') stopLiveStudentSync();
@@ -1191,6 +1192,7 @@ function showView(name) {
     name = 'home';
   }
   if (name === 'parent-portal' && !isHeadTeacher()) name = 'home';
+  if(name!=='manage-teachers'&&typeof clearCreatedTeacherCredentials==='function')clearCreatedTeacherCredentials();
   const schoolCalendarView = document.getElementById('view-school-calendar');
   if (name === 'school-calendar' && schoolCalendarView && schoolCalendarView.classList.contains('hidden')) {
     const settings = DB.get(KEYS.settings, {});
@@ -12687,7 +12689,7 @@ async function performReconnectRecovery() {
       hideSessionRestoring(); hideSyncingMessage();
       if (data && data.status === 'pending') {
         currentSchoolId = null; currentRole = data.role || 'teacher'; currentStatus = 'pending';
-        hideAuthGate(); hideDisabledGate(); showPendingGate();
+        hideAuthGate(); hideDisabledGate(); showPendingGate(data);
       } else if(data&&['removed','rejected'].includes(data.status)){
         currentSchoolId=null;currentRole=null;currentStatus=data.status;hideAuthGate();hidePendingGate();hideDisabledGate();showSchoolChoiceGate();
       } else if (data && data.status && data.status !== 'active') {
@@ -12831,7 +12833,13 @@ function showAuthGate() { document.documentElement.classList.add('authing'); doc
 function hideAuthGate() { document.documentElement.classList.remove('authing'); }
 function showSchoolChoiceGate() { document.documentElement.classList.add('schoolChoice'); }
 function hideSchoolChoiceGate() { document.documentElement.classList.remove('schoolChoice'); }
-function showPendingGate() { document.documentElement.classList.add('pendingApproval'); }
+function showPendingGate(data) {
+  const provisioned=data?.provisionedByHead===true;
+  document.getElementById('pendingGateTitle').textContent=provisioned?'Finishing Teacher Account':'Waiting for Approval';
+  document.getElementById('pendingGateDescription').textContent=provisioned?'Verify your email to activate the account your Head Teacher created. If verification is complete, check your status again. The Head Teacher can then assign your classes and subjects.':'Your request to join this school has been sent. Your Head Teacher needs to approve you and assign your classes before you can get in — check back after they have had a chance to do that.';
+  document.getElementById('pendingCheckStatusBtn').textContent=provisioned?'Check Account Status':'Check Approval Status';
+  document.documentElement.classList.add('pendingApproval');
+}
 function hidePendingGate() { document.documentElement.classList.remove('pendingApproval'); }
 function restrictSchoolHubOwnerSession(message) {
   const uid=currentUid;clearVerifiedLocalSession(uid);sessionGeneration++;sessionReady=false;sessionDataReady=false;offlineAuthenticatedMode=false;currentStatus='disabled';hideSessionRestoring();hideSyncingMessage();hideAuthGate();hideSchoolChoiceGate();hidePendingGate();showDisabledGate();
@@ -13036,6 +13044,59 @@ async function prepareTeacherApproval(assignedClassIds, assignedSubjectIds, sele
 
 let editingManageTeacherUid = null;
 
+function clearCreatedTeacherCredentials(){
+  const output=document.getElementById('createdTeacherCredentials');
+  if(output)output.classList.add('hidden');
+  const password=document.getElementById('createdTeacherPassword');
+  if(password)password.value='';
+  const email=document.getElementById('createdTeacherEmail');
+  if(email)email.textContent='';
+}
+
+async function prepareStaffForTeacherProvision(staffId){
+  const token=sessionGeneration,uid=currentUid,school=currentSchoolId;
+  const ready=()=>isCurrentSession(token,uid,school)&&isHeadTeacher()&&sessionDataReady&&!cloudHydrationInProgress&&navigator.onLine!==false&&!offlineAuthenticatedMode;
+  if(!ready())throw Error('Connect and finish loading school records before creating a teacher login.');
+  const local=DB.get(KEYS.staff,[]).find(record=>record.id===staffId);
+  if(!local||local.userUid)throw Error('Select an unlinked Staff record.');
+  const staffField=syncableFields().find(field=>field.field==='staff');
+  if(dirtyIdsFor(KEYS.staff).includes(staffId))await pushFieldToCloud(staffField);
+  if(!ready()||dirtyIdsFor(KEYS.staff).includes(staffId))throw Error('This Staff record is still waiting to sync. Finish syncing it, then retry.');
+  const saved=await schoolRef().collection('staff').doc(staffId).get({source:'server'});
+  if(!ready()||!saved.exists||String(saved.data().email||'').trim().toLowerCase()!==String(local.email||'').trim().toLowerCase())throw Error('The saved Staff email changed. Refresh Staff and try again.');
+  return school;
+}
+
+document.getElementById('createTeacherAccountForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('[type="submit"]'),status=document.getElementById('createTeacherAccountStatus');
+  const staffId=document.getElementById('createTeacherStaffSelect').value;
+  if(!staffId||button.disabled)return;
+  clearCreatedTeacherCredentials();
+  button.disabled=true;status.textContent='Creating teacher login…';
+  const token=sessionGeneration,uid=currentUid,school=currentSchoolId;
+  try{
+    const preparedSchool=await prepareStaffForTeacherProvision(staffId);
+    if(!isCurrentSession(token,uid,school)||!isHeadTeacher())throw Error('Your school session changed. Reopen Manage Teachers.');
+    const created=await safetyCall('provisionTeacherAccount',{staffId,expectedSchoolId:preparedSchool});
+    if(!isCurrentSession(token,uid,school)||!isHeadTeacher())return;
+    document.getElementById('createdTeacherEmail').textContent=created.email;
+    document.getElementById('createdTeacherPassword').value=created.temporaryPassword;
+    document.getElementById('createdTeacherCredentials').classList.remove('hidden');
+    status.textContent='Teacher login created. Give the password privately. After the teacher verifies their email, assign classes and subjects below.';
+    try{await pullCloudData();await renderManageTeachers();renderStaff();}
+    catch(error){status.textContent='Login created, but the teacher list could not refresh. Keep the password shown here and reopen Manage Teachers later: '+error.message;}
+  }catch(error){if(isCurrentSession(token,uid,school))status.textContent='Could not create teacher login: '+(error.message||error);}
+  finally{button.disabled=false;}
+});
+document.getElementById('copyCreatedTeacherPassword')?.addEventListener('click',async()=>{
+  const input=document.getElementById('createdTeacherPassword'),status=document.getElementById('createTeacherAccountStatus');
+  if(!input?.value)return;
+  try{await navigator.clipboard.writeText(input.value);status.textContent='Password copied. Give it privately to the teacher.';}
+  catch(_){input.select();status.textContent='Select and copy the password shown above.';}
+});
+document.getElementById('closeCreatedTeacherCredentials')?.addEventListener('click',clearCreatedTeacherCredentials);
+
 function renderManageTeachers(options={}) {
   const list = document.getElementById('manageTeachersList');
   if (!isHeadTeacher()) {
@@ -13046,6 +13107,16 @@ function renderManageTeachers(options={}) {
   const classes = DB.get(KEYS.classes, []);
   const subjects = DB.get(KEYS.subjects, []);
   const staff = DB.get(KEYS.staff, []);
+  const staffSelect=document.getElementById('createTeacherStaffSelect');
+  if(staffSelect){
+    const previous=staffSelect.value;
+    staffSelect.innerHTML='<option value="">Select a Staff member</option>'+staff.filter(record=>!record.userUid&&!String(record.role||'').toLowerCase().includes('head teacher')).map(record=>{
+      const email=String(record.email||'').trim();
+      const valid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      return `<option value="${escapeHtml(record.id)}" ${valid?'':'disabled'}>${escapeHtml(record.name||'Unnamed Staff')} · ${valid?escapeHtml(email):'add an email in Staff first'}</option>`;
+    }).join('');
+    if([...staffSelect.options].some(option=>option.value===previous))staffSelect.value=previous;
+  }
 
   return fetchSchoolMembers().then(members => {
     if(options.canRefresh&&!options.canRefresh())return;
@@ -13076,7 +13147,7 @@ function renderManageTeachers(options={}) {
       const formClasses = Array.isArray(m.formClassIds) ? m.formClassIds : [];
       const linkedStaff = m.staffId ? getStaffById(m.staffId) : getStaffForUserUid(m.uid);
       const suggestedStaff = linkedStaff || teacherStaffCandidate(m);
-      const statusText = m.status === 'pending' ? ' · Pending approval' : m.status === 'disabled' ? ' · Disabled' : ' · Active';
+      const statusText = m.status === 'pending' ? (m.provisionedByHead?' · Awaiting email verification':' · Pending approval') : m.status === 'disabled' ? ' · Disabled' : ' · Active';
       const displayEmail = String(m.email || '').trim();
       const identityEmailKey = displayEmail.normalize('NFKC').toLowerCase();
       const duplicateIdentity = !!identityEmailKey && (identityEmailCounts.get(identityEmailKey) || 0) > 1;
@@ -13085,7 +13156,7 @@ function renderManageTeachers(options={}) {
         ? `${displayName} · ${displayEmail}`
         : (displayEmail || displayName || m.uid);
       const suggestedName = suggestedStaff ? suggestedStaff.name : (displayName || staffNameFromMember(m));
-      const isExpanded = m.status === 'pending' || editingManageTeacherUid === m.uid;
+      const isExpanded = (m.status === 'pending'&&!m.provisionedByHead) || editingManageTeacherUid === m.uid;
 
       const classChecks = classes.map(c =>
         `<label class="checkbox-row"><input type="checkbox" class="assign-class-cb" value="${escapeHtml(c.id)}" ${assignedClasses.indexOf(c.id) !== -1 ? 'checked' : ''}> ${escapeHtml(c.name)}</label>`
@@ -13110,6 +13181,7 @@ function renderManageTeachers(options={}) {
           <strong>${escapeHtml(accountLabel)}</strong>
           <div class="meta">Teacher${statusText}${linkedStaff ? ' · Staff: ' + escapeHtml(linkedStaff.name) : ' · No Staff record linked'}</div>
           <div class="meta">Account UID: ${escapeHtml(m.uid)}</div>
+          ${m.provisionedByHead&&m.status==='pending'?'<p class="hint">The teacher must sign in and verify their email. Their account will activate automatically; then reopen this page to assign classes and subjects.</p>':''}
           ${duplicateIdentity ? `<p class="hint"><strong>Duplicate email warning:</strong> Another account in this school already uses ${escapeHtml(displayEmail)}. Keep only one active account. Remove or reject the duplicate before approving/reactivating.</p>` : ''}
           <label>Staff name
             <input type="text" class="teacher-staff-name" value="${escapeHtml(suggestedName)}" placeholder="Full name for Staff record">
@@ -13123,7 +13195,7 @@ function renderManageTeachers(options={}) {
           <strong>Subjects</strong>
           <div class="teacher-assignment-list">${subjectChecks}</div><fieldset><legend>Class / Form teacher responsibilities</legend><p class="hint">Select classes whose complete reports and class remarks this teacher manages. Also tick these classes under class access. Score editing stays limited to teaching subjects.</p><div class="teacher-assignment-list">${formChecks}</div></fieldset>
           <div class="edit-actions">
-            <button class="save-btn save-teacher-assignment" data-uid="${m.uid}">${actionLabel}</button>
+            <button class="save-btn save-teacher-assignment" data-uid="${m.uid}" ${m.provisionedByHead&&m.status==='pending'?'disabled':''}>${actionLabel}</button>
             ${m.status !== 'pending' ? '<button class="cancel-btn cancel-teacher-edit" data-uid="' + m.uid + '" data-dismiss-ui>Cancel</button>' : ''}
             ${linkedStaff ? '<button class="cancel-btn unlink-teacher-staff" data-uid="' + m.uid + '">Unlink Staff</button>' : ''}
             ${m.status === 'pending' ? '<button class="cancel-btn reject-teacher-btn" data-uid="' + m.uid + '">Reject</button>' : disableButton + `<button class="remove-teacher-btn" data-uid="${m.uid}">Remove</button>`}
@@ -13703,10 +13775,18 @@ async function checkPendingApprovalStatus() {
   if (!user || !status) return;
   status.textContent = 'Checking your approval status…';
   try {
+    await user.reload();
     const snap = await firebase.firestore().collection('users').doc(user.uid).get({ source: 'server' });
     const data = snap.exists ? (snap.data() || {}) : null;
+    if(data?.status==='pending'&&data.provisionedByHead&&user.emailVerified){
+      await user.getIdToken(true);
+      await safetyCall('activateProvisionedTeacher',{});
+      status.textContent='Email verified. Opening your school…';
+      setTimeout(() => window.location.reload(), 350);
+      return;
+    }
     if (data && data.status === 'pending') {
-      status.textContent = 'Still waiting for Head Teacher approval.';
+      status.textContent = data.provisionedByHead?'Your account is waiting for email verification. Open the verification message or try signing in again.':'Still waiting for Head Teacher approval.';
       return;
     }
     status.textContent = 'Your account status changed. Refreshing SchoolHub…';
@@ -13968,9 +14048,17 @@ function initAuth() {
         if(!window.SchoolHubEmailVerification)await withSessionVerificationDeadline(new Promise(resolve=>window.addEventListener('schoolhub-email-verification-ready',resolve,{once:true})));
         if(!isCurrentSession(token,user.uid,null))return;
         if(SchoolHubEmailVerification.required(user,data)){
-          clearVerifiedLocalSession(user.uid);hideSessionRestoring();hideSyncingMessage();hideAuthGate();hideSchoolChoiceGate();hidePendingGate();hideDisabledGate();SchoolHubEmailVerification.show(user);return;
+          clearVerifiedLocalSession(user.uid);hideSessionRestoring();hideSyncingMessage();hideAuthGate();hideSchoolChoiceGate();hidePendingGate();hideDisabledGate();SchoolHubEmailVerification.show(user);if(data?.provisionedByHead&&navigator.onLine!==false)SchoolHubEmailVerification.send(user);return;
         }
         SchoolHubEmailVerification.hide();
+        if(data?.status==='pending'&&data.provisionedByHead&&user.emailVerified){
+          try{
+            await withSessionVerificationDeadline(user.getIdToken(true));
+            const activated=await withSessionVerificationDeadline(safetyCall('activateProvisionedTeacher',{}));
+            if(!isCurrentSession(token,user.uid,null))return;
+            if(activated.status==='active'&&activated.schoolId===data.schoolId)data={...data,status:'active'};
+          }catch(error){console.warn('Teacher email verified; account activation awaits retry:',error);}
+        }
         currentUserData = data || null;
         const authProfileUpdates = {};
         if (data && data.schoolId && firebase.auth().currentUser) {
@@ -13990,7 +14078,7 @@ function initAuth() {
         if (data.status === 'pending') {
           currentSchoolId = null; currentRole = data.role; currentStatus = 'pending';
           hideSessionRestoring(); hideSyncingMessage(); hideAuthGate(); hideDisabledGate();
-          showPendingGate();
+          showPendingGate(data);
           return;
         }
         if (data.status !== 'active') {

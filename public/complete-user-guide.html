@@ -255,7 +255,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <p>The Head Teacher account is the main administrative account for a SchoolHub school.</p>
 <p>A Head Teacher can manage School Settings, Staff, Classes, Subjects, Students, Teacher applications and approvals, Teacher assignments, Attendance, Calendar, Grades, Remarks, Reports, Supervision and Observation, Stores &amp; Inventory, Stock Requests, Assets, Liabilities, Fees &amp; Receipts, Financial Reports, Arrears, Parent Statements, Reminders, Term History, Academic Year Rollover, Backup and Recovery, System Health and Sync information.</p>
 
-<p>After a school is created, teachers can join it using the school's join code. Their access does not automatically become active. The Head Teacher approves the teacher and determines the classes and subjects the teacher can use.</p>
+<p>After a school is created, teachers can join it using the school's join code. Their access does not automatically become active. The Head Teacher approves the teacher and determines the classes and subjects the teacher can use. Alternatively, the Head Teacher can create a login for an existing Staff member with an email in Manage Teachers.</p>
 
 <h3 id="teacher-account">2.3 Teacher Account</h3>
 <p>A Teacher joins an existing SchoolHub school rather than creating another school.</p>
@@ -357,8 +357,9 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <p>The cloud rollover archives and updates the roster together. A matching retry is safe; different decisions cannot replace a completed rollover. <strong>Restore Year-End Backup</strong> is for emergency recovery from a complete, correctly dated backup from the same school and retains pupils added after that backup.</p>
 
 <h2 id="manage-teachers"><span class="chapter-number">Chapter 5:</span> Manage Teachers</h2>
-<p>The Manage Teachers tab is a Head Teacher administrative area used to review teacher requests, approve teachers, assign classes and subjects, update active assignments, disable or reactivate access and remove a teacher from the school when appropriate.</p>
+<p>The Manage Teachers tab is a Head Teacher administrative area used to create teacher logins, review teacher requests, approve teachers, assign classes and subjects, update active assignments, disable or reactivate access and remove a teacher from the school when appropriate.</p>
 <p>Teacher accounts and Staff records are related but separate. Approval and assignment controls determine what an authenticated teacher can access in the school workspace.</p>
+<p>To create a login, first add the teacher's name and email in <strong>Staff</strong>. Open <strong>Manage Teachers → Create a teacher account</strong> and select the unlinked Staff record. SchoolHub creates a Firebase login and links it to that record. Copy the initial password while it is displayed and give it privately to the teacher; SchoolHub does not save or show it again. The teacher signs in with that email and password, opens the verification message sent to the email address, and chooses <strong>I have verified my email</strong>. SchoolHub then activates the account. Return to Manage Teachers to assign its classes, teaching subjects and any class/form teacher responsibilities. The teacher should change the initial password through <strong>Profile → Account Security</strong>. A teacher who already has a SchoolHub login should keep using it and join with the school code.</p>
 
 <h3>5.1 Account identity and duplicate protection</h3>
 <p>The current build shows the teacher account's full Firebase UID in Manage Teachers and can display a <strong>Duplicate email warning</strong> when more than one school membership uses the same normalised email address.</p>

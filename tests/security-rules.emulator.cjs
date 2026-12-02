@@ -244,6 +244,24 @@ test('atomic teacher lifecycle, concurrent approval, removal and rejoining prese
  }finally{await app.delete();}
 });
 
+test('Head Teacher-created login remains outside school data until email verification',async()=>{
+ const assert=require('node:assert/strict');
+ const admin=require('../functions/node_modules/firebase-admin'),app=admin.initializeApp({projectId:'demo-schoolhub-audit'},'provision-teacher'),db=app.firestore();
+ const {register}=require('../functions/teacher-lifecycle');class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
+ const h=register({db,admin:{firestore:admin.firestore,auth:()=>app.auth()},HttpsError,onCall:(_,fn)=>fn}),staffId='provisioned-staff',staffRef=db.doc('schools/s/staff/'+staffId);
+ let created;
+ try{
+  await staffRef.set({name:'Provisioned Teacher',email:'provisioned-'+Date.now()+'@example.test',role:'Teacher'});
+  created=await h.provisionTeacherAccount({auth:{uid:'head'},data:{staffId,expectedSchoolId:'s'}});
+  assert.equal((await db.doc('users/'+created.uid).get()).data().status,'pending');
+  await assertFails(getDoc(doc(env.authenticatedContext(created.uid,{email_verified:false}).firestore(),'schools/s/classes/c1')));
+  await assert.rejects(h.activateProvisionedTeacher({auth:{uid:created.uid,token:{email_verified:false}},data:{}}),e=>e.code==='failed-precondition');
+  await app.auth().updateUser(created.uid,{emailVerified:true});
+  assert.equal((await h.activateProvisionedTeacher({auth:{uid:created.uid,token:{email_verified:true}},data:{}})).status,'active');
+  assert.equal((await staffRef.get()).data().userUid,created.uid);
+ }finally{if(created)await app.auth().deleteUser(created.uid);await app.delete();}
+});
+
 test('verified user cannot bypass server-owned email reconciliation but can edit display name',async()=>{const db=env.authenticatedContext('head',{email:'new@example.test',email_verified:true}).firestore();await assertFails(setDoc(doc(db,'users/head'),{email:'new@example.test'},{merge:true}));await assertSucceeds(setDoc(doc(db,'users/head'),{displayName:'Head Teacher'},{merge:true}));});
 
 
