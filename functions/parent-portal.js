@@ -285,7 +285,15 @@ function register({ onCall, HttpsError, db, admin }) {
               classScore: Number.isFinite(Number(mark?.c)) ? Number(mark.c) : null,
               examScore: Number.isFinite(Number(mark?.e)) ? Number(mark.e) : null
             }));
-            destination.push({ studentId: pupil.id, term, year: recordYear, subjects: subjectsForPupil });
+            const gradingPeriod = `${term}__${recordYear}`;
+            const savedPreset = profile.gradingWeightsByTerm?.[gradingPeriod];
+            const currentPeriod = term === currentTerm && recordYear === year;
+            const preset = savedPreset || (currentPeriod ? profile.gradingWeightPreset : '') || '50-50';
+            destination.push({ studentId: pupil.id, term, year: recordYear,
+              simpleLayout: profile.reportLayout === 'simple',
+              classWeight: preset === '30-70' ? 30 : 50,
+              examWeight: preset === '30-70' ? 70 : 50,
+              subjects: subjectsForPupil });
           } else {
             const report = entries[pupil.id];
             const safeReport = {};

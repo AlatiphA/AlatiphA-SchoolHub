@@ -290,6 +290,13 @@
         <option value="simple">Simple (Exam Score only — Class Score hidden and unused)</option>
       </select>
     </label>
+    <label>Standard report grading weights
+      <select id="gradingWeightPreset">
+        <option value="50-50">GES Grading — Class 50% + Exam 50%</option>
+        <option value="30-70">WAEC Grading — Class 30% + Exam 70%</option>
+      </select>
+    </label>
+    <p class="hint">Both options use raw Class marks out of 60 and Exam marks out of 100. Save Settings to apply the choice to this school's current-term totals, grades, rankings, CSV exports and report cards. Past terms keep their saved weights. WAEC Grading follows BECE's 30/70 weighting; SchoolHub's fixed grade bands are school estimates, not official WAEC grades. Simple reports use the Exam score alone.</p>
     <label>Report Card Theme
       <select id="reportThemeSelect">
         <option value="bw">Theme 1 · Black &amp; White</option>
@@ -729,7 +736,7 @@
     <div id="gradesTableWrap"></div>
     <p id="liveGradeUpdateStatus" class="hint hidden" role="status" aria-live="polite"></p>
     <button id="saveGradesBtn" class="btn-primary">Save Grades</button>
-    <p class="hint">Standard layout: Class Score is out of 60, scaled to 50; Exam Score is out of 100, scaled to 50; Total is out of 100. Simple layout: only Exam Score (out of 100) is entered and used as the Total — Class Score is hidden.</p>
+    <p class="hint">Standard layout: Class Score is out of 60 and Exam Score is out of 100. School Setup chooses GES Grading (50/50) or WAEC Grading (30/70) for the total out of 100. Simple layout uses Exam Score alone.</p>
 
     <div class="backup-section">
       <h3 class="subsection-title">Bulk Grade (Excel)</h3>
@@ -1139,6 +1146,7 @@
         <h2>Grades, remarks &amp; reports</h2>
         <details><summary>How do I set Nursery/KG or JHS subjects?</summary><div class="inline-doc-answer"><p>A Head Teacher opens <strong>Classes → Add Class</strong> or edits a class and chooses its school level. Nursery/KG starts with Literacy, Numeracy, Creative Arts and Our World, Our People selected. Untick any that do not apply. To add another, create it in <strong>Subjects</strong>, then return to <strong>Classes → Edit</strong> and tick it for that class. Primary and JHS also choose from the school's Subjects list. Assign the relevant subjects and classes to Teachers in <strong>Manage Teachers</strong>. Earlier term subject selections remain attached to those reports.</p></div></details>
         <details><summary>How do I enter grades?</summary><div class="inline-doc-answer"><p>Open <strong>Grades</strong>, choose a class, enter the required scores and save the grade sheet. Wide grade tables can scroll horizontally when many subjects are present and score inputs support full three-digit values.</p></div></details>
+        <details><summary>Can my school use 30% Class and 70% Exam instead of 50/50?</summary><div class="inline-doc-answer"><p>Yes. The Head Teacher chooses <strong>Setup → Standard report grading weights</strong> and saves <strong>GES Grading</strong> (50/50) or <strong>WAEC Grading</strong> (30/70) for the school. Class marks remain out of 60, Exam marks remain out of 100, and the scaled total remains out of 100. The WAEC option follows BECE assessment weighting, but SchoolHub's fixed school grade bands are estimates, not official WAEC grades. The current term's totals, school grades, positions, CSV exports, report cards and Parent Portal follow that choice. Older terms retain their saved weights. Changing weights after entering marks asks for confirmation. Simple reports use the Exam score alone.</p></div></details>
         <details><summary>How do reports work?</summary><div class="inline-doc-answer"><p>Add grades and remarks, then open <strong>Reports</strong>. Select the class/student and generate the available report. Themes can be previewed where enabled. Complete the subject results before issuing a final report; incomplete results can affect the subjects shown and aggregate.</p></div></details>
         <details><summary>Why is the aggregate a dash, or why are fewer subjects shown?</summary><div class="inline-doc-answer"><p>Primary and JHS need <strong>six complete subject results</strong> for an aggregate; Nursery/KG needs <strong>all subjects selected for that class</strong>. An incomplete set shows a dash and no aggregate-based class position. Only completed results are listed. The report explains missing results near the footer.</p></div></details>
         <details><summary>Why is Billing &amp; Credits sometimes unavailable?</summary><div class="inline-doc-answer"><p>Head Teachers select a school package in Billing &amp; Credits, pay by MoMo and submit the transaction ID. The SchoolHub owner verifies the received payment before activating a licence or adding credits. Pending requests do not activate access. Test balances remain separate.</p></div></details>
@@ -1446,7 +1454,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.162</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.163</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

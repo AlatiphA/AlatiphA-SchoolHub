@@ -40,7 +40,8 @@ function fixture() {
     studentsForClassYear: () => pupils,
     gradeKey: classId => classId,
     getGradeFor: () => 2,
-    getRemarkFor: () => 'Good'
+    getRemarkFor: () => 'Good',
+    gradingWeights: () => ({ class: 50, exam: 50 })
   };
   vm.createContext(context);
   vm.runInContext(helpers + reportHelper + resultsCode, context);

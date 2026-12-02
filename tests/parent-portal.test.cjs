@@ -213,7 +213,12 @@ test('parent data is restricted to linked learners and returns only safe attenda
   const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
   assert.deepEqual(result.students, [{ id: 'pupil1', name: 'Pupil One', admissionId: 'A-1', classId: 'class1', className: 'Class One', isActive: true }]);
   assert.deepEqual(result.attendance, [{ studentId: 'pupil1', date: '2026-11-25', term: 'Term 1', year: '2026-2027', status: 'Present' }]);
-  assert.deepEqual(result.grades, [{ studentId: 'pupil1', term: 'Term 1', year: '2026-2027', subjects: [{ subject: 'Mathematics', classScore: 18, examScore: 72 }] }]);
+  assert.deepEqual(result.grades, [{ studentId: 'pupil1', term: 'Term 1', year: '2026-2027', simpleLayout: false, classWeight: 50, examWeight: 50, subjects: [{ subject: 'Mathematics', classScore: 18, examScore: 72 }] }]);
+  f.records.get('schools/school1').profile.gradingWeightPreset = '30-70';
+  f.records.get('schools/school1').profile.gradingWeightsByTerm = { 'Term 1__2026-2027': '30-70' };
+  const weighted = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
+  assert.equal(weighted.grades[0].classWeight, 30);
+  assert.equal(weighted.grades[0].examWeight, 70);
   assert.deepEqual(result.reports, [{ studentId: 'pupil1', term: 'Term 1', year: '2026-2027', comment: 'Making good progress' }]);
   assert.deepEqual(result.fees, [{ studentId: 'pupil1', totalBalance: 1200, currentTermBalance: 700, previousBalance: 500, currency: 'GHS' }]);
   assert.equal(JSON.stringify(result).includes('private'), false);

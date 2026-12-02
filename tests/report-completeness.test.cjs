@@ -17,6 +17,6 @@ test('nursery/KG report explains a missing fourth subject without citing six sub
  assert.match(lines[0],/3 of 4/);assert.match(lines[1],/all 4 selected nursery\/KG/);assert(!lines.join(' ').includes('six subject'));
 });
 test('result snapshots count selected class subjects even with restricted accessible subjects',()=>{
- const c={studentsForClassYear:()=>[{id:'p'}],getAccessibleSubjects:()=>[{id:'a'}],reportSubjectsForClass:()=>[{id:'a'}],classSubjectSet:()=>({level:'primary',ids:Array.from({length:9},(_,i)=>String(i))}),gradeKey:()=> 'key',KEYS:{subjects:'subjects',grades:'grades',settings:'settings'},DB:{get:k=>k==='subjects'?Array.from({length:9},(_,i)=>({id:String(i)})):k==='grades'?{key:{p:{a:{e:90}}}}:{reportLayout:'simple'}},getGradeFor:()=>1,getRemarkFor:()=> 'Remark'};
+ const c={studentsForClassYear:()=>[{id:'p'}],getAccessibleSubjects:()=>[{id:'a'}],reportSubjectsForClass:()=>[{id:'a'}],classSubjectSet:()=>({level:'primary',ids:Array.from({length:9},(_,i)=>String(i))}),gradeKey:()=> 'key',KEYS:{subjects:'subjects',grades:'grades',settings:'settings'},DB:{get:k=>k==='subjects'?Array.from({length:9},(_,i)=>({id:String(i)})):k==='grades'?{key:{p:{a:{e:90}}}}:{reportLayout:'simple'}},getGradeFor:()=>1,getRemarkFor:()=> 'Remark',gradingWeights:()=>({class:50,exam:50})};
  vm.createContext(c);vm.runInContext(app.slice(app.indexOf('function computeAggregate('),app.indexOf('// Per-subject class-wide position:')),c);const result=c.computeClassResults('c','t','y')[0];assert.equal(result.subjectCount,9);assert.equal(result.entries.length,1);
 });

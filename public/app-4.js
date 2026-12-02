@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.162';
+const APP_VERSION = '40.1.163';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1099,10 +1099,17 @@ function clampScore(raw, max) {
   return n;
 }
 
-// Class Score is out of 60, scaled down to 50. Exam Score is out of 100,
-// scaled down to 50. The two combine into a Total out of 100.
-function scaleClass(raw) { return Math.round((raw / 60) * 50); }
-function scaleExam(raw) { return Math.round((raw / 100) * 50); }
+// A school's selected weights are saved for each term so later changes do not
+// recalculate past report cards. Schools without this setting retain 50/50.
+function gradingWeights(settings, term, year) {
+  const period = term && year ? `${term}__${year}` : '';
+  const saved = period && settings?.gradingWeightsByTerm?.[period];
+  const current = term === settings?.currentTerm && year === settings?.currentYear;
+  const preset = saved || (current ? settings?.gradingWeightPreset : '') || '50-50';
+  return preset === '30-70' ? { class: 30, exam: 70 } : { class: 50, exam: 50 };
+}
+function scaleClass(raw, weight = 50) { return Math.round((raw / 60) * weight); }
+function scaleExam(raw, weight = 50) { return Math.round((raw / 100) * weight); }
 
 function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -2313,6 +2320,7 @@ function loadSettingsForm() {
   document.getElementById('attendanceOutOf').value = calculateTimesOpen(s.currentTerm || 'Term 1', s.currentYear || '') || '';
   document.getElementById('nextTermBegins').value = s.nextTermBegins || '';
   document.getElementById('reportLayout').value = s.reportLayout || 'standard';
+  document.getElementById('gradingWeightPreset').value = s.gradingWeightPreset === '30-70' ? '30-70' : '50-50';
   if (document.getElementById('reportThemeSelect')) document.getElementById('reportThemeSelect').value = s.reportTheme || 'schoolhub';
   const wrap = document.getElementById('logoPreviewWrap');
   const img = document.getElementById('logoPreview');
@@ -2343,7 +2351,7 @@ document.getElementById('recoverSetupBtn')?.addEventListener('click',async()=>{
     button.type='button';button.className='btn-secondary';button.textContent='Load this Setup for review';
     button.onclick=()=>{
       if(!isCurrentSession(token,user,school))return;
-      const fields={schoolName:'schoolName',registeredEmisNumber:'schoolRegistrationNumber',address:'schoolAddress',phone:'schoolPhone',email:'schoolEmail',currentYear:'currentYear',currentTerm:'currentTerm',nextTermBegins:'nextTermBegins',reportLayout:'reportLayout',reportTheme:'reportThemeSelect',headTeacherId:'headTeacherSelect'};
+      const fields={schoolName:'schoolName',registeredEmisNumber:'schoolRegistrationNumber',address:'schoolAddress',phone:'schoolPhone',email:'schoolEmail',currentYear:'currentYear',currentTerm:'currentTerm',nextTermBegins:'nextTermBegins',reportLayout:'reportLayout',gradingWeightPreset:'gradingWeightPreset',reportTheme:'reportThemeSelect',headTeacherId:'headTeacherSelect'};
       Object.entries(fields).forEach(([key,id])=>{const input=document.getElementById(id);if(input&&profile[key]!==undefined)input.value=profile[key];});
       const dates=profile.termDates?.[termYearKey(profile.currentTerm,profile.currentYear)]||{};
       document.getElementById('termStartDate').value=dates.start||profile.termStartDate||'';
@@ -2438,6 +2446,17 @@ document.getElementById('saveSettings').addEventListener('click', () => {
   s.attendanceOutOf = String(calculateTimesOpen(s.currentTerm, s.currentYear) || '');
   s.nextTermBegins = document.getElementById('nextTermBegins').value;
   s.reportLayout = document.getElementById('reportLayout').value;
+  const selectedWeights = document.getElementById('gradingWeightPreset').value;
+  const weightPeriod = termYearKey(s.currentTerm, s.currentYear);
+  s.gradingWeightsByTerm = s.gradingWeightsByTerm && typeof s.gradingWeightsByTerm === 'object' && !Array.isArray(s.gradingWeightsByTerm) ? s.gradingWeightsByTerm : {};
+  const previousWeights = s.gradingWeightsByTerm[weightPeriod] || (weightPeriod === termYearKey(DB.get(KEYS.settings, {}).currentTerm, DB.get(KEYS.settings, {}).currentYear) ? s.gradingWeightPreset : '') || '50-50';
+  if (weightPeriod && previousWeights !== selectedWeights) {
+    const hasGrades = Object.keys(DB.get(KEYS.grades, {})).some(key => key.endsWith(`__${weightPeriod}`));
+    const schemeName = selectedWeights === '30-70' ? 'WAEC Grading (30/70)' : 'GES Grading (50/50)';
+    if (hasGrades && !confirm(`Changing this term to ${schemeName} will recalculate saved totals, grades, rankings and reports. The raw marks will stay the same. Continue?`)) return;
+  }
+  s.gradingWeightPreset = selectedWeights;
+  if (weightPeriod) s.gradingWeightsByTerm[weightPeriod] = selectedWeights;
   s.reportTheme = document.getElementById('reportThemeSelect') ? document.getElementById('reportThemeSelect').value : (s.reportTheme || 'schoolhub');
   if (isActiveGuest()) s.reportTheme = 'bw';
   s.headTeacherId = document.getElementById('headTeacherSelect').value;
@@ -8379,6 +8398,7 @@ function computeClassResults(classId, term, year) {
   const classGrades = DB.get(KEYS.grades, {})[key] || {};
   const settings = DB.get(KEYS.settings, {});
   const simple = settings.reportLayout === 'simple';
+  const weights = gradingWeights(settings, term, year);
 
   const results = students.map(st => {
     const scores = classGrades[st.id] || {};
@@ -8400,8 +8420,8 @@ function computeClassResults(classId, term, year) {
             grade: getGradeFor(total), remark: getRemarkFor(total)
           };
         }
-        const classScaled = scaleClass(Number(raw.c));
-        const examScaled = scaleExam(Number(raw.e));
+        const classScaled = scaleClass(Number(raw.c), weights.class);
+        const examScaled = scaleExam(Number(raw.e), weights.exam);
         const total = classScaled + examScaled;
         return {
           subject: sub, rawClass: Number(raw.c), rawExam: Number(raw.e),
@@ -8444,6 +8464,7 @@ function computeSubjectPositions(classId, term, year) {
   const classGrades = DB.get(KEYS.grades, {})[key] || {};
   const settings = DB.get(KEYS.settings, {});
   const simple = settings.reportLayout === 'simple';
+  const weights = gradingWeights(settings, term, year);
   const positions = {};
 
   subjects.forEach(sub => {
@@ -8453,7 +8474,7 @@ function computeSubjectPositions(classId, term, year) {
       if (!sc) return;
       const has = simple ? sc.e !== undefined : (sc.c !== undefined && sc.e !== undefined);
       if (!has) return;
-      const total = simple ? Number(sc.e) : (scaleClass(Number(sc.c)) + scaleExam(Number(sc.e)));
+      const total = simple ? Number(sc.e) : (scaleClass(Number(sc.c), weights.class) + scaleExam(Number(sc.e), weights.exam));
       rows.push({ studentId: st.id, total });
     });
     rows.sort((a, b) => b.total - a.total);
@@ -9681,7 +9702,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   const tableY = 88;
   const headers = simple
     ? ['Subject', 'Score', 'Grade', 'Position', 'Remark']
-    : ['Subject', ['Class', '(50%)'], ['Exam', '(50%)'], ['Total', '(100%)'], 'Grade', 'Position', 'Remark'];
+    : ['Subject', ['Class', `(${gradingWeights(settings, settings.currentTerm, settings.currentYear).class}%)`], ['Exam', `(${gradingWeights(settings, settings.currentTerm, settings.currentYear).exam}%)`], ['Total', '(100%)'], 'Grade', 'Position', 'Remark'];
   const baseColW = simple ? [58, 22, 20, 23, 57] : [48, 20, 20, 21, 16, 19, 36];
   const baseTableW = baseColW.reduce((a, b) => a + b, 0);
   const tableW = contentW;

@@ -154,7 +154,17 @@
       const reports = (data.reports || []).filter(row => row.studentId === student.id).sort((a, b) => `${b.year}${b.term}`.localeCompare(`${a.year}${a.term}`));
       const publishedReports = (data.publishedReports || []).filter(row => row.studentId === student.id);
       const attendanceRows = attendance.slice(0, 18).map(row => `<tr><td>${escape(displayDate(row.date))}</td><td>${escape(row.term)} ${escape(row.year)}</td><td>${escape(humanStatus(row.status))}</td></tr>`).join('');
-      const gradeSections = grades.map(sheet => `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)}</h4><div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th></tr></thead><tbody>${(sheet.subjects || []).map(mark => `<tr><td>${escape(mark.subject)}</td><td>${mark.classScore == null ? '—' : escape(mark.classScore)}</td><td>${mark.examScore == null ? '—' : escape(mark.examScore)}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
+      const gradeSections = grades.map(sheet => {
+        const classWeight = sheet.classWeight === 30 ? 30 : 50;
+        const examWeight = classWeight === 30 ? 70 : 50;
+        const rows = (sheet.subjects || []).map(mark => {
+          const total = mark.examScore == null || (!sheet.simpleLayout && mark.classScore == null) ? '—'
+            : sheet.simpleLayout ? Number(mark.examScore)
+              : Math.round(Number(mark.classScore) / 60 * classWeight) + Math.round(Number(mark.examScore) / 100 * examWeight);
+          return `<tr><td>${escape(mark.subject)}</td><td>${mark.classScore == null ? '—' : escape(mark.classScore)}</td><td>${mark.examScore == null ? '—' : escape(mark.examScore)}</td><td>${escape(total)}</td></tr>`;
+        }).join('');
+        return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4><div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      }).join('');
       const reportSections = reports.map(report => {
         const notes = [['Attendance', report.attendance], ['Promotion', report.promoted], ['Conduct', report.conduct], ['Attitude', report.attitude], ['Interest', report.interest], ['Teacher comment', report.comment]].filter(([, value]) => String(value || '').trim());
         return notes.length ? `<section><h4 class="parent-section-title">Report comments · ${escape(report.term)} ${escape(report.year)}</h4>${notes.map(([label, value]) => `<div class="parent-report-note"><strong>${escape(label)}</strong>${escape(value)}</div>`).join('')}</section>` : '';
