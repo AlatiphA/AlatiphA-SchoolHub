@@ -143,6 +143,21 @@
     return ({ P: 'Present', L: 'Late', A: 'Absent', E: 'Excused', O: 'On leave', S: 'On strike' })[code]
       || code.replace(/[_-]+/g, ' ').replace(/\b\w/g, char => char.toUpperCase()) || '—';
   }
+  function schoolGradeAndRemark(total, classWeight) {
+    const waec = [[80, 1, 'Highest'], [70, 2, 'Higher'], [65, 3, 'High'],
+      [60, 4, 'High Average'], [55, 5, 'Average'], [50, 6, 'Low Average'],
+      [45, 7, 'Low'], [40, 8, 'Lower'], [0, 9, 'Lowest']];
+    if (classWeight === 30) {
+      const band = waec.find(([minimum]) => total >= minimum);
+      return { grade: band[1], remark: band[2] };
+    }
+    const grades = [[80, 1], [75, 2], [70, 3], [65, 4], [60, 5],
+      [50, 6], [45, 7], [40, 8], [0, 9]];
+    const remarks = [[80, 'Highly Proficient'], [54, 'Proficient'],
+      [46, 'Approaching Proficiency'], [40, 'Developing'], [0, 'Emerging']];
+    return { grade: grades.find(([minimum]) => total >= minimum)[1],
+      remark: remarks.find(([minimum]) => total >= minimum)[1] };
+  }
   function renderParentData(data, user) {
     const cards = document.getElementById('parentLearnerCards');
     document.getElementById('parentSignedInEmail').textContent = user.email || '';
@@ -161,9 +176,10 @@
           const total = mark.examScore == null || (!sheet.simpleLayout && mark.classScore == null) ? '—'
             : sheet.simpleLayout ? Number(mark.examScore)
               : Math.round(Number(mark.classScore) / 60 * classWeight) + Math.round(Number(mark.examScore) / 100 * examWeight);
-          return `<tr><td>${escape(mark.subject)}</td><td>${mark.classScore == null ? '—' : escape(mark.classScore)}</td><td>${mark.examScore == null ? '—' : escape(mark.examScore)}</td><td>${escape(total)}</td></tr>`;
+          const assessment = total === '—' ? null : schoolGradeAndRemark(total, classWeight);
+          return `<tr><td>${escape(mark.subject)}</td><td>${mark.classScore == null ? '—' : escape(mark.classScore)}</td><td>${mark.examScore == null ? '—' : escape(mark.examScore)}</td><td>${escape(total)}</td><td>${assessment ? assessment.grade : '—'}</td><td>${assessment ? escape(assessment.remark) : '—'}</td></tr>`;
         }).join('');
-        return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4><div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+        return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4>${classWeight === 30 ? '<p class="parent-empty">School estimate; official WAEC BECE grade boundaries vary.</p>' : ''}<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th><th>Grade</th><th>Remark</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
       }).join('');
       const reportSections = reports.map(report => {
         const notes = [['Attendance', report.attendance], ['Promotion', report.promoted], ['Conduct', report.conduct], ['Attitude', report.attitude], ['Interest', report.interest], ['Teacher comment', report.comment]].filter(([, value]) => String(value || '').trim());

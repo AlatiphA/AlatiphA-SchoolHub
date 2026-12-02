@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.163';
+const APP_VERSION = '40.1.164';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1078,12 +1078,27 @@ const REMARK_BANDS = [
   { min: 40, label: 'Developing' },
   { min: 0, label: 'Emerging' }
 ];
+// This is a school-selected BECE-style estimate from the supplied table.
+// WAEC's actual BECE grade boundaries vary by subject and examination year.
+const WAEC_STYLE_BANDS = [
+  { min: 80, max: 100, grade: 1, label: 'Highest' },
+  { min: 70, max: 79, grade: 2, label: 'Higher' },
+  { min: 65, max: 69, grade: 3, label: 'High' },
+  { min: 60, max: 64, grade: 4, label: 'High Average' },
+  { min: 55, max: 59, grade: 5, label: 'Average' },
+  { min: 50, max: 54, grade: 6, label: 'Low Average' },
+  { min: 45, max: 49, grade: 7, label: 'Low' },
+  { min: 40, max: 44, grade: 8, label: 'Lower' },
+  { min: 0, max: 39, grade: 9, label: 'Lowest' }
+];
 
-function getGradeFor(total) {
+function getGradeFor(total, scheme = '50-50') {
+  if (scheme === '30-70') return WAEC_STYLE_BANDS.find(b => total >= b.min)?.grade ?? 9;
   for (const b of GRADE_BANDS) { if (total >= b.min) return b.grade; }
   return 9;
 }
-function getRemarkFor(total) {
+function getRemarkFor(total, scheme = '50-50') {
+  if (scheme === '30-70') return WAEC_STYLE_BANDS.find(b => total >= b.min)?.label || 'Lowest';
   for (const b of REMARK_BANDS) { if (total >= b.min) return b.label; }
   return 'Emerging';
 }
@@ -8399,6 +8414,7 @@ function computeClassResults(classId, term, year) {
   const settings = DB.get(KEYS.settings, {});
   const simple = settings.reportLayout === 'simple';
   const weights = gradingWeights(settings, term, year);
+  const gradingScheme = weights.class === 30 ? '30-70' : '50-50';
 
   const results = students.map(st => {
     const scores = classGrades[st.id] || {};
@@ -8417,7 +8433,7 @@ function computeClassResults(classId, term, year) {
           const total = Number(raw.e);
           return {
             subject: sub, rawExam: Number(raw.e), total,
-            grade: getGradeFor(total), remark: getRemarkFor(total)
+            grade: getGradeFor(total, gradingScheme), remark: getRemarkFor(total, gradingScheme)
           };
         }
         const classScaled = scaleClass(Number(raw.c), weights.class);
@@ -8426,7 +8442,7 @@ function computeClassResults(classId, term, year) {
         return {
           subject: sub, rawClass: Number(raw.c), rawExam: Number(raw.e),
           classScaled, examScaled, total,
-          grade: getGradeFor(total), remark: getRemarkFor(total)
+          grade: getGradeFor(total, gradingScheme), remark: getRemarkFor(total, gradingScheme)
         };
       });
     const totalSum = entries.reduce((a, b) => a + b.total, 0);
@@ -8434,7 +8450,7 @@ function computeClassResults(classId, term, year) {
     const aggregate = computeAggregate(entries, earlyYears, subjectCount);
     return {
       student: st, entries, totalSum, avg, aggregate, subjectCount, earlyYears,
-      overallRemark: entries.length ? getRemarkFor(avg) : null
+      overallRemark: entries.length ? getRemarkFor(avg, gradingScheme) : null
     };
   });
 
@@ -9840,14 +9856,28 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     let yy = y + 11;
     lines.forEach(line => { doc.setFont('helvetica','normal'); doc.setFontSize(5.8); setText(TEXT); doc.text(line, x + 4, yy); yy += 5; });
   }
-  legendBox(left, 'GRADING SCALE', [
-    '80-100 = 1   75-79 = 2   70-74 = 3   65-69 = 4   60-64 = 5',
-    '50-59 = 6    45-49 = 7   40-44 = 8   0-39 = 9'
-  ]);
-  legendBox(left + legendW + legendGap, 'REMARKS GUIDE', [
-    '80-100 Highly Proficient   54-79 Proficient',
-    '46-53 Approaching Proficiency   40-45 Developing   0-39 Emerging'
-  ]);
+  if (gradingWeights(settings, settings.currentTerm, settings.currentYear).class === 30) {
+    setFill(WHITE); doc.roundedRect(left, y, contentW, legendH, theme.cardRadius, theme.cardRadius, 'F');
+    if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(left, y, contentW, legendH, theme.cardRadius, theme.cardRadius, 'S'); }
+    setFill(PRIMARY); doc.roundedRect(left, y, contentW, 6.5, 2.5, 2.5, 'F'); doc.rect(left, y + 4, contentW, 2.5, 'F');
+    setText(WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8);
+    doc.text('WAEC-STYLE SCHOOL SCALE - NOT OFFICIAL WAEC GRADE BOUNDARIES', left + 4, y + 4.5);
+    const columnW = contentW / 3;
+    WAEC_STYLE_BANDS.forEach((band, index) => {
+      const column = index % 3, row = Math.floor(index / 3);
+      setText(TEXT); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2);
+      doc.text(`${band.grade}   ${band.min}-${band.max}   ${band.label}`, left + 4 + column * columnW, y + 9.7 + row * 3.1);
+    });
+  } else {
+    legendBox(left, 'GRADING SCALE', [
+      '80-100 = 1   75-79 = 2   70-74 = 3   65-69 = 4   60-64 = 5',
+      '50-59 = 6    45-49 = 7   40-44 = 8   0-39 = 9'
+    ]);
+    legendBox(left + legendW + legendGap, 'REMARKS GUIDE', [
+      '80-100 Highly Proficient   54-79 Proficient',
+      '46-53 Approaching Proficiency   40-45 Developing   0-39 Emerging'
+    ]);
+  }
 
   if (parentNoteLines.length) {
     let noteY = y + legendH + 4;
