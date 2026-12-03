@@ -1811,8 +1811,17 @@ html.disabledAccess #schoolHubFloatingPill{
 }
 
 .prepared-report-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.prepared-report-actions a{text-decoration:none;display:inline-block}.prepared-report-name{overflow-wrap:anywhere}
-#preparedReportDialog .about-box{max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box}
+#preparedReportDialog .about-box{width:min(900px,100%);max-width:900px;max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;text-align:left}
 #preparedReportDialog .prepared-report-actions>*{flex:1 1 130px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#publishedReportReviewDialog .about-box{width:min(900px,100%);max-width:900px;max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;text-align:left}
+#publishedReportReviewDialog iframe{display:block;width:100%;height:min(54vh,540px);border:1px solid var(--rule);border-radius:8px;background:#fff;margin:12px 0}
+.report-preview-review{border:1px solid var(--rule);border-radius:12px;padding:16px;margin:16px 0;background:var(--surface)}
+.report-preview-review h3{margin:0 0 12px}
+.report-preview-review p{overflow-wrap:anywhere}
+.report-preview-review iframe{display:block;width:100%;height:min(54vh,540px);border:1px solid var(--rule);border-radius:8px;background:#fff}
+.report-review-check{display:flex;align-items:flex-start;gap:10px;margin:14px 0 0;cursor:pointer}
+.report-review-check input{width:22px;height:22px;flex:none;margin:0}
+@media(max-width:600px){#preparedReportDialog.about-overlay,#publishedReportReviewDialog.about-overlay{padding:8px}#preparedReportDialog .about-box,#publishedReportReviewDialog .about-box{max-height:calc(100dvh - 16px);padding:18px 14px}.report-preview-review{padding:12px}.report-preview-review iframe,#publishedReportReviewDialog iframe{height:42vh}}
 
 
 /* v40 teacher mobile/pill polish */

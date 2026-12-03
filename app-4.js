@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.169';
+const APP_VERSION = '40.1.171';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -8768,6 +8768,34 @@ async function sendReportEmailFromQueue(result, settings, scope, retry = false, 
   }
 }
 
+async function reviewPublishedReportBeforeEmail(result, settings, row) {
+  const response = await firebase.functions().httpsCallable('getSchoolReportPreview')({ expectedSchoolId: currentSchoolId, reportId: row.reportId });
+  const data = response.data || {};
+  if (String(data.studentId) !== String(result.student.id)) throw Error('The published PDF belongs to another learner. Refresh report status.');
+  const bytes = Uint8Array.from(atob(data.pdfBase64 || ''), character => character.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const scale = reportPreviewScale({ earlyYears: !!result.earlyYears, classWeight: gradingWeights(settings, data.term, data.year).class });
+  const recipient = String(row.recipient || '').trim().toLowerCase();
+  return new Promise(resolve => {
+    const overlay = document.createElement('div');
+    overlay.className = 'about-overlay';
+    overlay.id = 'publishedReportReviewDialog';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'publishedReportReviewTitle');
+    overlay.innerHTML = `<div class="about-box"><h2 id="publishedReportReviewTitle">Review published report</h2><p><strong>${escapeHtml(result.student.name)}</strong> · ${escapeHtml(data.term || '')} ${escapeHtml(data.year || '')}</p><p><strong>Grade scale in current setup:</strong> ${escapeHtml(scale.title)}</p><p class="hint">Check the grade legend inside the published PDF. It may reflect an earlier setup.</p><p><strong>Parent email recipient:</strong> ${escapeHtml(recipient)}</p><iframe title="Published report PDF preview" src="${url}"></iframe><p class="hint">If the PDF is blank here, open it in a new tab before sending.</p><a href="${url}" target="_blank" rel="noopener" class="btn-secondary">Open PDF</a><label class="report-review-check"><input type="checkbox" data-published-reviewed> I checked this PDF, scale and recipient.</label><div class="prepared-report-actions"><button type="button" class="btn-primary" data-published-send disabled>Send this PDF by email</button><button type="button" class="btn-text" data-published-cancel>Cancel</button></div></div>`;
+    const finish = approved => { overlay.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); resolve(approved); };
+    const reviewed = overlay.querySelector('[data-published-reviewed]');
+    const send = overlay.querySelector('[data-published-send]');
+    reviewed.addEventListener('change', () => { send.disabled = !reviewed.checked; });
+    send.addEventListener('click', () => { if (reviewed.checked) finish(true); });
+    overlay.querySelector('[data-published-cancel]').addEventListener('click', () => finish(false));
+    overlay.addEventListener('keydown', event => { if (event.key === 'Escape') finish(false); });
+    document.body.appendChild(overlay);
+    reviewed.focus();
+  });
+}
+
 function renderReportShareQueue(results, settings) {
   const panel = document.getElementById('reportShareQueue');
   const entries = document.getElementById('reportShareQueueEntries');
@@ -8806,11 +8834,15 @@ function renderReportShareQueue(results, settings) {
     if (!result || scope !== reportShareScope) return;
     const row = reportDeliveryStatus.get(button.dataset.id);
     const retry = row?.emailState === 'needs-review';
-    if (!confirm(`${retry ? 'Check the school Sent folder first. Retry' : 'Send'} ${result.student.name}'s published report PDF to ${row.recipient}?${Number(result.subjectCount || 0) > result.entries.length ? '\n\nThis learner currently has missing scores. Review Report readiness and confirm that the published PDF is the one you intend to send.' : ''}`)) return;
+    if (retry && !confirm('Check the school mailbox Sent folder first. Retry only if this report was not sent.')) return;
     button.disabled = true;
-    reportShareProgress = `Sending to ${result.student.name}…`;
+    reportShareProgress = `Loading ${result.student.name}'s published PDF for review…`;
     renderReportShareQueue(results, settings);
-    try { await sendReportEmailFromQueue(result, settings, scope, retry); reportShareProgress = `Email accepted for ${result.student.name}.`; }
+    try {
+      const approved = await reviewPublishedReportBeforeEmail(result, settings, row);
+      if (!approved || scope !== reportShareScope) { reportShareProgress = 'Email review cancelled. Nothing was sent.'; }
+      else { await sendReportEmailFromQueue(result, settings, scope, retry); reportShareProgress = `Email accepted for ${result.student.name}.`; }
+    }
     catch (error) { reportShareProgress = `${result.student.name}: ${error.message || error}`; }
     if (scope === reportShareScope) renderReportShareQueue(results, settings);
   }));
@@ -8970,22 +9002,26 @@ function renderReportsStudentList() {
       return reportShareSelection.has(String(result.student.id)) && row?.published && row?.recipient && (!row.emailState || row.emailState === 'outdated');
     });
     if (!ready.length) { reportShareProgress = 'No unsent, published reports with saved parent email are ready. Refresh status or review the list.'; renderReportShareQueue(results, settings); return; }
-    const incompleteReady = ready.filter(result => Number(result.subjectCount || 0) > result.entries.length).length;
-    if (!confirm(`Send ${ready.length} separate published report PDF${ready.length === 1 ? '' : 's'} from the school's outgoing email? Review the selected learners and recipients first.${incompleteReady ? `\n\n${incompleteReady} selected learner${incompleteReady === 1 ? ' has' : 's have'} missing scores. Check Report readiness and the published PDFs before sending.` : ''} Failed or unconfirmed emails are skipped until you check Sent and retry each one.`)) return;
+    if (!confirm(`Review ${ready.length} published report PDF${ready.length === 1 ? '' : 's'} one by one before sending? Each email needs its own approval.`)) return;
     reportSendBusy = true;
     const activeScope = reportShareScope;
-    let accepted = 0, failed = 0;
+    let accepted = 0, failed = 0, stopped = false;
     try {
       const senderStatus = await firebase.functions().httpsCallable('getSchoolMailStatus')({ expectedSchoolId: currentSchoolId });
       if (!senderStatus.data?.configured) throw Error('Connect the school outgoing email in Settings first.');
       for (let i = 0; i < ready.length; i++) {
         if (activeScope !== reportShareScope) break;
-        reportShareProgress = `Sending ${i + 1} of ${ready.length}: ${ready[i].student.name} · ${accepted} accepted · ${failed} need review`;
+        reportShareProgress = `Reviewing ${i + 1} of ${ready.length}: ${ready[i].student.name} · ${accepted} accepted · ${failed} need review`;
         renderReportShareQueue(results, settings);
-        try { await sendReportEmailFromQueue(ready[i], settings, activeScope, false, senderStatus); accepted++; }
+        try {
+          const row = reportDeliveryStatus.get(String(ready[i].student.id));
+          const approved = await reviewPublishedReportBeforeEmail(ready[i], settings, row);
+          if (!approved || activeScope !== reportShareScope) { stopped = true; break; }
+          await sendReportEmailFromQueue(ready[i], settings, activeScope, false, senderStatus); accepted++;
+        }
         catch { failed++; }
       }
-      reportShareProgress = `Batch finished: ${accepted} email${accepted === 1 ? '' : 's'} accepted; ${failed} need review. Check Sent before retrying an unconfirmed email.`;
+      reportShareProgress = `${stopped ? 'Batch stopped' : 'Batch finished'}: ${accepted} email${accepted === 1 ? '' : 's'} accepted; ${failed} need review.${stopped ? ' Nothing was sent for the remaining learners.' : ' Check Sent before retrying an unconfirmed email.'}`;
     } catch (error) { reportShareProgress = error.message || 'Batch sending could not start. Check outgoing mail settings.'; }
     finally { reportSendBusy = false; if (activeScope === reportShareScope) renderReportShareQueue(results, settings); }
   };
@@ -10402,6 +10438,11 @@ function reportUsesCredits(settings) {
 }
 
 let preparedReportUrl = null;
+function reportPreviewScale(context) {
+  if (context.earlyYears) return { title: 'Nursery/KG school scale · A–E', bands: EARLY_YEARS_BANDS, note: 'School-defined numeric scale; not the official NaCCA KG assessment scale.' };
+  if (context.classWeight === 30) return { title: 'WAEC-style school scale · 1–9', bands: WAEC_STYLE_BANDS, note: 'School-selected estimate; not official WAEC BECE grade boundaries.' };
+  return { title: 'GES grading · 1–9', bands: GRADE_BANDS.map((b, i) => ({ ...b, max: i ? GRADE_BANDS[i - 1].min - 1 : 100 })), note: 'Remarks: 80–100 Highly Proficient; 54–79 Proficient; 46–53 Approaching Proficiency; 40–45 Developing; 0–39 Emerging.' };
+}
 function showPreparedReport(url, filename, autoDownload = true, deliveryOptions = null, reportContext = null) {
   document.getElementById('preparedReportDialog')?.remove();
   if (preparedReportUrl) URL.revokeObjectURL(preparedReportUrl);
@@ -10412,7 +10453,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'preparedReportTitle');
-  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><div class="learner-journey" data-report-readiness hidden></div><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
+  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><div class="learner-journey" data-report-readiness hidden></div><section class="report-preview-review" data-report-review hidden><h3>Review before publishing or emailing</h3><p><strong>Grade scale:</strong> <span data-report-scale></span></p><p class="hint" data-report-scale-bands></p><p class="hint" data-report-scale-note></p><p><strong>Parent email recipient:</strong> <span data-report-recipient></span></p><iframe data-report-pdf title="Report card PDF preview"></iframe><p class="hint">If the PDF does not display on this device, use Open / Print PDF below to inspect the same file.</p><label class="report-review-check"><input type="checkbox" data-report-reviewed> I have checked the PDF, grade scale and parent recipient.</label></section><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
   overlay.querySelector('.prepared-report-name').textContent = filename;
   const download = overlay.querySelector('[data-report-download]');
   const shareButton = overlay.querySelector('[data-report-share]');
@@ -10428,6 +10469,17 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   overlay.querySelector('[data-report-open]').href = url;
   if (reportContext && currentSchoolId && canPrintClassReports(reportContext.classId)) {
     const savedRecipient = String(reportContext.parentEmail || '').trim().toLowerCase();
+    const review = overlay.querySelector('[data-report-review]');
+    const reviewed = overlay.querySelector('[data-report-reviewed]');
+    const scale = reportPreviewScale(reportContext);
+    review.hidden = false;
+    overlay.querySelector('[data-report-scale]').textContent = scale.title;
+    overlay.querySelector('[data-report-scale-bands]').textContent = scale.bands.map(b => `${b.min}–${b.max} ${b.grade}${b.label ? ` ${b.label}` : ''}`).join(' · ');
+    overlay.querySelector('[data-report-scale-note]').textContent = scale.note;
+    overlay.querySelector('[data-report-recipient]').textContent = savedRecipient || 'Not saved. Add Parent/Guardian Email in Students.';
+    overlay.querySelector('[data-report-pdf]').src = url;
+    publishButton.disabled = true;
+    reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; });
     const missingSubjects = Array.isArray(reportContext.missingSubjects) ? reportContext.missingSubjects : [];
     const readiness = overlay.querySelector('[data-report-readiness]');
     readiness.hidden = false;
@@ -10441,6 +10493,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     const updateEmailAction = () => {
       const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(savedRecipient);
       emailButton.hidden = !(publishedReportId && mailStatus?.configured && valid && requestedRecipient === savedRecipient);
+      emailButton.disabled = !reviewed.checked;
       emailPreview.hidden = emailButton.hidden;
       if (!emailButton.hidden) emailPreview.textContent = `From ${mailStatus.from} · To ${savedRecipient} · Subject: ${subject}. Review the PDF and message before sending.`;
     };
@@ -10449,6 +10502,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
       .catch(() => { if (overlay.isConnected) { mailStatus = null; updateEmailAction(); } });
     publishButton.hidden = false;
     publishButton.addEventListener('click', async () => {
+      if (!reviewed.checked) { publishStatus.textContent = 'Review the PDF, grade scale and recipient first.'; return; }
       if (!confirm(`Publish ${reportContext.studentName}'s ${reportContext.term} ${reportContext.year} PDF to linked parents? This replaces any previously published PDF for that term.`)) return;
       publishButton.disabled = true;
       publishButton.textContent = 'Publishing…';
@@ -10477,6 +10531,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
       }
     });
     emailButton.addEventListener('click', async () => {
+      if (!reviewed.checked) { publishStatus.textContent = 'Review the PDF, grade scale and recipient first.'; return; }
       if (!publishedReportId || !mailStatus?.configured) return;
       if (!confirm(`Send this published PDF from ${mailStatus.from} to ${savedRecipient}?${missingSubjects.length ? `\n\nWarning: missing scores for ${missingSubjects.join(', ')}. This report is incomplete.` : ''}\n\nSubject: ${subject}\n\n${message}`)) return;
       emailButton.disabled = true;
@@ -10657,7 +10712,8 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
     { schoolId: typeof currentSchoolId === 'undefined' ? '' : currentSchoolId, studentId: result.student.id, studentName: result.student.name, classId: classInfo?.id || result.student.classId,
       term: settings.currentTerm, year: settings.currentYear, parentEmail: reportStudent.parentEmail || '', parentPhone: reportStudent.parentPhone || '',
       missingSubjects: reportReadinessFor(result, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades[result.student.id], settings.reportLayout === 'simple').missing,
-      guardianName: reportStudent.guardianName || '', schoolName: settings.schoolName || 'School' });
+      guardianName: reportStudent.guardianName || '', schoolName: settings.schoolName || 'School',
+      earlyYears: !!result.earlyYears, classWeight: gradingWeights(settings, settings.currentTerm, settings.currentYear).class });
   } finally { reportGenerationBusy = false; }
 }
 

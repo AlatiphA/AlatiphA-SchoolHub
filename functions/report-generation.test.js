@@ -9,6 +9,7 @@ function fixture({ theme = 'premium', failDraw = false, failOutput = false, enou
     window: { jspdf: { jsPDF: class { addPage() {} output() { if (failOutput) throw Error('serialization failed'); return {}; } } } },
     DB: { get: () => ({}) }, KEYS: { settings: 'settings', grades: 'grades' },
     gradeKey: () => 'grade', reportReadinessFor: () => ({ missing: [] }),
+    gradingWeights: () => ({ class: 50, exam: 50 }),
     getReportTheme: () => ({ id: theme }),
     reportSubjectsForClass: () => [],
     ensureCreditsAvailable: async () => enough,

@@ -106,6 +106,27 @@ function register({ onCall, HttpsError, db, admin }) {
     return { pdfBase64: pdf.toString('base64'), filename: `SchoolHub_${report.term}_${report.year}_report.pdf` };
   });
 
+  const getSchoolReportPreview = call(async req => {
+    requireSignedIn(req);
+    const user = (await db.collection('users').doc(req.auth.uid).get()).data();
+    if (!user || user.status !== 'active' || !user.schoolId || !['headteacher', 'teacher'].includes(user.role)
+      || req.data?.expectedSchoolId !== user.schoolId) fail('permission-denied', 'School report access is required.');
+    const reportId = req.data?.reportId;
+    if (typeof reportId !== 'string' || !/^[a-f0-9]{64}$/.test(reportId)) fail('invalid-argument', 'Choose a published report.');
+    const reportSnap = await schoolRef(user.schoolId).collection('publishedReports').doc(reportId).get();
+    const report = reportSnap.data() || {};
+    if (!reportSnap.exists || !recordIdValid(report.studentId) || !recordIdValid(report.classId)) fail('not-found', 'The published report was not found.');
+    if (user.role === 'teacher' && (!(user.assignedClassIds || []).includes(report.classId) || !(user.formClassIds || []).includes(report.classId))) {
+      fail('permission-denied', 'Only the Head Teacher or assigned class/form teacher can review this report.');
+    }
+    const expectedPath = `schools/${user.schoolId}/published-reports/${report.studentId}/${reportId}.pdf`;
+    if (report.storagePath !== expectedPath) fail('data-loss', 'The report location is invalid. Contact the school.');
+    const [pdf] = await admin.storage().bucket().file(expectedPath).download();
+    if (pdf.length > 5_000_000 || pdf.subarray(0, 5).toString() !== '%PDF-') fail('data-loss', 'The published report PDF is invalid.');
+    return { pdfBase64: pdf.toString('base64'), studentId: report.studentId, classId: report.classId,
+      term: report.term, year: report.year, filename: `SchoolHub_${report.term}_${report.year}_report.pdf` };
+  });
+
   function linkedStudent(student, id, className) {
     return {
       id,
@@ -485,7 +506,7 @@ function register({ onCall, HttpsError, db, admin }) {
     });
   });
 
-  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, getLearnerJourneyStatus, getReportDeliveryOverview, revokeParentPortalLink, publishParentReportCard, getParentReportCard };
+  return { createParentPortalInvitation, claimParentPortalInvitation, getParentPortalData, getParentPortalOverview, getLearnerJourneyStatus, getReportDeliveryOverview, revokeParentPortalLink, publishParentReportCard, getParentReportCard, getSchoolReportPreview };
 }
 
 module.exports = { register };

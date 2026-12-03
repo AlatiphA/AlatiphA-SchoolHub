@@ -115,6 +115,13 @@ test('approved report PDF is published only by an authorized school member and r
   const result = await f.handlers.publishParentReportCard(f.headRequest(input));
   assert.equal(result.published, true);
   assert.equal(f.files.size, 1);
+  const schoolPreview = await f.handlers.getSchoolReportPreview(f.headRequest({ reportId: result.reportId }));
+  assert.equal(schoolPreview.pdfBase64, pdfBase64);
+  assert.equal(schoolPreview.studentId, 'pupil1');
+  await assert.rejects(f.handlers.getSchoolReportPreview(f.request('teacher', 'teacher@example.com', { expectedSchoolId: 'school1', reportId: result.reportId })),
+    error => error.code === 'permission-denied');
+  await assert.rejects(f.handlers.getSchoolReportPreview(f.request('someone', 'someone@example.com', { expectedSchoolId: 'school1', reportId: result.reportId })),
+    error => error.code === 'permission-denied');
   const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
   await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
   const data = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
