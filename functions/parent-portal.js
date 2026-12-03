@@ -344,26 +344,40 @@ function register({ onCall, HttpsError, db, admin }) {
     appendAcademic(remarkSnapshots, reports, 'reports');
 
     const financialRows = await Promise.all(students.map(async pupil => {
-      const [chargesSnap, accountsSnap] = await Promise.all([
+      const [chargesSnap, accountsSnap, paymentsSnap] = await Promise.all([
         school.collection('pupilCharges').where('studentId', '==', pupil.id).get(),
-        school.collection('feeAccounts').where('studentId', '==', pupil.id).get()
+        school.collection('feeAccounts').where('studentId', '==', pupil.id).get(),
+        school.collection('feePayments').where('studentId', '==', pupil.id).get()
       ]);
       const charges = chargesSnap.docs.map(doc => ({ id: doc.id, ...(doc.data() || {}) }));
       const chargeIds = new Set(charges.map(item => item.id));
       const chargeBalance = item => item.cancelled ? 0 : Math.max(0,
         Number(item.baseAmount ?? item.base ?? 0) + Number(item.adjustment || 0) - Number(item.paid || 0));
-      const rows = charges.filter(item => item.isTestData !== true).map(item => ({
-        term: String(item.term || ''), year: String(item.year || ''), amount: chargeBalance(item)
-      }));
+      const statementLine = item => {
+        const due = item.cancelled ? 0 : Math.max(0, Number(item.baseAmount ?? item.base ?? 0) + Number(item.adjustment || 0));
+        const paid = Math.min(due, Math.max(0, Number(item.paid || 0)));
+        return { studentId: pupil.id, term: String(item.term || '').slice(0, 40), year: String(item.year || '').slice(0, 40),
+          itemName: String(item.itemName || 'School fee').slice(0, 100), categoryName: String(item.categoryName || '').slice(0, 80),
+          due, paid, balance: chargeBalance(item), cancelled: item.cancelled === true };
+      };
+      const lines = charges.filter(item => item.isTestData !== true).map(statementLine);
       for (const doc of accountsSnap.docs) {
         if (chargeIds.has(doc.id)) continue;
         const item = doc.data() || {};
         if (item.isTestData === true) continue;
-        rows.push({ term: String(item.term || ''), year: String(item.year || ''), amount: item.cancelled ? 0 : Math.max(0, Number(item.base || 0) + Number(item.adjustment || 0) - Number(item.paid || 0)) });
+        lines.push(statementLine(item));
       }
-      const total = rows.reduce((sum, item) => sum + item.amount, 0);
-      const current = rows.filter(item => item.term === currentTerm && item.year === year).reduce((sum, item) => sum + item.amount, 0);
-      return { studentId: pupil.id, totalBalance: total, currentTermBalance: current, previousBalance: Math.max(0, total - current), currency: 'GHS' };
+      const total = lines.reduce((sum, item) => sum + item.balance, 0);
+      const current = lines.filter(item => item.term === currentTerm && item.year === year).reduce((sum, item) => sum + item.balance, 0);
+      const receipts = paymentsSnap.docs.map(doc => ({ id: doc.id, ...(doc.data() || {}) }))
+        .filter(payment => payment.studentId === pupil.id && payment.isTestData !== true)
+        .map(payment => ({ studentId: pupil.id, receipt: String(payment.receipt || '').slice(0, 80),
+          amount: Math.max(0, Number(payment.amount || 0)), method: String(payment.method || '').slice(0, 40),
+          receivedAt: String(payment.receivedAt || '').slice(0, 30), payer: String(payment.payer || '').slice(0, 120),
+          reference: String(payment.reference || '').slice(0, 120), voided: payment.voided === true }))
+        .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+      return { balance: { studentId: pupil.id, totalBalance: total, currentTermBalance: current,
+        previousBalance: Math.max(0, total - current), currency: 'GHS' }, lines, receipts };
     }));
 
     return {
@@ -375,7 +389,9 @@ function register({ onCall, HttpsError, db, admin }) {
       grades: grades.slice(0, 400),
       reports: reports.slice(0, 400),
       publishedReports: publishedReports.slice(0, 200),
-      fees: financialRows
+      fees: financialRows.map(row => row.balance),
+      feeStatementLines: financialRows.flatMap(row => row.lines),
+      feeReceipts: financialRows.flatMap(row => row.receipts)
     };
   });
 

@@ -238,6 +238,29 @@ test('parent data is restricted to linked learners and returns only safe attenda
   );
 });
 
+test('linked parent sees confirmed fee statement and receipts with void status, never another learner or test payments', async () => {
+  const f = fixture();
+  f.records.set('schools/school1/feePayments/paid1', { studentId: 'pupil1', receipt: 'FEE-000001', amount: 300,
+    method: 'Cash', payer: 'Guardian', reference: 'CASH-1', receivedAt: '2026-11-25T10:00:00Z', voided: false });
+  f.records.set('schools/school1/feePayments/void1', { studentId: 'pupil1', receipt: 'FEE-000002', amount: 100,
+    method: 'Mobile Money', payer: 'Guardian', receivedAt: '2026-11-26T10:00:00Z', voided: true });
+  f.records.set('schools/school1/feePayments/test1', { studentId: 'pupil1', receipt: 'TEST-1', amount: 900,
+    method: 'Cash', receivedAt: '2026-11-27T10:00:00Z', isTestData: true });
+  f.records.set('schools/school1/feePayments/other1', { studentId: 'pupil2', receipt: 'OTHER-1', amount: 900,
+    method: 'Cash', receivedAt: '2026-11-27T10:00:00Z' });
+  const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
+  await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
+  const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
+  assert.deepEqual(result.feeReceipts.map(row => [row.receipt, row.voided]), [['FEE-000002', true], ['FEE-000001', false]]);
+  assert.ok(result.feeStatementLines.every(row => row.studentId === 'pupil1'));
+  assert.equal(result.feeStatementLines.reduce((sum, row) => sum + row.balance, 0), result.fees[0].totalBalance);
+  assert.equal(JSON.stringify(result).includes('OTHER-1'), false);
+  assert.equal(JSON.stringify(result).includes('TEST-1'), false);
+  await f.handlers.revokeParentPortalLink(f.headRequest({ parentUid: 'parent', studentId: 'pupil1' }));
+  await assert.rejects(f.handlers.getParentPortalData(f.request('parent', 'parent@example.com')),
+    error => error.code === 'permission-denied');
+});
+
 test('parent grades show only the subjects selected for that class and term', async () => {
   const f = fixture();
   f.records.get('schools/school1/classes/class1').subjectIds = ['math'];

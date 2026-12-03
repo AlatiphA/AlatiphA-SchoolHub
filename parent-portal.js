@@ -171,6 +171,11 @@
       const attendance = (data.attendance || []).filter(row => row.studentId === student.id);
       const count = key => attendance.filter(row => String(row.status).toUpperCase() === key).length;
       const fees = (data.fees || []).find(row => row.studentId === student.id) || {};
+      const statementLines = (data.feeStatementLines || []).filter(row => row.studentId === student.id)
+        .sort((a, b) => `${b.year}${b.term}`.localeCompare(`${a.year}${a.term}`));
+      const receipts = (data.feeReceipts || []).filter(row => row.studentId === student.id);
+      const statementDue = statementLines.reduce((sum, row) => sum + Number(row.due || 0), 0);
+      const statementPaid = statementLines.reduce((sum, row) => sum + Number(row.paid || 0), 0);
       const grades = (data.grades || []).filter(row => row.studentId === student.id).sort((a, b) => `${b.year}${b.term}`.localeCompare(`${a.year}${a.term}`));
       const reports = (data.reports || []).filter(row => row.studentId === student.id).sort((a, b) => `${b.year}${b.term}`.localeCompare(`${a.year}${a.term}`));
       const publishedReports = (data.publishedReports || []).filter(row => row.studentId === student.id);
@@ -203,6 +208,16 @@
           <div class="parent-kpi"><span>Current term</span><strong>${money(fees.currentTermBalance)}</strong></div>
           <div class="parent-kpi"><span>Previous balance</span><strong>${money(fees.previousBalance)}</strong></div>
         </div>
+        <details class="parent-finance" data-statement-student="${escape(student.id)}"><summary>Fee statement and receipts</summary>
+          <div class="parent-statement-content"><h3 class="parent-section-title">Fee statement · ${escape(student.name)}</h3>
+            <p class="parent-muted">Confirmed school records · ${escape(data.schoolName)} · Amounts in Ghana cedis</p>
+            <div class="parent-kpis"><div class="parent-kpi"><span>Total charged</span><strong>${money(statementDue)}</strong></div><div class="parent-kpi"><span>Payments applied</span><strong>${money(statementPaid)}</strong></div><div class="parent-kpi"><span>Outstanding</span><strong>${money(fees.totalBalance)}</strong></div></div>
+            ${statementLines.length ? `<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Fee item</th><th>Period</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead><tbody>${statementLines.map(row => `<tr><td>${escape(row.itemName)}${row.categoryName ? ` · ${escape(row.categoryName)}` : ''}${row.cancelled ? ' · Cancelled' : ''}</td><td>${escape(row.term)} ${escape(row.year)}</td><td>${money(row.due)}</td><td>${money(row.paid)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="parent-empty">No confirmed fee charges are available for this learner.</p>'}
+            <h3 class="parent-section-title">Receipts</h3>
+            ${receipts.length ? receipts.map(receipt => `<details class="parent-receipt${receipt.voided ? ' parent-receipt-void' : ''}"><summary><span>${escape(receipt.receipt || 'Receipt')} · ${escape(displayDate(receipt.receivedAt.slice(0, 10)))}</span><span>${money(receipt.amount)} <strong>${receipt.voided ? 'VOID' : 'Confirmed'}</strong></span></summary><div><p><strong>Method:</strong> ${escape(receipt.method || '—')}</p><p><strong>Received from:</strong> ${escape(receipt.payer || '—')}</p>${receipt.reference ? `<p><strong>Reference:</strong> ${escape(receipt.reference)}</p>` : ''}${receipt.voided ? '<p class="parent-void-note">VOID — this payment was reversed and is excluded from the current balance.</p>' : ''}</div></details>`).join('') : '<p class="parent-empty">No confirmed receipts are available for this learner.</p>'}
+            <button type="button" class="parent-secondary parent-print-statement" data-student-id="${escape(student.id)}">Print / Save statement as PDF</button>
+          </div>
+        </details>
         <h3 class="parent-section-title">Attendance</h3>
         ${attendanceRows ? `<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Date</th><th>Term</th><th>Status</th></tr></thead><tbody>${attendanceRows}</tbody></table></div>` : '<p class="parent-empty">No attendance has been recorded for this academic year.</p>'}
         <h3 class="parent-section-title">Published report cards</h3>
@@ -213,6 +228,15 @@
         ${reportSections || '<p class="parent-empty">No report comments are available yet.</p>'}
       </article>`;
     }).join('') || '<div class="parent-card"><p>No learner is currently linked to this account. Contact the school.</p></div>';
+    cards.querySelectorAll('.parent-print-statement').forEach(button => button.addEventListener('click', () => {
+      const section = button.closest('.parent-finance');
+      document.querySelectorAll('.parent-print-target').forEach(node => node.classList.remove('parent-print-target'));
+      section?.closest('.parent-learner-card')?.classList.add('parent-print-target');
+      document.body.classList.add('parent-print-statement');
+      const cleanup = () => { document.body.classList.remove('parent-print-statement'); section?.closest('.parent-learner-card')?.classList.remove('parent-print-target'); window.removeEventListener('afterprint', cleanup); };
+      window.addEventListener('afterprint', cleanup);
+      window.print();
+    }));
     cards.querySelectorAll('.parent-report-download').forEach(button => button.addEventListener('click', async () => {
       button.disabled = true;
       button.textContent = 'Preparing PDF…';
@@ -235,7 +259,7 @@
         button.textContent = 'Download PDF';
       }
     }));
-    document.querySelector('.parent-portal-intro > p:last-child').textContent = `${data.schoolName} · Attendance, published report cards, grades, report comments and fee balance`;
+    document.querySelector('.parent-portal-intro > p:last-child').textContent = `${data.schoolName} · Attendance, reports, grades, fee statements and receipts`;
     dataBox.hidden = false;
   }
 

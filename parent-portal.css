@@ -45,6 +45,17 @@ body.parent-portal-page{margin:0;min-height:100vh;background:#f0efe6;color:var(-
 .parent-report-note{border-left:4px solid var(--pp-gold);padding:10px 14px;background:var(--pp-paper);border-radius:0 10px 10px 0;margin:8px 0}
 .parent-report-note strong{display:block;margin-bottom:3px}
 .parent-report-note .parent-report-download{margin-top:8px}
+.parent-finance{border:1px solid var(--pp-line);border-radius:13px;margin:12px 0 22px;overflow:hidden}
+.parent-finance>summary{cursor:pointer;padding:13px 16px;background:var(--pp-paper);font-weight:750;min-height:48px}
+.parent-finance>summary:focus-visible,.parent-receipt>summary:focus-visible{outline:3px solid var(--pp-gold);outline-offset:-3px}
+.parent-statement-content{padding:0 16px 16px}
+.parent-receipt{border:1px solid var(--pp-line);border-radius:10px;margin:8px 0;overflow:hidden}
+.parent-receipt>summary{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer;padding:10px 12px;min-height:44px}
+.parent-receipt>div{padding:0 12px 10px}
+.parent-receipt p{margin:6px 0}
+.parent-receipt-void{border-color:#c89288;background:#fff5f2}
+.parent-receipt-void>summary strong,.parent-void-note{color:#8e2f25}
+.parent-print-statement{margin-top:12px}
 .parent-portal-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:24px;color:var(--pp-muted);font-size:.9rem}
 .parent-manager-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
 .parent-manager-grid .parent-card{margin:0}
@@ -54,4 +65,4 @@ body.parent-portal-page{margin:0;min-height:100vh;background:#f0efe6;color:var(-
 .parent-managed-link p{margin:3px 0;color:var(--pp-muted)}
 .parent-revoke{border:1px solid #dec0b9;background:#fff7f5;color:#812d25;border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer}
 @media(max-width:700px){.parent-manager-grid{grid-template-columns:1fr}.parent-kpis{grid-template-columns:1fr}.parent-portal-shell{width:min(100% - 20px,960px)}.parent-account-bar{align-items:stretch}.parent-account-bar>*{flex:1 1 auto}.parent-account-bar #parentSignedInEmail{flex-basis:100%}.parent-learner-heading{display:block}}
-@media print{body.parent-portal-page{background:#fff}.parent-portal-shell{width:100%;padding:0}.parent-portal-header,.parent-portal-intro,.parent-status,.parent-account-bar,.parent-portal-footer{display:none!important}.parent-learner-list{display:block}.parent-learner-card{box-shadow:none;break-inside:avoid;margin:0 0 14px}.parent-table-wrap{overflow:visible}.parent-table{min-width:0}}
+@media print{body.parent-portal-page{background:#fff}.parent-portal-shell{width:100%;padding:0}.parent-portal-header,.parent-portal-intro,.parent-status,.parent-account-bar,.parent-portal-footer{display:none!important}.parent-learner-list{display:block}.parent-learner-card{box-shadow:none;break-inside:avoid;margin:0 0 14px}.parent-table-wrap{overflow:visible}.parent-table{min-width:0}body.parent-print-statement .parent-learner-card:not(.parent-print-target){display:none}body.parent-print-statement .parent-print-target>.parent-kpis,body.parent-print-statement .parent-print-target>.parent-section-title,body.parent-print-statement .parent-print-target>.parent-table-wrap,body.parent-print-statement .parent-print-target>.parent-empty,body.parent-print-statement .parent-print-target>.parent-report-note,body.parent-print-statement .parent-print-target>.parent-finance~*{display:none!important}body.parent-print-statement .parent-finance{border:0;margin:0}body.parent-print-statement .parent-finance>summary,body.parent-print-statement .parent-print-statement{display:none!important}body.parent-print-statement .parent-statement-content{padding:0}body.parent-print-statement .parent-receipt>div{display:block}}
