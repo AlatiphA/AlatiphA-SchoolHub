@@ -299,8 +299,20 @@ function register({ onCall, HttpsError, db, admin }) {
           } else {
             const report = entries[pupil.id];
             const safeReport = {};
-            for (const field of ['attendance', 'promoted', 'conduct', 'attitude', 'interest', 'comment']) {
+            const classRecord = classRecords.get(pupil.classId) || {};
+            const period = classRecord.subjectSets?.[encodeURIComponent(term + '__' + recordYear)];
+            const currentPeriod = term === currentTerm && recordYear === year;
+            const isEarlyYears = (period?.level || (classRecord.subjectSets && !currentPeriod ? 'primary' : classRecord.level)) === 'early-years';
+            for (const field of isEarlyYears ? ['attendance', 'promoted', 'comment'] : ['attendance', 'promoted', 'conduct', 'attitude', 'interest', 'comment']) {
               if (typeof report[field] === 'string' || typeof report[field] === 'number') safeReport[field] = String(report[field]).slice(0, 1000);
+            }
+            if (isEarlyYears) safeReport.classLevel = 'early-years';
+            if (isEarlyYears && report.observations && typeof report.observations === 'object') {
+              const observations = {};
+              for (const field of ['communication', 'participation', 'independence']) {
+                if (typeof report.observations[field] === 'string') observations[field] = report.observations[field].trim().slice(0, 160);
+              }
+              if (Object.values(observations).some(Boolean)) safeReport.observations = observations;
             }
             if (Object.keys(safeReport).length) destination.push({ studentId: pupil.id, term, year: recordYear, ...safeReport });
           }

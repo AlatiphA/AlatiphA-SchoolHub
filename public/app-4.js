@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.168';
+const APP_VERSION = '40.1.169';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1571,7 +1571,7 @@ function tourSlidesForTeacher() {
   },
   {
     "title": "6. Grades, remarks and reports",
-    "body": "Use assigned teaching subjects to enter scores and save. Export your subject results from Grades. Only the Head Teacher and assigned class/form teachers add class remarks and print complete parent reports. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs every subject selected for its class."
+    "body": "Use assigned teaching subjects to enter scores and save. Export your subject results from Grades. Only the Head Teacher and assigned class/form teachers add class remarks and print complete parent reports. Nursery/KG remarks also offer brief optional observations for communication, participation and independence. Primary and JHS need six complete subjects for an aggregate; Nursery/KG needs every subject selected for its class."
   },
   {
     "title": "7. My Details and account security",
@@ -8180,6 +8180,53 @@ const REMARK_COMMENT_BANK = {
   comment: ["Keep it up.", "Well done. Keep it up.", "Good performance. Keep it up.", "Excellent performance. Keep it up.", "Excellent progress. Keep it up.", "Splendid performance. Keep it up.", "Impressive performance. Keep it up.", "Outstanding effort and progress. Keep it up.", "Great work. Keep it up.", "Great work. Continue working hard.", "Keep working hard.", "Continue learning and improving.", "Keep aiming for excellence.", "You have the potential to do better.", "Can do better.", "Could do better. Keep working hard.", "There is room for improvement.", "More room for improvement. Keep working hard.", "Shows good progress.", "Shows steady improvement.", "Has improved. Keep it up.", "Has made good progress.", "Making good progress. Keep it up.", "Excellent effort.", "Good effort. Continue working hard.", "Shows enthusiasm for learning.", "Shows a positive attitude towards learning.", "Excellent participation in class.", "Shows good leadership qualities.", "Hardworking and sincere.", "A pleasant student to have in class.", "A well-rounded student with good potential.", "Works carefully and neatly.", "Needs to be more serious with studies.", "Needs to work harder.", "Needs to improve concentration in class.", "Needs to pay more attention in class.", "Needs to improve time management.", "Needs to improve punctuality.", "Needs to attend school regularly.", "Needs to study more at home.", "Needs more practice and revision.", "Needs additional support at home.", "Needs close supervision and encouragement at home.", "Needs extra tuition and support.", "Needs special attention at home.", "Needs help to improve reading.", "Needs help to improve handwriting.", "Needs help with English composition.", "Needs to improve spelling and handwriting.", "Needs to work on basic concepts.", "Needs to follow instructions carefully.", "Needs to be more cooperative in group work.", "Needs to learn to work well with others.", "Needs to change negative behaviour.", "Needs to stop playing and concentrate on learning.", "Needs to be more punctual and regular at school.", "Be more serious and work harder next term.", "Be more serious and attend school regularly.", "Be more serious and attend school on time.", "Study hard and continue improving.", "Revise regularly and work consistently.", "With consistent effort and guidance, improvement is possible.", "With regular support, the pupil can achieve better results.", "Can achieve better results with improved focus.", "Continue working hard and maintain the positive attitude.", "Keep improving and strive for excellence.", "Excellent. Continue the good work.", "Very good performance. Keep it up.", "Satisfactory performance. There is room for improvement.", "Needs to put in more effort.", "Needs to sit up and concentrate more.", "Needs to take studies more seriously.", "Needs more attention in class and at home.", "Needs continuous support to improve performance."]
 };
 
+const KG_OBSERVATION_BANK = {
+  communication: [
+    'Expresses ideas clearly during conversations.',
+    'Listens to stories and answers simple questions.',
+    'Uses new words to describe familiar activities.',
+    'Shares needs and feelings using words or gestures.',
+    'Shares ideas when given a gentle prompt.',
+    'Names familiar objects and explains their uses.',
+    'Follows simple spoken instructions.',
+    'Retells part of a familiar story in own words.',
+    'Speaks clearly enough to be understood by classmates.',
+    'Uses words or gestures to ask questions and seek help.'
+  ],
+  participation: [
+    'Joins group activities willingly.',
+    'Takes turns and shares materials with peers.',
+    'Participates in songs, games and stories.',
+    'Shows interest in trying new activities.',
+    'Joins activities with encouragement.',
+    'Contributes ideas during circle time.',
+    'Works with a partner during play and learning.',
+    'Stays engaged during short group tasks.',
+    'Volunteers to demonstrate a familiar activity.',
+    'Is beginning to take turns during group play.'
+  ],
+  independence: [
+    'Manages belongings and follows daily routines independently.',
+    'Chooses activities and begins with little help.',
+    'Completes familiar tasks with minimal support.',
+    'Asks for help when a task is difficult.',
+    'Is gaining confidence with daily routines.',
+    'Puts learning materials away after use.',
+    'Follows classroom routines with little prompting.',
+    'Attempts new tasks before asking for help.',
+    'Moves between activities with growing confidence.',
+    'Needs reminders to care for personal belongings.'
+  ]
+};
+
+function kgObservationField(area, label, value) {
+  return `<label class="kg-observation-item">${label}
+    <select class="rm-observation-${area}" aria-label="${label} observation">
+      ${remarksSelectOptions(KG_OBSERVATION_BANK[area], value)}
+    </select>
+  </label>`;
+}
+
 function normalizeRemarkChoice(value) {
   return String(value == null ? '' : value)
     .trim()
@@ -8220,8 +8267,9 @@ function remarksCurrentStudent() {
   return remarksState.students[remarksState.index] || null;
 }
 
-function remarksStudentComplete(studentId, classRemarks) {
+function remarksStudentComplete(studentId, classRemarks, earlyYears = false) {
   const r = (classRemarks && classRemarks[studentId]) || {};
+  if (earlyYears) return ['communication', 'participation', 'independence'].some(area => String(r.observations?.[area] || '').trim());
   return [r.conduct, r.attitude, r.interest, r.comment].every(v => String(v || '').trim() !== '');
 }
 
@@ -8306,11 +8354,15 @@ function renderRemarksForm() {
   const classRemarks = allRemarks[key] || {};
   const student = remarksCurrentStudent();
   const r = classRemarks[student.id] || {};
+  const earlyYears = classSubjectSet(classId, settings.currentTerm, settings.currentYear).level === 'early-years';
+  const observations = r.observations || {};
 
   updateRemarksStudentSelect();
 
-  const completed = students.filter(st => remarksStudentComplete(st.id, classRemarks)).length;
-  if (progress) progress.textContent = `${completed} / ${students.length} completed`;
+  const completed = students.filter(st => remarksStudentComplete(st.id, classRemarks, earlyYears)).length;
+  const progressLabel = document.getElementById('remarksProgressLabel');
+  if (progressLabel) progressLabel.textContent = earlyYears ? 'Learners with observations' : 'Remarks completed';
+  if (progress) progress.textContent = earlyYears ? `${completed} / ${students.length} with notes` : `${completed} / ${students.length} completed`;
   const counter = document.getElementById('remarksStudentCounter');
   if (counter) counter.textContent = `${remarksState.index + 1} / ${students.length}`;
   if (prevBtn) prevBtn.disabled = remarksState.index <= 0;
@@ -8332,7 +8384,7 @@ function renderRemarksForm() {
       <label>Fees Due (GH¢)
         <input type="number" min="0" step="0.01" class="rm-fees" data-manual="${r.feesDue !== undefined ? escapeHtml(r.feesDue) : ''}" value="${r.feesDue !== undefined ? escapeHtml(r.feesDue) : ''}">
       </label>
-      <label>Conduct / Character
+      ${earlyYears ? '' : `<label>Conduct / Character
         <select class="rm-conduct" aria-label="Conduct / Character">
           ${remarksSelectOptions(REMARK_COMMENT_BANK.conduct, r.conduct)}
         </select>
@@ -8346,12 +8398,19 @@ function renderRemarksForm() {
         <select class="rm-interest" aria-label="Interest">
           ${remarksSelectOptions(REMARK_COMMENT_BANK.interest, r.interest)}
         </select>
-      </label>
+      </label>`}
       <label>Form Teacher's Comment
         <select class="rm-comment" aria-label="Form Teacher's Comment">
           ${remarksSelectOptions(REMARK_COMMENT_BANK.comment, r.comment)}
         </select>
       </label>
+      ${earlyYears ? `<fieldset class="kg-observations">
+        <legend>Nursery/KG observations</legend>
+        <p class="hint">Optional: choose a comment for each area. The selected comments appear on the report card and in Parent Portal.</p>
+        ${kgObservationField('communication', 'Communication', observations.communication)}
+        ${kgObservationField('participation', 'Participation', observations.participation)}
+        ${kgObservationField('independence', 'Independence', observations.independence)}
+      </fieldset>` : ''}
     </div>`;
   refreshRemarksFeeBalance(student,classId,settings,wrap.querySelector('.remarks-card-single'));
 }
@@ -8386,14 +8445,20 @@ function saveCurrentRemarks(showAlert = true) {
   const key = gradeKey(classId, settings.currentTerm, settings.currentYear);
   const allRemarks = DB.get(KEYS.remarks, {});
   const classRemarks = allRemarks[key] || {};
+  const previous = classRemarks[student.id] || {};
+  const earlyYears = classSubjectSet(classId, settings.currentTerm, settings.currentYear).level === 'early-years';
   classRemarks[student.id] = {
+    ...previous,
     attendance: card.querySelector('.rm-attendance').value.trim(),
     promoted: card.querySelector('.rm-promoted').value.trim(),
     feesDue: card.querySelector('.rm-fees').readOnly ? (classRemarks[student.id]?.feesDue || '') : card.querySelector('.rm-fees').value.trim(),
-    conduct: card.querySelector('.rm-conduct').value.trim(),
-    attitude: card.querySelector('.rm-attitude').value.trim(),
-    interest: card.querySelector('.rm-interest').value.trim(),
-    comment: card.querySelector('.rm-comment').value.trim()
+    ...(!earlyYears ? {
+      conduct: card.querySelector('.rm-conduct').value.trim(),
+      attitude: card.querySelector('.rm-attitude').value.trim(),
+      interest: card.querySelector('.rm-interest').value.trim()
+    } : {}),
+    comment: card.querySelector('.rm-comment').value.trim(),
+    ...(earlyYears ? { observations: Object.fromEntries(['communication', 'participation', 'independence'].map(area => [area, card.querySelector(`.rm-observation-${area}`).value.trim().slice(0, 160)])) } : {})
   };
   allRemarks[key] = classRemarks;
   if(DB.set(KEYS.remarks, allRemarks)===false)return;
@@ -9797,7 +9862,13 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   colW.forEach(w => colX.push(colX[colX.length - 1] + w));
   const headerH = simple ? 9 : 13;
   // Reserve a readable parent note above the footer when results are incomplete.
-  const parentNotes = reportCompletenessNotes(result);
+  const observations = result.earlyYears && studentRemarks.observations && typeof studentRemarks.observations === 'object'
+    ? ['Communication', 'Participation', 'Independence'].map(label => [label, String(studentRemarks.observations[label.toLowerCase()] || '').trim().slice(0, 160)]).filter(([, value]) => value)
+    : [];
+  const parentNotes = [
+    ...reportCompletenessNotes(result),
+    ...observations.map(([label, value]) => `${label}: ${value}`)
+  ];
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
   const parentNoteLines = parentNotes.flatMap(note => doc.splitTextToSize(note, contentW - 8));
   const parentNoteH = parentNoteLines.length ? 8 + parentNoteLines.length * 3.4 : 0;
@@ -9877,7 +9948,12 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     ['Fees Due:', `GH¢ ${studentRemarks.feesDue || '0.00'}`],
     ['Next Term Begins:', settings.nextTermBegins || '-']
   ]);
-  infoPanel(left + infoW + infoGap, 'LEARNER PROFILE', [
+  infoPanel(left + infoW + infoGap, result.earlyYears ? 'NURSERY / KG PROFILE' : 'LEARNER PROFILE', result.earlyYears ? [
+    ['Communication:', observations.some(([label]) => label === 'Communication') ? 'See notes below' : '-'],
+    ['Participation:', observations.some(([label]) => label === 'Participation') ? 'See notes below' : '-'],
+    ['Independence:', observations.some(([label]) => label === 'Independence') ? 'See notes below' : '-'],
+    ["Teacher's Comment:", studentRemarks.comment || '-']
+  ] : [
     ['Conduct/Character:', studentRemarks.conduct || '-'],
     ['Attitude:', studentRemarks.attitude || '-'],
     ['Interest:', studentRemarks.interest || '-'],
@@ -9969,7 +10045,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     setFill(WHITE); doc.roundedRect(left, noteY, contentW, parentNoteH, 2, 2, 'F');
     setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(left, noteY, contentW, parentNoteH, 2, 2, 'S');
     setText(PRIMARY_DARK); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-    doc.text('NOTE TO PARENTS / GUARDIANS', left + 4, noteY + 4.5);
+    doc.text(observations.length ? (parentNotes.length > observations.length ? 'NURSERY / KG OBSERVATIONS & REPORT NOTES' : 'NURSERY / KG OBSERVATIONS') : 'NOTE TO PARENTS / GUARDIANS', left + 4, noteY + 4.5);
     setText(TEXT); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
     parentNoteLines.forEach((line, index) => doc.text(line, left + 4, noteY + 8 + index * 3.4));
   }

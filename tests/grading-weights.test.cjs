@@ -136,3 +136,32 @@ test('printed WAEC-style report shows all nine school bands while GES keeps its 
   assert.ok(printed.some(item => item.value === 'REMARKS GUIDE'));
   assert.ok(!printed.some(item => item.value.startsWith('WAEC-STYLE')));
 });
+
+test('Nursery/KG observations appear on the printed report beside numeric results', () => {
+  const theme = { primary: [20, 80, 70], dark: [10, 50, 40], text: [20, 30, 25],
+    accent: [180, 130, 30], paper: [255, 255, 255], light: [245, 245, 245],
+    pale: [235, 240, 235], muted: [90, 90, 90], red: [150, 30, 30],
+    white: [255, 255, 255], rule: [210, 210, 210],
+    headerH: 39, headerRadius: 3, cardH: 31, cardRadius: 2, footerH: 9,
+    footerAccent: 1, infoH: 36, signatureH: 21, legendH: 18 };
+  const context = { getReportTheme: () => theme, calculateTimesOpen: () => 0,
+    reportPupilAttendance: () => 0, getStaffSignatures: () => ({}),
+    reportCompletenessNotes: () => [], ordinal: n => String(n) };
+  vm.createContext(context);
+  vm.runInContext(bands + scaling + reportPage, context);
+  const printed = [];
+  const doc = new Proxy({
+    internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
+    text: value => printed.push(String(value)),
+    splitTextToSize: value => [String(value)]
+  }, { get: (target, key) => key in target ? target[key] : () => {} });
+  context.drawReportPage(doc,
+    { student: { id: 'pupil', name: 'Example Pupil' }, entries: [], totalSum: 0, aggregate: null, earlyYears: true },
+    { schoolName: 'Test School', currentTerm: 'Term 1', currentYear: '2026/2027', reportLayout: 'standard' },
+    {}, 1, { name: 'KG One' },
+    { observations: { communication: 'Explains ideas during story time.', participation: 'Joins group activities.', independence: 'Organises belongings.' } }, {});
+  assert.ok(printed.includes('NURSERY / KG OBSERVATIONS'));
+  assert.ok(printed.includes('Communication: Explains ideas during story time.'));
+  assert.ok(printed.includes('Participation: Joins group activities.'));
+  assert.ok(printed.includes('Independence: Organises belongings.'));
+});

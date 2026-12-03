@@ -246,6 +246,30 @@ test('parent grades show only the subjects selected for that class and term', as
   assert.equal(result.grades[0].classLevel, 'early-years');
 });
 
+test('Nursery/KG observations reach only the linked parent and exclude unrelated fields', async () => {
+  const f = fixture();
+  f.records.get('schools/school1/classes/class1').level = 'early-years';
+  f.records.get('schools/school1/remarks/class1__Term 1__2026-2027').entries.pupil1.observations = {
+    communication: 'Explains ideas during story time.',
+    participation: 'Joins group activities.',
+    independence: 'Organises belongings.',
+    privateField: 'do not send'
+  };
+  f.records.get('schools/school1/remarks/class1__Term 1__2026-2027').entries.pupil1.conduct = 'Legacy conduct';
+  const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));
+  await f.handlers.claimParentPortalInvitation(f.request('parent', 'parent@example.com', { inviteCode: invitation.inviteCode }));
+  const result = await f.handlers.getParentPortalData(f.request('parent', 'parent@example.com'));
+  assert.deepEqual(result.reports[0].observations, {
+    communication: 'Explains ideas during story time.',
+    participation: 'Joins group activities.',
+    independence: 'Organises belongings.'
+  });
+  assert.equal(result.reports[0].classLevel, 'early-years');
+  assert.equal(result.reports[0].conduct, undefined);
+  assert.equal(JSON.stringify(result).includes('do not send'), false);
+  assert.equal(JSON.stringify(result).includes('Other pupil report'), false);
+});
+
 test('Head Teacher can inspect linked parents and revoke the last learner link', async () => {
   const f = fixture();
   const invitation = await f.handlers.createParentPortalInvitation(f.headRequest({ studentId: 'pupil1', email: 'parent@example.com' }));

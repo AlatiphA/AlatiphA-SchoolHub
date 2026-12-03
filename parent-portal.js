@@ -188,7 +188,9 @@
         return `<section><h4 class="parent-section-title">${escape(sheet.term)} ${escape(sheet.year)} · ${sheet.classLevel === 'early-years' ? 'Nursery/KG school scale' : sheet.simpleLayout ? 'Exam only' : `${classWeight === 30 ? 'WAEC Grading' : 'GES Grading'} (Class ${classWeight}% / Exam ${examWeight}%)`}</h4>${sheet.classLevel === 'early-years' ? '<p class="parent-empty">School-defined numeric scale; not the official NaCCA KG assessment scale.</p>' : classWeight === 30 ? '<p class="parent-empty">School estimate; official WAEC BECE grade boundaries vary.</p>' : ''}<div class="parent-table-wrap"><table class="parent-table"><thead><tr><th>Subject</th><th>Class score / 60</th><th>Exam score / 100</th><th>Total / 100</th><th>Grade</th><th>Remark</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
       }).join('');
       const reportSections = reports.map(report => {
-        const notes = [['Attendance', report.attendance], ['Promotion', report.promoted], ['Conduct', report.conduct], ['Attitude', report.attitude], ['Interest', report.interest], ['Teacher comment', report.comment]].filter(([, value]) => String(value || '').trim());
+        const notes = (report.classLevel === 'early-years'
+          ? [['Attendance', report.attendance], ['Promotion', report.promoted], ['Teacher comment', report.comment], ['Communication', report.observations?.communication], ['Participation', report.observations?.participation], ['Independence', report.observations?.independence]]
+          : [['Attendance', report.attendance], ['Promotion', report.promoted], ['Conduct', report.conduct], ['Attitude', report.attitude], ['Interest', report.interest], ['Teacher comment', report.comment]]).filter(([, value]) => String(value || '').trim());
         return notes.length ? `<section><h4 class="parent-section-title">Report comments · ${escape(report.term)} ${escape(report.year)}</h4>${notes.map(([label, value]) => `<div class="parent-report-note"><strong>${escape(label)}</strong>${escape(value)}</div>`).join('')}</section>` : '';
       }).join('');
       return `<article class="parent-learner-card">

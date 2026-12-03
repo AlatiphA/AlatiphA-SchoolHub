@@ -93,6 +93,12 @@
   #app table.grades-table input{width:54px;min-height:34px;padding:6px 3px;font-size:14px;border-radius:6px;}
   #app table.grades-table select{min-height:34px;font-size:13px;padding:6px 8px;}
   #app :is(.calendar-editor,.attendance-dashboard,.remarks-card,.report-themes-launch,.report-theme-card,.teacher-summary-card){border:1px solid var(--rule);border-radius:16px;background:var(--surface-alt);padding:18px;}
+  #app .kg-observations{min-width:0;margin:18px 0 0;padding:16px 16px 4px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);}
+  #app .kg-observations legend{padding:0 6px;font-weight:700;color:var(--paper);}
+  #app .kg-observations .hint{margin:2px 0 18px;}
+  #app .kg-observation-item{display:block;margin:0 0 16px;color:var(--muted);font-size:13px;}
+  #app .kg-observation-item select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:8px 10px;border:1px solid var(--rule);border-radius:9px;background:var(--surface);color:var(--paper);font:inherit;font-size:15px;}
+  #app .kg-observation-item select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(168,129,25,.12);}
   #app :is(.attendance-dashboard-cards,.attendance-analysis-cards,.attendance-report-cards)>div{border-color:var(--rule);background:var(--surface);border-radius:12px;}
   #app .attendance-mode-bar{gap:8px;border:0;flex-wrap:wrap;}
   #app .attendance-mode{border-radius:9px;padding:9px 14px;background:var(--surface-alt);}
