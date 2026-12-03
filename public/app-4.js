@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.177';
+const APP_VERSION = '40.1.178';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -9220,9 +9220,18 @@ function broadsheetRows(data) {
 function broadsheetHtml(data) {
   const headers = ['#', 'Learner', 'Student ID', ...data.subjects.map(subject => subject.name), 'Average', 'Aggregate', 'Position', 'Complete'];
   const rows = broadsheetRows(data);
-  const head = headers.map(header => `<th scope="col">${escapeHtml(header)}</th>`).join('');
-  const body = rows.length ? rows.map(row => `<tr>${row.map((value, index) => index === 1 ? `<th scope="row">${escapeHtml(String(value))}</th>` : `<td>${escapeHtml(String(value))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No learners in this class.</td></tr>`;
-  return `<div class="broadsheet-document"><div class="broadsheet-heading"><h4>${escapeHtml(data.schoolName)} · Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)} · ${escapeHtml(data.scheme)}</p></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Each subject shows its total out of 100 and grade. “—” means a result is incomplete. Average and position appear only when all selected subjects are complete; position also requires a valid aggregate.</p></div>`;
+  const head = headers.map((header, index) => `<th scope="col" class="${index === 1 ? 'broadsheet-name' : ''}">${escapeHtml(header)}</th>`).join('');
+  const body = rows.length ? rows.map(row => `<tr>${row.map((value, index) => {
+    if (index === 1) return `<th scope="row" class="broadsheet-name">${escapeHtml(String(value))}</th>`;
+    if (index >= 3 && index < 3 + data.subjects.length) {
+      if (value === '—') return '<td class="broadsheet-missing" aria-label="Missing result">—<small>Missing</small></td>';
+      const score = String(value).match(/^(.+) \(([^)]+)\)$/);
+      return score ? `<td><strong class="broadsheet-score">${escapeHtml(score[1])}</strong><small>Grade ${escapeHtml(score[2])}</small></td>` : `<td>${escapeHtml(String(value))}</td>`;
+    }
+    return `<td>${escapeHtml(String(value))}</td>`;
+  }).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No learners in this class.</td></tr>`;
+  const completeCount = data.results.filter(result => data.subjects.length > 0 && result.entries.length === data.subjects.length).length;
+  return `<div class="broadsheet-document"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(data.schoolName)}</span><h4>Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)}</p><p class="broadsheet-scheme">${escapeHtml(data.scheme)}</p></div><div class="broadsheet-summary"><span><strong>${rows.length}</strong> learners</span><span><strong>${data.subjects.length}</strong> subjects</span><span><strong>${completeCount}</strong> complete</span></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Subject scores are totals out of 100. “Missing” means a result is incomplete. Average appears when all subjects are complete; position also requires a valid aggregate.</p></div>`;
 }
 
 function broadsheetAction(callback) {
