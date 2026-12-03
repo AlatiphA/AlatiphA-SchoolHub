@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.172';
+const APP_VERSION = '40.1.173';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -3689,6 +3689,29 @@ function fillClassSelect(sel) {
 
 let editingStudentId = null;
 
+// Keep the named person in view after a tall edit form is replaced by a row.
+function settleRecordRow(listId, recordId, mode) {
+  const list = document.getElementById(listId);
+  const row = Array.from(list?.querySelectorAll('li[data-record-id]') || []).find(item => item.dataset.recordId === String(recordId));
+  if (!row) {
+    if (mode === 'saved' && list) {
+      const count = document.getElementById(listId === 'studentList' ? 'studentSearchCount' : 'staffTableCount');
+      if (count) count.textContent += ' · Updated record is outside this search or class filter.';
+      list.scrollIntoView({ block: 'start', behavior: 'auto' });
+    }
+    return;
+  }
+  const show = () => {
+    if (!row.isConnected) return;
+    row.scrollIntoView({ block: 'start', behavior: 'auto' });
+    const target = mode === 'edit' ? row.querySelector('.edit-student-name, .edit-staff-name') : row;
+    if (target === row) row.tabIndex = -1;
+    target?.focus({ preventScroll: true });
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(show);
+  else setTimeout(show, 0);
+}
+
 function calculateStudentAge(dob) {
   if (!dob) return '';
   const parts = String(dob).split('-').map(Number);
@@ -3775,6 +3798,8 @@ function renderStudents() {
   if (classId && classId !== '__all__' && !requireClassAccess(classId)) { list.innerHTML = '<li class="empty">You do not have access to this class.</li>'; updatePagination(0, 0); return; }
   if (!classId) { list.innerHTML = '<li class="empty">Add a class first.</li>'; updatePagination(0, 0); return; }
   const students = currentStudentTableRows();
+  const editingIndex = students.findIndex(st => st.id === editingStudentId);
+  if (editingIndex >= studentListVisibleCount) studentListVisibleCount = editingIndex + 1;
   const pageStudents = students.slice(0, studentListVisibleCount);
   updateCount(pageStudents.length, students.length);
   updatePagination(students.length, pageStudents.length);
@@ -3782,6 +3807,7 @@ function renderStudents() {
 
   pageStudents.forEach(st => {
     const li = document.createElement('li');
+    li.dataset.recordId = String(st.id);
     if (editingStudentId === st.id) {
       const photoPreview = st.photo
         ? `<img src="${st.photo}" alt="" class="edit-photo-preview">
@@ -3876,10 +3902,10 @@ function renderStudents() {
     btn.addEventListener('click', () => showStudentDetails(btn.dataset.id));
   });
   list.querySelectorAll('.edit-student').forEach(btn => {
-    btn.addEventListener('click', () => { editingStudentId = btn.dataset.id; renderStudents(); });
+    btn.addEventListener('click', () => { editingStudentId = btn.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit'); });
   });
   list.querySelectorAll('.cancel-student').forEach(btn => {
-    btn.addEventListener('click', () => { editingStudentId = null; renderStudents(); });
+    btn.addEventListener('click', () => { const id = editingStudentId; editingStudentId = null; renderStudents(); settleRecordRow('studentList', id, 'cancel'); });
   });
   list.querySelectorAll('.edit-student-dob').forEach(input => {
     input.addEventListener('input', () => {
@@ -4021,7 +4047,7 @@ function renderStudents() {
         DB.set(KEYS.students,next);savedLocally=true;
         editingStudentId=null;
         auditAction('update','student',updated.id,`Updated student: ${updated.name}`);
-        renderStudents();renderClasses();
+        renderStudents();renderClasses();settleRecordRow('studentList', updated.id, 'saved');
       } catch(error) {
         alert((savedLocally?'Student changes are saved on this device. Reopen the student list to view them.':'Student changes were NOT saved on this device. Keep the form open and retry.')+'\n\n'+(error.message||error));
       } finally {
@@ -5191,7 +5217,7 @@ function renderStudentDetailsTableLegacy() {
       '</tbody></table></div></div>';
   document.getElementById('toggleStudentTableBtn').onclick = () => { studentTableVisible=!studentTableVisible; renderStudentDetailsTable(); };
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
-  panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents();});
+  panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
 }
 
 function renderStudentDetailsTable() {
@@ -5230,7 +5256,7 @@ function renderStudentDetailsTable() {
     renderStudentDetailsTable();
   });
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
-  panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents();});
+  panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
 }
 
 function printDetailsTable(title, columns, records, valueFn) {
@@ -5350,11 +5376,12 @@ function renderStaff() {
   const editor = document.createElement('ul');
   editor.className = 'list staff-editor-list';
   list.appendChild(editor);
+  const editingIndex = visible.findIndex(st => st.id === editingStaffId);
+  if (editingIndex >= staffListVisibleCount) staffListVisibleCount = editingIndex + 1;
   const editorRows = visible.slice(0, staffListVisibleCount);
-  const editingRow = visible.find(st => st.id === editingStaffId);
-  if (editingRow && !editorRows.includes(editingRow)) editorRows.push(editingRow);
   editorRows.forEach(st => {
     const li = document.createElement('li');
+    li.dataset.recordId = String(st.id);
     if (editingStaffId === st.id) {
       const fieldInputs = STAFF_FIELDS.map(f =>
         `<label>${f.label}${f.key === 'staffId' ? ' <span class="required-mark">*</span>' : ''}${staffFieldControl(f, st[f.key])}</label>`
@@ -5423,10 +5450,10 @@ function renderStaff() {
     btn.addEventListener('click', () => showStaffDetails(btn.dataset.id));
   });
   list.querySelectorAll('.edit-staff').forEach(btn => {
-    btn.addEventListener('click', () => { editingStaffId = btn.dataset.id; renderStaff(); });
+    btn.addEventListener('click', () => { editingStaffId = btn.dataset.id; renderStaff(); settleRecordRow('staffList', editingStaffId, 'edit'); });
   });
   list.querySelectorAll('.cancel-staff').forEach(btn => {
-    btn.addEventListener('click', () => { editingStaffId = null; renderStaff(); });
+    btn.addEventListener('click', () => { const id = editingStaffId; editingStaffId = null; renderStaff(); settleRecordRow('staffList', id, 'cancel'); });
   });
   list.querySelectorAll('.edit-staff-signature-input').forEach(input => {
     input.addEventListener('change', async e => {
@@ -5492,7 +5519,7 @@ function renderStaff() {
         STAFF_FIELDS.forEach(f => { st[f.key] = li.querySelector(`.edit-staff-${f.key}`).value.trim(); });
       }
       DB.set(KEYS.staff, staffList); auditAction('update', 'staff', st ? st.id : btn.dataset.id, `Updated staff: ${st ? st.name : ''}`);
-      editingStaffId = null; renderStaff(); renderClasses();
+      editingStaffId = null; renderStaff(); renderClasses(); settleRecordRow('staffList', st ? st.id : btn.dataset.id, 'saved');
     });
   });
   list.querySelectorAll('.del-staff').forEach(btn => {

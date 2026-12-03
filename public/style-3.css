@@ -1003,6 +1003,8 @@ html.sessionRestoring #sessionRestoreGate{
 .student-toggle-btn:active{background:var(--surface-alt);}
 .student-add-form.hidden{display:none;}
 .student-list-main{min-width:0;flex:1;}
+#studentList,#staffList{overflow-anchor:none}
+#studentList li[data-record-id],#staffList li[data-record-id]{scroll-margin-top:110px}
 .student-list-main strong{display:block;font-size:15px;font-weight:600;color:inherit;}
 .student-list-main .meta{font-size:12px;color:var(--muted);margin-top:3px;}
 .student-list-actions{display:flex;align-items:center;gap:8px;flex:none;}
