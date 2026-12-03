@@ -1,0 +1,23 @@
+.school-chat-app,.school-chat-app *,.school-chat-thread,.school-chat-thread *{box-sizing:border-box}
+.school-chat-layout{display:grid;grid-template-columns:minmax(220px,310px) minmax(0,1fr);gap:16px;min-height:420px}
+.school-chat-inbox,.school-chat-thread,#parentChatPanel{border:1px solid #d9cfb9;border-radius:16px;background:#fff;color:#1b2c23;padding:16px;min-width:0}
+.school-chat-inbox-head,.school-chat-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.school-chat-inbox h3,.school-chat-header h3{margin:0;font-size:1.1rem}
+.school-chat-header p{margin:4px 0;color:#526b5d;overflow-wrap:anywhere}
+.school-chat-inbox-row{display:grid!important;gap:4px;width:100%;padding:12px!important;margin:8px 0;text-align:left!important;border:1px solid #ddd5c4!important;border-radius:10px!important;background:#faf8f2!important;color:#1b2c23!important;cursor:pointer}
+.school-chat-inbox-row:hover,.school-chat-inbox-row:focus-visible{border-color:#987629!important;background:#f3efe2!important}
+.school-chat-inbox-row span,.school-chat-inbox-row small{color:#526b5d;overflow-wrap:anywhere}
+.school-chat-empty{list-style:none;color:#526b5d;padding:20px 8px;text-align:center}
+.school-chat-state{min-height:1.5em;color:#526b5d;font-size:.9rem}
+.school-chat-messages{display:flex;flex-direction:column;gap:10px;min-height:230px;max-height:50vh;overflow-y:auto;margin:12px 0;padding:12px;list-style:none;background:#f6f4ed;border-radius:12px}
+.school-chat-message{align-self:flex-start;max-width:min(85%,460px);padding:11px 14px;border-radius:14px;background:#fff;border:1px solid #e0d9ca;overflow-wrap:anywhere}
+.school-chat-message.mine{align-self:flex-end;background:#e5eee5;border-color:#c9dccb}
+.school-chat-message strong{font-size:.82rem}.school-chat-message p{margin:5px 0;white-space:pre-wrap;line-height:1.45}.school-chat-message small{color:#526b5d}
+.school-chat-compose{display:grid;gap:8px}.school-chat-compose label{font-weight:650}
+.school-chat-compose textarea{width:100%;min-height:84px;padding:10px;border:1px solid #cfc8b8;border-radius:10px;font:inherit;resize:vertical;background:#fff;color:#1b2c23}
+.school-chat-compose button,.school-chat-refresh,.school-chat-list-refresh,.school-chat-close{min-height:44px;padding:9px 14px;border:1px solid #cabf9f;border-radius:9px;background:#fff;color:#1b2c23;font:inherit;cursor:pointer}
+.school-chat-compose button{justify-self:end;background:#1b2c23;color:#fff}
+.school-chat-refresh{margin-top:12px}
+.parent-open-chat{margin:4px 0 14px}
+@media(max-width:680px){.school-chat-layout{grid-template-columns:1fr}.school-chat-messages{max-height:42vh}.school-chat-inbox{max-height:220px;overflow-y:auto}}
+@media print{.school-chat-app,#parentChatPanel,.parent-open-chat{display:none!important}}

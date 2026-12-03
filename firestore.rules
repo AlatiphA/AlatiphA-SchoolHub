@@ -161,6 +161,34 @@ service cloud.firestore {
       // Parent clients receive learner-specific, sanitized responses from the server.
       match /parentPortalAccess/{parentUid} { allow read, write: if false; }
       match /parentPortalInvites/{inviteHash} { allow read, write: if false; }
+      // Chat messages are created only by authenticated server functions. A
+      // listener can see one conversation while its parent link and the
+      // teacher's CURRENT class assignment still authorize that learner.
+      function canReadParentChat(chatId) {
+        let chatPath = /databases/$(database)/documents/schools/$(schoolId)/parentChats/$(chatId);
+        let chat = get(chatPath).data;
+        let studentPath = /databases/$(database)/documents/schools/$(schoolId)/students/$(chat.studentId);
+        let linkPath = /databases/$(database)/documents/schools/$(schoolId)/parentPortalAccess/$(chat.parentUid);
+        return verifiedEmail() && schoolAvailable(schoolId) && exists(chatPath)
+          && exists(studentPath) && exists(linkPath)
+          && get(studentPath).data.get('isActive', true) != false
+          && chat.studentId in get(linkPath).data.studentIds
+          && (
+            (request.auth.uid == chat.parentUid && myUser().schoolId == schoolId
+              && myUser().role == 'parent' && myUser().status == 'active'
+              && myUser().email.lower() == request.auth.token.email.lower())
+            || isHeadTeacher(schoolId)
+            || hasCurrentStudent(schoolId, chat.studentId)
+          );
+      }
+      match /parentChats/{chatId} {
+        allow get: if canReadParentChat(chatId);
+        allow list, write: if false;
+        match /messages/{messageId} {
+          allow get, list: if canReadParentChat(chatId);
+          allow write: if false;
+        }
+      }
       // Outgoing mail credentials are encrypted and accessed only by trusted Functions.
       match /mailConfig/{configId} { allow read, write: if false; }
       match /profileRecovery/{backupId} {

@@ -8,6 +8,7 @@
   <title>Parent Portal · AlatiphA SchoolHub</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="parent-portal.css">
+  <link rel="stylesheet" href="school-chat.css">
   <link rel="stylesheet" href="secret-visibility.css">
 </head>
 <body class="parent-portal-page">
@@ -52,8 +53,9 @@
     <section id="parentPortalData" hidden>
       <div class="parent-account-bar"><span id="parentSignedInEmail"></span><button id="parentRefresh" class="parent-secondary" type="button">Refresh</button><button id="parentPrint" class="parent-secondary" type="button">Print / Save report</button><button id="parentSignOut" class="parent-link-button" type="button">Sign out</button></div>
       <div id="parentLearnerCards" class="parent-learner-list"></div>
+      <section id="parentChatPanel" class="parent-card" hidden></section>
     </section>
-    <footer class="parent-portal-footer"><a href="privacy.html">Privacy</a><span>Parent access is read-only and provided by your school.</span></footer>
+    <footer class="parent-portal-footer"><a href="privacy.html">Privacy</a><span>School records are read-only. Linked parents can send messages to the school.</span></footer>
   </main>
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
@@ -62,5 +64,6 @@
   <script src="firebase-config.js"></script>
   <script src="secret-visibility.js"></script>
   <script src="parent-portal.js"></script>
+  <script src="school-chat.js"></script>
 </body>
 </html>

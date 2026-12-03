@@ -370,6 +370,8 @@ if(ownerAccess)Object.assign(exports,ownerAccess.register({onCall:rawOnCall,onDo
 
 const parentPortal = require('./parent-portal');
 if(parentPortal)Object.assign(exports,parentPortal.register({onCall,HttpsError,db,admin}));
+const parentChat = require('./parent-chat');
+if(parentChat)Object.assign(exports,parentChat.register({onCall,HttpsError,db,admin}));
 
 const schoolMailKey = defineSecret('SCHOOLHUB_MAIL_KEY');
 const communicationsMail = require('./communications-mail');

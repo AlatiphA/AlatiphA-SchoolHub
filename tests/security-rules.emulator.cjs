@@ -1,7 +1,7 @@
 const { test, before, after } = require('node:test');
 const { readFileSync } = require('node:fs');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, writeBatch, collection, getDocs, query, where, deleteDoc, onSnapshot } = require('firebase/firestore');
+const { doc, setDoc, getDoc, writeBatch, collection, getDocs, query, where, orderBy, limit, deleteDoc, onSnapshot } = require('firebase/firestore');
 const { ref, uploadBytes, getBytes } = require('firebase/storage');
 let env;
 before(async () => {
@@ -13,9 +13,13 @@ before(async () => {
       'users/teacher': {schoolId:'s',role:'teacher',status:'active',assignedClassIds:['c1'],assignedSubjectIds:['math']},
       'users/disabled': {schoolId:'s',role:'teacher',status:'disabled',assignedClassIds:['c1']},
       'users/outsider': {schoolId:'other',role:'headteacher',status:'active'},
+      'users/parent': {schoolId:'s',role:'parent',status:'active',email:'parent@example.com'},
       'schools/s': {ownerUid:'head',profile:{schoolName:'School'}},
       'schools/s/students/p1': {id:'p1',classId:'c1'},
       'schools/s/students/p2': {id:'p2',classId:'c2'},
+      'schools/s/parentPortalAccess/parent': {studentIds:['p1']},
+      'schools/s/parentChats/parent__p1': {parentUid:'parent',studentId:'p1',classId:'c1'},
+      'schools/s/parentChats/parent__p1/messages/one': {senderUid:'head',text:'Hello',createdAt:1},
       'schools/s/staff/h': {name:'Head',bankAccount:'private'},
       'schools/s/teacherAttendance/day': {entries:{}},
       'schools/s/grades/g': {classId:'c1',entries:{}},
@@ -63,6 +67,23 @@ test('teachers can query assigned pupils but not other classes or personnel',asy
 });
 test('disabled users and other schools cannot access school records',async()=>{
   for(const uid of ['disabled','outsider'])await assertFails(getDoc(doc(env.authenticatedContext(uid).firestore(),'schools/s/students/p1')));
+});
+test('parent chat listeners are limited to the linked parent and assigned school staff; writes remain server-only',async()=>{
+  const path='schools/s/parentChats/parent__p1/messages/one';
+  const parent=env.authenticatedContext('parent',{email:'parent@example.com',email_verified:true}).firestore();
+  const head=env.authenticatedContext('head',{email_verified:true}).firestore();
+  const teacher=env.authenticatedContext('teacher',{email_verified:true}).firestore();
+  const outsider=env.authenticatedContext('outsider',{email_verified:true}).firestore();
+  await assertSucceeds(getDoc(doc(parent,path)));
+  await assertSucceeds(getDocs(query(collection(parent,'schools/s/parentChats/parent__p1/messages'),orderBy('createdAt','desc'),limit(100))));
+  await assertSucceeds(getDoc(doc(head,path)));
+  await assertSucceeds(getDoc(doc(teacher,path)));
+  await assertFails(getDoc(doc(outsider,path)));
+  await assertFails(setDoc(doc(parent,'schools/s/parentChats/parent__p1/messages/two'),{text:'Untrusted'}));
+  await assertFails(setDoc(doc(head,'schools/s/parentChats/parent__p1/messages/two'),{text:'Untrusted'}));
+  await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'schools/s/parentPortalAccess/parent'),{studentIds:[]}));
+  await assertFails(getDoc(doc(parent,path)));
+  await assertFails(getDoc(doc(teacher,path)));
 });
 test('record writes and year archives require the server even for heads',async()=>{
   for(const uid of ['head','teacher']){

@@ -16,9 +16,13 @@
       const parents = result.data?.parents || [];
       list.innerHTML = parents.length ? parents.map(parent => `
         <article class="parent-managed-link">
-          <div><strong>${escape(parent.email || 'Parent account')}</strong>${parent.students.map(student => `<p>${escape(student.name)} · ${escape(student.className)} <button class="parent-revoke" type="button" data-parent-uid="${escape(parent.uid)}" data-student-id="${escape(student.id)}">Remove access</button></p>`).join('')}</div>
+          <div><strong>${escape(parent.email || 'Parent account')}</strong>${parent.students.map(student => `<p>${escape(student.name)} · ${escape(student.className)} <button class="parent-secondary parent-managed-chat" type="button" data-parent-uid="${escape(parent.uid)}" data-student-id="${escape(student.id)}">Chat</button> <button class="parent-revoke" type="button" data-parent-uid="${escape(parent.uid)}" data-student-id="${escape(student.id)}">Remove access</button></p>`).join('')}</div>
         </article>`).join('') : '<p class="parent-empty">No parent accounts are linked yet.</p>';
       if (status) status.textContent = parents.length ? `${parents.length} parent account${parents.length === 1 ? '' : 's'} linked.` : 'Parent access is ready to set up.';
+      list.querySelectorAll('.parent-managed-chat').forEach(button => button.addEventListener('click', () => {
+        window.schoolHubChatIntent = { studentId: button.dataset.studentId, parentUid: button.dataset.parentUid };
+        showView('school-chat');
+      }));
       list.querySelectorAll('.parent-revoke').forEach(button => button.addEventListener('click', async () => {
         const studentName = button.parentElement?.textContent?.split(' · ')[0] || 'this learner';
         if (!confirm(`Remove this parent’s access to ${studentName}?`)) return;
@@ -200,6 +204,7 @@
       }).join('');
       return `<article class="parent-learner-card">
         <div class="parent-learner-heading"><div><h2>${escape(student.name)}</h2><p>${escape(student.className)}${student.admissionId ? ` · ID ${escape(student.admissionId)}` : ''}</p></div><span>${escape(data.currentTerm)} ${escape(data.currentYear)}</span></div>
+        <button type="button" class="parent-secondary parent-open-chat" data-student-id="${escape(student.id)}">Chat with school</button>
         <div class="parent-kpis">
           <div class="parent-kpi"><span>Attendance this year</span><strong>${attendance.length} recorded</strong></div>
           <div class="parent-kpi"><span>Present + late</span><strong>${count('P') + count('L')}</strong></div>
@@ -228,6 +233,7 @@
         ${reportSections || '<p class="parent-empty">No report comments are available yet.</p>'}
       </article>`;
     }).join('') || '<div class="parent-card"><p>No learner is currently linked to this account. Contact the school.</p></div>';
+    cards.querySelectorAll('.parent-open-chat').forEach(button => button.addEventListener('click', () => window.openParentChat?.(button.dataset.studentId)));
     cards.querySelectorAll('.parent-print-statement').forEach(button => button.addEventListener('click', () => {
       const section = button.closest('.parent-finance');
       document.querySelectorAll('.parent-print-target').forEach(node => node.classList.remove('parent-print-target'));

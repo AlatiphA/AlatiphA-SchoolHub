@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.178';
+const APP_VERSION = '40.1.180';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1185,7 +1185,7 @@ function saveAttendanceTabState(mode) {
 }
 
 /* ---------- view switching ---------- */
-const views = ['operations', 'app-settings', 'outgoing-mail', 'help-about', 'supervision', 'school-calendar', 'home', 'setup', 'staff', 'classes', 'students', 'subjects', 'attendance', 'grades', 'remarks', 'reports', 'billing', 'fees', 'history', 'manage-teachers', 'activity', 'communications', 'parent-portal'];
+const views = ['operations', 'app-settings', 'outgoing-mail', 'help-about', 'supervision', 'school-calendar', 'home', 'setup', 'staff', 'classes', 'students', 'subjects', 'attendance', 'grades', 'remarks', 'reports', 'billing', 'fees', 'history', 'manage-teachers', 'activity', 'communications', 'parent-portal', 'school-chat'];
 let browserViewHistoryContext = '';
 let restoringBrowserView = false;
 function browserViewContext() {
@@ -1242,6 +1242,8 @@ function showView(name) {
     name = 'home';
   }
   if (name === 'parent-portal' && !isHeadTeacher()) name = 'home';
+  if (name === 'school-chat' && !(isHeadTeacher() || isTeacher())) name = 'home';
+  if (name !== 'school-chat') window.stopSchoolChatLive?.();
   if(name!=='manage-teachers'&&typeof clearCreatedTeacherCredentials==='function')clearCreatedTeacherCredentials();
   const schoolCalendarView = document.getElementById('view-school-calendar');
   if (name === 'school-calendar' && schoolCalendarView && schoolCalendarView.classList.contains('hidden')) {
@@ -1314,6 +1316,7 @@ function showView(name) {
   if (name === 'history') renderHistoryTermYearSelect();
   if (name === 'manage-teachers') renderManageTeachers();
   if (name === 'parent-portal') window.renderParentPortalManager?.();
+  if (name === 'school-chat') window.renderSchoolChat?.();
   if (name === 'activity') loadActivityLog();
   renderClasses();
   renderStudents();
@@ -1364,6 +1367,7 @@ function sectionTitle(name) {
   if(name==='school-calendar')return 'School Calendar';
   if(name==='operations')return 'Stores, Assets & Liabilities';
   if(name==='parent-portal')return 'Parent Portal';
+  if(name==='school-chat')return 'Parent chat';
   const titles = {
     setup: 'Setup', staff: 'Staff', classes: 'Classes', students: 'Students', subjects: 'Subjects',
     attendance: 'Attendance', grades: 'Grades', remarks: 'Remarks', reports: 'Reports', billing: 'Billing & Credits', history: 'Term History',
@@ -1391,6 +1395,7 @@ const QUICK_ACCESS_CARDS = [
   {view:'fees',title:'Fees & Receipts',description:'Fee categories, pupil balances and receipts',headteacherOnly:true,icon:'<path d="M4 4h16v16H4z"/>'},
   {view:'communications',title:'Communications',description:'Prepare school messages and email drafts',headteacherOnly:true,icon:'<path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/>'},
   {view:'parent-portal',title:'Parent Portal',description:'Invite families to view learner progress and balances',headteacherOnly:true,icon:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 8h4M19 6v4M17 15a5 5 0 0 1 4 5"/>'},
+  {view:'school-chat',title:'Parent chat',description:'Messages with linked parents',icon:'<path d="M4 4h16v13H8l-4 3zM8 9h8M8 13h6"/>'},
   { view: 'setup', title: 'Setup', description: 'School info, term, and report layout', headteacherOnly: true,
     icon: '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2"/>' },
   { view: 'manage-teachers', title: 'Manage Teachers', description: 'Approve, assign classes, disable', headteacherOnly: true,
@@ -1429,7 +1434,7 @@ function renderQuickAccessList() {
     wrap.innerHTML = '<div class="empty">Loading your school workspace…</div>';
     return;
   }
-  const homeOrder=['setup','manage-teachers','staff','classes','subjects','students','attendance','grades','remarks','reports','communications','parent-portal','fees','operations','supervision','school-calendar','activity','history'];
+  const homeOrder=['setup','manage-teachers','staff','classes','subjects','students','attendance','grades','remarks','reports','communications','parent-portal','fees','school-chat','operations','supervision','school-calendar','activity','history'];
   const pinScope = [currentSchoolId || 'local', currentUid || currentUserData?.email || currentRole || 'guest'].join(':');
   const pinKey = `schoolhub_home_pins_v1:${pinScope}`;
   let pinned = [];
