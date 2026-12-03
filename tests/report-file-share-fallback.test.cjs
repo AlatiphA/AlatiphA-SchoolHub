@@ -91,7 +91,9 @@ test('Head Teacher reviews the exact PDF, grade scale and parent recipient befor
   assert.match(f.nodes.get('[data-report-scale-bands]').textContent, /Excellent/);
   assert.equal(f.nodes.get('[data-report-recipient]').textContent, 'parent@example.com');
   assert.equal(f.nodes.get('[data-report-publish]').disabled, true);
+  assert.equal(f.nodes.get('[data-report-share]').disabled, true);
   f.nodes.get('[data-report-reviewed]').checked = true;
   f.nodes.get('[data-report-reviewed]').change();
   assert.equal(f.nodes.get('[data-report-publish]').disabled, false);
+  assert.equal(f.nodes.get('[data-report-share]').disabled, false);
 });

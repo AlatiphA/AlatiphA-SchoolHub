@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.171';
+const APP_VERSION = '40.1.172';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -10464,13 +10464,15 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   const publishStatus = overlay.querySelector('[data-report-publish-status]');
   const emailButton = overlay.querySelector('[data-report-email]');
   const emailPreview = overlay.querySelector('[data-report-email-preview]');
+  const reviewCheckbox = overlay.querySelector('[data-report-reviewed]');
+  const requiresReportReview = !!(reportContext && currentSchoolId && canPrintClassReports(reportContext.classId));
   download.href = url;
   download.download = filename;
   overlay.querySelector('[data-report-open]').href = url;
-  if (reportContext && currentSchoolId && canPrintClassReports(reportContext.classId)) {
+  if (requiresReportReview) {
     const savedRecipient = String(reportContext.parentEmail || '').trim().toLowerCase();
     const review = overlay.querySelector('[data-report-review]');
-    const reviewed = overlay.querySelector('[data-report-reviewed]');
+    const reviewed = reviewCheckbox;
     const scale = reportPreviewScale(reportContext);
     review.hidden = false;
     overlay.querySelector('[data-report-scale]').textContent = scale.title;
@@ -10479,7 +10481,8 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     overlay.querySelector('[data-report-recipient]').textContent = savedRecipient || 'Not saved. Add Parent/Guardian Email in Students.';
     overlay.querySelector('[data-report-pdf]').src = url;
     publishButton.disabled = true;
-    reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; });
+    shareButton.disabled = true;
+    reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; shareButton.disabled = !reviewed.checked; });
     const missingSubjects = Array.isArray(reportContext.missingSubjects) ? reportContext.missingSubjects : [];
     const readiness = overlay.querySelector('[data-report-readiness]');
     readiness.hidden = false;
@@ -10586,6 +10589,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
       : 'Choose WhatsApp, then select the parent chat before sending.';
     let fileOnlyRetry = false;
     shareButton.addEventListener('click', async () => {
+      if (requiresReportReview && !reviewCheckbox.checked) { errorInfo.textContent = 'Review the PDF, grade scale and recipient first.'; errorInfo.hidden = false; return; }
       shareButton.disabled = true;
       shareButton.textContent = 'Opening share options…';
       try {
@@ -10627,7 +10631,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     }
   });
   document.body.appendChild(overlay);
-  (deliveryOptions?.file ? shareButton : download).focus();
+  (requiresReportReview ? reviewCheckbox : deliveryOptions?.file ? shareButton : download).focus();
   if (autoDownload) download.click();
 }
 
