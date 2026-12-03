@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.165';
+const APP_VERSION = '40.1.167';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -905,10 +905,28 @@ function canPrintClassReports(classId){
   return isHeadTeacher()||isActiveGuest()||(isTeacher()&&currentStatus==='active'&&canAccessClass(classId)&&Array.isArray(currentUserData?.formClassIds)&&currentUserData.formClassIds.includes(classId));
 }
 function reportSubjectsForClass(classId, term, year){return subjectsForClass(classId, term, year, true);}
-function confirmParentReportCompleteness(results){
- const incomplete=results.filter(r=>r.entries.length<Number(r.subjectCount||0));
+function reportReadinessFor(result, subjects = [], scores = null, simple = false) {
+ const entries = Array.isArray(result?.entries) ? result.entries : [];
+ const selected = Array.isArray(subjects) ? subjects : [];
+ const included = entries.map(entry => String(entry.subject?.name || 'Unnamed subject'));
+ const enteredIds = new Set(entries.map(entry => String(entry.subject?.id || '')));
+ const missing = selected.filter(subject => !enteredIds.has(String(subject.id))).map(subject => {
+   const saved = scores?.[subject.id];
+   const parts = simple ? ['Exam'] : ['Class', 'Exam'];
+   const missingParts = parts.filter(part => saved?.[part === 'Class' ? 'c' : 'e'] === undefined);
+   return `${String(subject.name || 'Unnamed subject')} (${missingParts.length ? missingParts.join(' and ') : 'result unavailable'})`;
+ });
+ const expected = Math.max(Number(result?.subjectCount) || 0, selected.length, entries.length);
+ const unavailable = Math.max(0, expected - entries.length - missing.length);
+ if (unavailable) missing.push(`${unavailable} selected subject${unavailable === 1 ? '' : 's'} unavailable in this class`);
+ const status = !entries.length ? 'no-scores' : missing.length ? 'incomplete' : 'ready';
+ return { status, included, missing, expected };
+}
+function confirmParentReportCompleteness(results, subjects = [], classGrades = {}, simple = false){
+ const incomplete=results.map(result => ({ result, readiness: reportReadinessFor(result, subjects, classGrades?.[result.student?.id], simple) })).filter(item=>item.readiness.status !== 'ready');
  if(!incomplete.length)return true;
- return confirm(`${incomplete.length} learner(s) have incomplete subject results. Check that all subject teachers have saved and synced their scores. Print these reports anyway?`);
+ const preview = incomplete.slice(0, 8).map(({result, readiness}) => `${result.student?.name || 'Learner'}: missing ${readiness.missing.join(', ') || 'all selected scores'}; PDF includes ${readiness.included.join(', ') || 'no subjects'}.`);
+ return confirm(`${incomplete.length} learner(s) have incomplete subject results.\n\n${preview.join('\n')}${incomplete.length > preview.length ? `\n… and ${incomplete.length - preview.length} more. Review the readiness list in Reports.` : ''}\n\nCheck that teachers have saved and synced their scores. Generate the incomplete report${results.length === 1 ? '' : 's'} anyway?`);
 }
 async function requireParentReportAccess(classId){
   if(!canPrintClassReports(classId)){alert('Only the Head Teacher or assigned class/form teacher can print complete parent report cards. Export your subject results from Grades instead.');return false;}
@@ -8699,8 +8717,9 @@ function renderReportShareQueue(results, settings) {
     const delivery = reportDeliveryStatus.get(String(result.student.id));
     const labels = reportDeliveryLabels(result);
     const noResults = !result.entries.length;
+    const scoresIncomplete = Number(result.subjectCount || 0) > result.entries.length;
     return `<li class="report-share-queue-row">
-      <div class="report-share-queue-person"><strong>${escapeHtml(student.name || 'Learner')}</strong><span>Email: ${contact.email ? escapeHtml(contact.email) : 'Not saved'} · WhatsApp: ${contact.phone ? escapeHtml(String(student.parentPhone)) : 'Not saved'}</span><small>${escapeHtml(noResults ? 'No grades entered for this learner yet.' : reportShareStatusText(state))}</small><div class="report-delivery-labels">${labels.map(label => `<span>${escapeHtml(label)}</span>`).join('')}</div></div>
+      <div class="report-share-queue-person"><strong>${escapeHtml(student.name || 'Learner')}</strong><span>Email: ${contact.email ? escapeHtml(contact.email) : 'Not saved'} · WhatsApp: ${contact.phone ? escapeHtml(String(student.parentPhone)) : 'Not saved'}</span><small>${escapeHtml(noResults ? 'No grades entered for this learner yet.' : scoresIncomplete ? 'Some scores are missing. Review Report readiness before sending.' : reportShareStatusText(state))}</small><div class="report-delivery-labels">${labels.map(label => `<span>${escapeHtml(label)}</span>`).join('')}</div></div>
       <div class="report-share-queue-actions"><button type="button" class="report-share-prepare" data-id="${id}" data-channel="email" ${contact.email && !noResults ? '' : 'disabled'}>Email PDF</button><button type="button" class="report-share-prepare" data-id="${id}" data-channel="whatsapp" ${contact.phone && !noResults ? '' : 'disabled'}>WhatsApp PDF</button><button type="button" class="report-share-send" data-id="${id}" ${delivery?.published && delivery?.recipient && !['accepted', 'sending'].includes(delivery?.emailState) ? '' : 'disabled'}>${delivery?.emailState === 'needs-review' ? 'Retry direct email' : 'Send direct email'}</button><button type="button" class="report-share-mark" data-id="${id}" ${['handoff', 'fallback', 'sent'].includes(state) ? '' : 'disabled'}>${state === 'sent' ? 'Undo sent' : 'Mark sent'}</button></div>
     </li>`;
   }).join('')}</ul>${selected.length > reportQueueVisibleCount ? `<button type="button" class="btn-secondary report-share-more">Show ${Math.min(30, selected.length - reportQueueVisibleCount)} more selected learners</button>` : ''}` : '<p class="hint">Choose learners from the report list below.</p>';
@@ -8711,7 +8730,7 @@ function renderReportShareQueue(results, settings) {
     if (!result || scope !== reportShareScope) return;
     const row = reportDeliveryStatus.get(button.dataset.id);
     const retry = row?.emailState === 'needs-review';
-    if (!confirm(`${retry ? 'Check the school Sent folder first. Retry' : 'Send'} ${result.student.name}'s published report PDF to ${row.recipient}?`)) return;
+    if (!confirm(`${retry ? 'Check the school Sent folder first. Retry' : 'Send'} ${result.student.name}'s published report PDF to ${row.recipient}?${Number(result.subjectCount || 0) > result.entries.length ? '\n\nThis learner currently has missing scores. Review Report readiness and confirm that the published PDF is the one you intend to send.' : ''}`)) return;
     button.disabled = true;
     reportShareProgress = `Sending to ${result.student.name}…`;
     renderReportShareQueue(results, settings);
@@ -8751,8 +8770,26 @@ function renderReportShareQueue(results, settings) {
   }));
 }
 
+function renderReportReadiness(results, subjects, classGrades = {}, simple = false) {
+  const panel = document.getElementById('reportReadinessPanel');
+  if (!panel) return;
+  panel.hidden = !results.length;
+  if (!results.length) return;
+  const rows = results.map(result => ({ result, readiness: reportReadinessFor(result, subjects, classGrades?.[result.student.id], simple) }));
+  const ready = rows.filter(row => row.readiness.status === 'ready').length;
+  const incomplete = rows.filter(row => row.readiness.status === 'incomplete').length;
+  const noScores = rows.length - ready - incomplete;
+  document.getElementById('reportReadinessSummary').textContent = `${ready} ready · ${incomplete} missing scores · ${noScores} with no complete scores. A PDF shows only completed subjects. Review missing scores before generating or sending.`;
+  const issues = rows.filter(row => row.readiness.status !== 'ready');
+  document.getElementById('reportReadinessIssues').innerHTML = issues.length
+    ? `<details><summary>Review ${issues.length} learner${issues.length === 1 ? '' : 's'} needing scores</summary><ul>${issues.slice(0, 30).map(({result, readiness}) => `<li><strong>${escapeHtml(result.student.name)}</strong>: ${escapeHtml(readiness.missing.join(', ') || 'No scores entered')}. Included in PDF: ${escapeHtml(readiness.included.join(', ') || 'none')}.</li>`).join('')}</ul>${issues.length > 30 ? `<p>Showing 30 of ${issues.length}. Open each learner below for their details.</p>` : ''}</details>`
+    : '<p>Every selected subject has a complete score for each learner.</p>';
+}
+
 function renderReportsStudentList() {
   const renderStarted = typeof performance !== 'undefined' ? performance.now() : 0;
+  const readinessPanel = document.getElementById('reportReadinessPanel');
+  if (readinessPanel) readinessPanel.hidden = true;
   const reportPager = document.getElementById('reportsListPagination');
   if (reportPager) reportPager.hidden = true;
   renderReportCreditStatus();
@@ -8773,6 +8810,9 @@ function renderReportsStudentList() {
   if (scope !== reportShareScope) { reportShareScope = scope; reportShareSelection.clear(); reportShareStatus.clear(); reportDeliveryStatus.clear(); reportShareProgress = ''; reportListVisibleCount = REPORT_RESULTS_PAGE_SIZE; reportQueueVisibleCount = 30; }
   const results = computeClassResults(classId, settings.currentTerm, settings.currentYear);
   if (!results.length) { list.innerHTML = '<li class="empty">No students in this class.</li>'; return; }
+  const reportSubjects = reportSubjectsForClass(classId, settings.currentTerm, settings.currentYear);
+  const classGrades = DB.get(KEYS.grades, {})[gradeKey(classId, settings.currentTerm, settings.currentYear)] || {};
+  renderReportReadiness(results, reportSubjects, classGrades, settings.reportLayout === 'simple');
   if (reportListFocusId) {
     const focusIndex = results.findIndex(result => String(result.student.id) === reportListFocusId);
     if (focusIndex >= 0) reportListVisibleCount = Math.max(reportListVisibleCount, focusIndex + 1);
@@ -8791,9 +8831,16 @@ function renderReportsStudentList() {
   shownResults.forEach(r => {
     const li = document.createElement('li');
     li.className = 'report-student-row';
+    const readiness = reportReadinessFor(r, reportSubjects, classGrades[r.student.id], settings.reportLayout === 'simple');
+    const student = reportShareStudent(r);
+    const parentEmail = String(student.parentEmail || '').trim();
+    const parentPhone = String(student.parentPhone || '').trim();
+    const parentContact = reportShareContact(student);
+    const readinessLabel = readiness.status === 'ready' ? 'Ready' : readiness.status === 'no-scores' ? 'No complete scores' : 'Missing scores';
     li.innerHTML = `<div class="report-student-info"><strong>${escapeHtml(r.student.name)}</strong>
         <label class="report-share-select"><input type="checkbox" class="report-share-check" data-id="${escapeHtml(String(r.student.id))}" ${reportShareSelection.has(String(r.student.id)) ? 'checked' : ''}> Add to sharing list</label>
-        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.entries.length ? r.avg.toFixed(1) : '—'}${r.entries.length ? (r.entries.length < r.subjectCount ? ' · Incomplete results' : '') : ' · No complete results yet'}</div></div>
+        <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.entries.length ? r.avg.toFixed(1) : '—'}${r.entries.length ? (r.entries.length < r.subjectCount ? ' · Incomplete results' : '') : ' · No complete results yet'}</div>
+        <details class="report-readiness-detail"><summary>${readinessLabel} · Review report contents</summary><p>Included in PDF: ${escapeHtml(readiness.included.join(', ') || 'none')}</p><p>Missing scores: ${escapeHtml(readiness.missing.join(', ') || 'none')}</p><p>Parent email: ${parentContact.email ? escapeHtml(parentContact.email) : parentEmail ? 'invalid — correct in Students' : 'not saved'} · WhatsApp phone: ${parentContact.phone ? escapeHtml(parentPhone) : parentPhone ? 'invalid — correct in Students' : 'not saved'}</p></details></div>
       <div class="actions report-student-actions">
         <button class="gen" data-id="${r.student.id}">Generate PDF</button>
         <button class="share" data-id="${r.student.id}">Share summary</button>
@@ -8847,7 +8894,8 @@ function renderReportsStudentList() {
       return reportShareSelection.has(String(result.student.id)) && row?.published && row?.recipient && (!row.emailState || row.emailState === 'outdated');
     });
     if (!ready.length) { reportShareProgress = 'No unsent, published reports with saved parent email are ready. Refresh status or review the list.'; renderReportShareQueue(results, settings); return; }
-    if (!confirm(`Send ${ready.length} separate published report PDF${ready.length === 1 ? '' : 's'} from the school's outgoing email? Review the selected learners and recipients first. Failed or unconfirmed emails are skipped until you check Sent and retry each one.`)) return;
+    const incompleteReady = ready.filter(result => Number(result.subjectCount || 0) > result.entries.length).length;
+    if (!confirm(`Send ${ready.length} separate published report PDF${ready.length === 1 ? '' : 's'} from the school's outgoing email? Review the selected learners and recipients first.${incompleteReady ? `\n\n${incompleteReady} selected learner${incompleteReady === 1 ? ' has' : 's have'} missing scores. Check Report readiness and the published PDFs before sending.` : ''} Failed or unconfirmed emails are skipped until you check Sent and retry each one.`)) return;
     reportSendBusy = true;
     const activeScope = reportShareScope;
     let accepted = 0, failed = 0;
@@ -10500,10 +10548,12 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
   try {
   if (!await requireParentReportAccess(classInfo?.id||result.student.classId)) return;
   if (!result.entries.length) { alert('No grades entered for this student yet.'); return; }
-  if(!confirmParentReportCompleteness([result]))return;
+  const settings = settingsOverride || DB.get(KEYS.settings, {});
+  const reportClassId = classInfo?.id || result.student.classId;
+  const classGrades = DB.get(KEYS.grades, {})[gradeKey(reportClassId, settings.currentTerm, settings.currentYear)] || {};
+  if(!confirmParentReportCompleteness([result], reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple'))return;
   const Pdf = reportPdfConstructor();
   const doc = new Pdf({compress:true});
-  const settings = settingsOverride || DB.get(KEYS.settings, {});
   if (reportUsesCredits(settings) && !await ensureCreditsAvailable(1, 'generating a premium report card')) return;
   const valid=reportGenerationSession();
   reportGenerationProgress('Preparing PDF…');
@@ -10519,7 +10569,7 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
   return await downloadGeneratedReport(doc, `${result.student.name.replace(/\s+/g, '_')}_report.pdf`, 1, reportUsesCredits(settings) ? 'paid' : 'bw-single', classInfo?.id||result.student.classId, shareOptions,
     { schoolId: typeof currentSchoolId === 'undefined' ? '' : currentSchoolId, studentId: result.student.id, studentName: result.student.name, classId: classInfo?.id || result.student.classId,
       term: settings.currentTerm, year: settings.currentYear, parentEmail: reportStudent.parentEmail || '', parentPhone: reportStudent.parentPhone || '',
-      missingSubjects: reportSubjectsForClass(classInfo?.id || result.student.classId, settings.currentTerm, settings.currentYear).filter(subject => !result.entries.some(entry => entry.subject?.id === subject.id)).map(subject => subject.name),
+      missingSubjects: reportReadinessFor(result, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades[result.student.id], settings.reportLayout === 'simple').missing,
       guardianName: reportStudent.guardianName || '', schoolName: settings.schoolName || 'School' });
   } finally { reportGenerationBusy = false; }
 }
@@ -10548,8 +10598,10 @@ async function generateBatchPDF(results, positions, numOnRoll, classInfo, remark
   if (!await requireParentReportAccess(classInfo?.id||results[0]?.student.classId)) return;
   const usable = results.filter(r => r.entries.length > 0);
   if (!usable.length) { alert('No grades entered for this class yet.'); return; }
-  if(!confirmParentReportCompleteness(results))return;
   const settings = settingsOverride || DB.get(KEYS.settings, {});
+  const reportClassId = classInfo?.id || results[0]?.student.classId;
+  const classGrades = DB.get(KEYS.grades, {})[gradeKey(reportClassId, settings.currentTerm, settings.currentYear)] || {};
+  if(!confirmParentReportCompleteness(results, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple'))return;
 
   // Batch report generation is always a paid feature. This applies to every
   // report theme, including the free Black & White theme. A class batch may

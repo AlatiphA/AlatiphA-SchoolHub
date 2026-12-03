@@ -15,11 +15,12 @@ function fixture(){
   const ctx={hasSchoolBillingAccount:()=>false,console,alert:msg=>alerts.push(msg),renderReportCreditStatus(){},isHeadTeacher:()=>false,canAccessClass:()=>true,canPrintClassReports:()=>true,
     DB:{get:key=>key==='settings'?settings:key==='classes'?[{id:'class1'}]:{}},KEYS:{settings:'settings',classes:'classes',remarks:'remarks'},
     document:{getElementById:id=>id==='reportsClassSelect'?{value:'class1'}:id==='generateAllBtn'?batch:id==='reportsStudentList'?list:elements[id]||{},createElement:()=>({})},
-    escapeHtml:x=>x,computeClassResults:()=>[result],computeSubjectPositions:()=>({}),gradeKey:()=> 'term',
+    escapeHtml:x=>x,computeClassResults:()=>[result],computeSubjectPositions:()=>({}),gradeKey:()=> 'term',reportSubjectsForClass:()=>[],guardianWhatsAppDigits:()=>'',
     studentsForClassYear:(id,year)=>{assert.equal(id,'class1');assert.equal(year,'2026/2027');return [result.student];},
     generateSinglePDF:async(...args)=>calls.push(['single',...args]),generateBatchPDF:async(...args)=>calls.push(['batch',...args])};
   vm.createContext(ctx);
   vm.runInContext("const REPORT_RESULTS_PAGE_SIZE = 40; let reportListVisibleCount = 40; let reportQueueVisibleCount = 30; let reportListFocusId = ''; function recordScreenRender() {}",ctx);
+  vm.runInContext(section('function reportReadinessFor(', 'async function requireParentReportAccess('),ctx);
   vm.runInContext(section('async function runReportAction(', 'function reportUsesCredits('),ctx);
   vm.runInContext(section("let reportShareScope = ''", '// Opens a WhatsApp'),ctx);
   vm.runInContext(section("document.getElementById('generateAllBtn').addEventListener", '/* ---------- CSV export'),ctx);

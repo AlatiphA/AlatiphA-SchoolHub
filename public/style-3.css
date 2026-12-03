@@ -1251,6 +1251,16 @@ html.profile-menu-open #schoolHubFloatingPill{display:none}
 
 /* v40 report list: long student names wrap without displacing actions */
 .report-share-panel{min-width:0;margin:18px 0;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--card)}
+.report-readiness-panel{min-width:0;margin:18px 0;padding:18px;border:1px solid var(--border);border-radius:16px;background:var(--card)}
+.report-readiness-panel[hidden]{display:none}
+.report-readiness-panel h3{margin:0 0 8px}
+.report-readiness-panel p{margin:6px 0;line-height:1.45}
+.report-readiness-panel details{margin-top:10px}
+.report-readiness-panel summary{cursor:pointer;font-weight:700}
+.report-readiness-panel ul{margin:10px 0 0;padding-left:20px;overflow-wrap:anywhere}
+.report-readiness-detail{margin-top:8px;max-width:68ch}
+.report-readiness-detail summary{cursor:pointer;font-size:14px}
+.report-readiness-detail p{margin:5px 0;font-size:14px;overflow-wrap:anywhere}
 .report-share-panel[hidden]{display:none}
 .report-share-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
 .report-share-panel-head h3{margin:0 0 6px}
