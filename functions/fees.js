@@ -64,9 +64,9 @@ function register({onCall,HttpsError,db}){
 
   getSchoolFees:call(async r=>db.runTransaction(async tx=>{
    const {school}=await schoolFor(tx,r),schoolData=(await tx.get(school)).data()||{};
-   const data=await getCollections(tx,school,['feeCategories','feeItems','pupilCharges','feePayments','feeEvents','feeAccounts']);
+   const data=await getCollections(tx,school,['feeCategories','feeItems','pupilCharges','feePayments','feeEvents','feeAccounts','feeDailyCloses']);
    const migratedIds=new Set(data.pupilCharges.map(x=>x.id)),legacyRemaining=data.feeAccounts.filter(x=>!migratedIds.has(x.id)).length;
-   return {schemaVersion:2,categories:data.feeCategories,items:data.feeItems,charges:data.pupilCharges,payments:data.feePayments,events:data.feeEvents,accounts:data.feeAccounts,migration:{legacyRemaining},arrears:buildSummary(data.pupilCharges.filter(x=>x.isTestData!==true),schoolData.profile?.currentYear||'',schoolData.profile?.currentTerm||'')};
+   return {schemaVersion:2,categories:data.feeCategories,items:data.feeItems,charges:data.pupilCharges,payments:data.feePayments,events:data.feeEvents,accounts:data.feeAccounts,dailyCloses:data.feeDailyCloses,migration:{legacyRemaining},arrears:buildSummary(data.pupilCharges.filter(x=>x.isTestData!==true),schoolData.profile?.currentYear||'',schoolData.profile?.currentTerm||'')};
   })),
 
   updateSchoolFees:call(async r=>db.runTransaction(async tx=>{
@@ -153,6 +153,25 @@ function register({onCall,HttpsError,db}){
     if(action==='adjustCharge'){const amount=money(d.amount,{signed:true}),reason=str(d.reason,'Adjustment reason',200);if(!amount)fail('invalid-argument','Adjustment cannot be zero.');const nextTotal=effectiveCharge({...a,adjustment:Number(a.adjustment||0)+amount});if(nextTotal<Number(a.paid||0))fail('failed-precondition','The charge cannot be reduced below payments already received. Void an incorrect payment first.');next.adjustment=Number(a.adjustment||0)+amount;if(legacySnap?.exists){const old=legacySnap.data();tx.set(legacyRef,{...old,adjustment:Number(old.adjustment||0)+amount,revision:Number(old.revision||0)+1});}details={chargeId,amount,reason,kind:amount<0?'discount':'adjustment',isTestData:a.isTestData===true};}
     else{const reason=str(d.reason,'Cancellation reason',200);if(Number(a.paid||0)>0)fail('failed-precondition','Void payments allocated to this charge before cancelling it.');next.cancelled=true;next.cancelReason=reason;next.cancelledAt=stamp;next.cancelledBy=actor;if(legacySnap?.exists){const old=legacySnap.data();tx.set(legacyRef,{...old,base:0,adjustment:0,cancelled:true,revision:Number(old.revision||0)+1});}details={chargeId,reason,isTestData:a.isTestData===true};}
     tx.set(ref,next);
+   }else if(action==='closeDailyReconciliation'){
+    const date=str(d.date,'Reconciliation date',10),today=stamp.slice(0,10);
+    const parsedDate=new Date(date+'T00:00:00Z');
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsedDate.getTime())||parsedDate.toISOString().slice(0,10)!==date||date>today)fail('invalid-argument','Choose a valid date no later than today.');
+    const methods=['Cash','Mobile Money','Bank Transfer'],observed={};
+    for(const method of methods)observed[method]=money(d.observed?.[method]);
+    const closeRef=col(school,'feeDailyCloses').doc(date),prior=await tx.get(closeRef),revision=prior.exists?prior.data().revision:-1;
+    if(d.revision!==revision)fail('aborted','This daily close changed. Refresh and review it again.');
+    const paymentSnaps=await tx.get(col(school,'feePayments'));
+    const rows=paymentSnaps.docs.map(snapshot).filter(p=>p.isTestData!==true&&!p.voided&&String(p.receivedAt||'').slice(0,10)===date).sort((a,b)=>a.id.localeCompare(b.id));
+    if(rows.length>500)fail('failed-precondition','More than 500 receipts were recorded on this date. Contact support to close this large day safely.');
+    const receiptIds=rows.map(p=>p.id);
+    if(!Array.isArray(d.receiptIds)||JSON.stringify(d.receiptIds)!==JSON.stringify(receiptIds))fail('aborted','Receipts changed since this review. Refresh and check the daily totals again.');
+    const expected=Object.fromEntries(methods.map(method=>[method,rows.filter(p=>p.method===method).reduce((sum,p)=>sum+Number(p.amount||0),0)]));
+    if(methods.some(method=>d.expected?.[method]!==expected[method]))fail('aborted','Payment totals changed since this review. Refresh before closing.');
+    const variance=Object.fromEntries(methods.map(method=>[method,observed[method]-expected[method]])),note=optStr(d.note,'Reconciliation note',500);
+    if((methods.some(method=>variance[method]!==0)||prior.exists)&&!note)fail('invalid-argument','Explain any difference or why you are replacing a previous close.');
+    const close={date,expected,observed,variance,receiptIds,receiptCount:rows.length,note,revision:revision+1,closedAt:stamp,closedBy:actor};
+    tx.set(closeRef,close);result={saved:true,close};details={date,receiptCount:rows.length,expected,variance,note};
    }else if(action==='recordPayment'){
     const studentId=str(d.studentId,'Pupil',100),allCharges=(await tx.get(col(school,'pupilCharges'))).docs.map(snapshot),pupilCharges=allCharges.filter(x=>x.studentId===studentId&&(x.isTestData===true)===(d.isTestData===true)&&!x.cancelled&&outstanding(x)>0);if(!pupilCharges.length)fail('failed-precondition','This pupil has no outstanding fee charge.');
     const amount=money(d.amount,{positive:true}),due=pupilCharges.reduce((sum,x)=>sum+outstanding(x),0);if(amount>due)fail('failed-precondition','Payment cannot be more than the pupil’s outstanding balance.');if(!['Cash','Mobile Money','Bank Transfer'].includes(d.method))fail('invalid-argument','Select a payment method.');const payer=str(d.payer,'Payer name',200),reference=optStr(d.reference,'Payment reference',200),mode=d.allocationMode==='manual'?'manual':'oldest-first';let allocations=[];

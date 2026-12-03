@@ -29,8 +29,8 @@ function register({onCall,HttpsError,db,admin}){
    const requestFields=['id','itemId','itemName','unit','quantityMilli','purpose','status','requestedBy','createdBy','createdAt','revision','decisionNote','resolvedAt'];
    return {role:'teacher',items:rows(snapshots[0]).filter(x=>x.active).map(x=>({id:x.id,code:x.code,name:x.name,category:x.category,unit:x.unit,quantityMilli:x.quantityMilli,active:true})),requests:rows(snapshots[1]).map(x=>Object.fromEntries(requestFields.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]]))),assets:[],liabilities:[],history:[]};
   }
-  const history=await tx.get(school.collection('opHistory').orderBy('createdAt','desc').limit(150));
-  return {role:'headteacher',items:rows(snapshots[0]),assets:rows(snapshots[1]),liabilities:rows(snapshots[2]),requests:rows(snapshots[3]),history:rows(history)};
+  const [history,stocktakes]=await Promise.all([tx.get(school.collection('opHistory').orderBy('createdAt','desc').limit(150)),tx.get(school.collection('opStocktakes').orderBy('createdAt','desc').limit(20))]);
+  return {role:'headteacher',items:rows(snapshots[0]),assets:rows(snapshots[1]),liabilities:rows(snapshots[2]),requests:rows(snapshots[3]),history:rows(history),stocktakes:rows(stocktakes)};
  }));
  const updateSchoolOperations=call(r=>db.runTransaction(async tx=>{
   const {user,school}=await access(tx,r),d=r.data||{},action=text(d.action,'Action',40),requestId=id(d.requestId),uid=r.auth.uid,head=user.role==='headteacher';
@@ -93,6 +93,20 @@ function register({onCall,HttpsError,db,admin}){
    const reason=text(d.reason,action==='receive'?'Supplier / reference':action==='issue'?'Issued to / purpose':'Correction reason',500);
    save(ref,next(old,{quantityMilli:newQuantity}));result={id:recordId,quantityMilli:newQuantity};summary=action==='receive'?'Stock received':action==='issue'?'Stock issued':'Stock corrected';entityName=old.name;
    result.movement={quantityMilli:delta,reason};
+  }else if(action==='stocktake'){
+   if(!Array.isArray(d.counts)||!d.counts.length||d.counts.length>80)fail('invalid-argument','Count between 1 and 80 stock items at a time.');
+   const seen=new Set(),refs=[],oldItems=[];
+   for(const row of d.counts){const itemId=id(row.id);if(seen.has(itemId))fail('invalid-argument','Each stock item can be counted only once.');seen.add(itemId);refs.push(school.collection('opItems').doc(itemId));}
+   for(const ref of refs)oldItems.push(await read(tx,ref));
+   const reason=text(d.reason,'Stocktake reference / reason',500),lines=[];
+   for(let i=0;i<oldItems.length;i++){
+    const old=oldItems[i],row=d.counts[i];revision(old,row);if(!old.active)fail('failed-precondition','An item was archived. Refresh the stocktake.');
+    const countedMilli=number(row.countedMilli,'Physical count'),differenceMilli=countedMilli-old.quantityMilli;
+    lines.push({itemId:refs[i].id,code:old.code,name:old.name,unit:old.unit,bookMilli:old.quantityMilli,countedMilli,differenceMilli});
+    if(differenceMilli)save(refs[i],next(old,{quantityMilli:countedMilli}));
+   }
+   save(school.collection('opStocktakes').doc(requestId),{lines,reason,createdAt:now,createdBy:uid,changedCount:lines.filter(line=>line.differenceMilli).length});
+   summary='Stocktake confirmed';entityName=lines.length+' item(s)';result={id:requestId,counted:lines.length,changed:lines.filter(line=>line.differenceMilli).length,reason};
   }else if(action==='editAsset'){
    const ref=recordRef('opAssets'),old=await read(tx,ref);revision(old,d);const status=text(d.status,'Status',30),condition=text(d.condition,'Condition',30),value=number(d.value,'Recorded value');
    if(!['in_use','repair','disposed'].includes(status)||!['good','fair','poor'].includes(condition)||value>old.cost||(status==='disposed'&&value!==0))fail('invalid-argument','Choose a valid condition, status and value. Disposed assets must have zero recorded value.');

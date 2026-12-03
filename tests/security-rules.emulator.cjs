@@ -29,7 +29,7 @@ before(async () => {
 });
 after(async()=>{if(env)await env.cleanup();});
 test('operations documents are server-owned even for heads; teachers cannot read financial registers',async()=>{
- for(const collectionName of ['opItems','opAssets','opLiabilities','opRequests','opHistory','opSettlements','opCodes','opReceipts','opCounters','weeklySupervision','supervisionReceipts','supervisionHistory']){
+ for(const collectionName of ['opItems','opAssets','opLiabilities','opRequests','opHistory','opSettlements','opCodes','opReceipts','opCounters','opStocktakes','weeklySupervision','supervisionReceipts','supervisionHistory']){
   const path='schools/s/'+collectionName+'/security-test';await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),path),{cost:100,createdBy:'teacher'}));
   for(const uid of ['head','teacher','disabled','outsider']){const db=env.authenticatedContext(uid).firestore();await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,path),{cost:0}));await assertFails(deleteDoc(doc(db,path)));}
  }
@@ -165,7 +165,7 @@ test('old clients cannot blank existing Setup and recovery copies are head-only'
 });
 
 test('fee records cannot be read or rewritten directly by any school account',async()=>{
- for(const uid of ['head','teacher','outsider'])for(const name of ['feeCategories','feeItems','pupilCharges','feeAccounts','feePayments','feeEvents','feeMeta']){
+ for(const uid of ['head','teacher','outsider'])for(const name of ['feeCategories','feeItems','pupilCharges','feeAccounts','feePayments','feeEvents','feeMeta','feeDailyCloses']){
   const db=env.authenticatedContext(uid).firestore();
   await assertFails(getDoc(doc(db,'schools/s/'+name+'/test')));
   await assertFails(setDoc(doc(db,'schools/s/'+name+'/test'),{paid:999,amount:999}));

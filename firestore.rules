@@ -190,7 +190,7 @@ service cloud.firestore {
       match /supervisionHistory/{id} { allow read, write: if false; }
       // Operations balances, settlements, requests and idempotency receipts are server-owned.
       match /{operationsCollection}/{recordId} {
-        allow read, write: if operationsCollection in ['opItems','opAssets','opLiabilities','opRequests','opHistory','opSettlements','opCodes','opReceipts'] && false;
+        allow read, write: if operationsCollection in ['opItems','opAssets','opLiabilities','opRequests','opHistory','opSettlements','opCodes','opReceipts','opStocktakes'] && false;
       }
       match /classes/{classId} {
         allow read: if isHeadTeacher(schoolId) || hasClass(schoolId, classId);
@@ -295,6 +295,7 @@ service cloud.firestore {
       match /feeAccounts/{accountId} { allow read, write: if false; }
       match /feePayments/{paymentId} { allow read, write: if false; }
       match /feeEvents/{eventId} { allow read, write: if false; }
+      match /feeDailyCloses/{dateId} { allow read, write: if false; }
       match /feeMeta/{metaId} { allow read, write: if false; }
 
       match /activity/{activityId} {

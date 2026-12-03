@@ -17,6 +17,16 @@ function fixture(){
 test('stock receives, issues and corrections preserve exact balances with a history',async()=>{
  const f=fixture();await f.item();await f.update({action:'receive',id:'stock-item-01',revision:0,quantityMilli:1500,reason:'Delivery 1'});await f.update({action:'issue',id:'stock-item-01',revision:1,quantityMilli:2500,reason:'Class 1'});await f.update({action:'adjust',id:'stock-item-01',revision:2,quantityMilli:-1000,reason:'Count correction'});assert.equal(f.records.get('schools/s/opItems/stock-item-01').quantityMilli,8000);assert.equal([...f.records.keys()].filter(x=>x.includes('/opHistory/')).length,4);
 });
+test('stocktake records physical counts atomically, rejects stale counts and replays once',async()=>{
+ const f=fixture();await f.item();const item=f.records.get('schools/s/opItems/stock-item-01');
+ const request=f.req({action:'stocktake',counts:[{id:'stock-item-01',revision:item.revision,countedMilli:8000}],reason:'Term-end count'});
+ const saved=await f.handlers.updateSchoolOperations(request);assert.equal(saved.changed,1);assert.equal(f.records.get('schools/s/opItems/stock-item-01').quantityMilli,8000);
+ assert.equal((await f.handlers.getSchoolOperations(f.req({}))).stocktakes.length,1);
+ assert.deepEqual(await f.handlers.updateSchoolOperations(request),saved);
+ await assert.rejects(f.update({action:'stocktake',counts:[{id:'stock-item-01',revision:0,countedMilli:9000}],reason:'Stale'}),e=>e.code==='aborted');
+ assert.equal(f.records.get('schools/s/opItems/stock-item-01').quantityMilli,8000);
+ await assert.rejects(f.update({action:'stocktake',counts:[{id:'stock-item-01',revision:1,countedMilli:0}],reason:'Teacher'},'teacher'),e=>e.code==='permission-denied');
+});
 test('replayed stock mutation has one effect; altered request identifier payload is rejected',async()=>{
  const f=fixture();await f.item();const r=f.req({action:'issue',id:'stock-item-01',revision:0,quantityMilli:3000,reason:'Teacher'});const a=await f.handlers.updateSchoolOperations(r),b=await f.handlers.updateSchoolOperations(r);assert.deepEqual(a,b);assert.equal(f.records.get('schools/s/opItems/stock-item-01').quantityMilli,7000);await assert.rejects(f.handlers.updateSchoolOperations({...r,data:{...r.data,quantityMilli:1000}}),e=>e.code==='failed-precondition');
 });

@@ -278,6 +278,11 @@ async function renderSchoolFees(options={}){
 
    <details class="fee-work-area" id="feeAreaReports">
     <summary>Reports</summary>
+    <details id="feeDailyReconciliation"><summary>Daily reconciliation</summary><p>Compare confirmed production receipts with the money counted or received by each method. Pending, test and voided receipts are excluded. A later payment or void will make a previous close need review.</p>
+     <label>Receipt date<input id="feeCloseDate" type="date"></label><div id="feeCloseReview" aria-live="polite"></div>
+     <label>Reconciliation note<textarea id="feeCloseNote" maxlength="500" rows="2" placeholder="Explain any difference or a revised close"></textarea></label>
+     <button id="feeCloseSave" type="button" class="btn-primary">Confirm daily close</button>
+    </details>
     <details><summary>Financial dashboard & reports</summary>
     <p>Read-only financial analytics from the confirmed FIS ledger. Filters never change fee records.</p>
     <div class="fee-report-filters fee-form-grid">
@@ -310,6 +315,29 @@ async function renderSchoolFees(options={}){
     catch(e){if(active())msg.textContent=e.message||String(e);}finally{busy=false;if(active())button.disabled=false;}
    };
   }
+  const closeDate=host.querySelector('#feeCloseDate'),closeReview=host.querySelector('#feeCloseReview'),closeNote=host.querySelector('#feeCloseNote');
+  const closeDateKey='schoolhub_fee_close_date_'+school+'_'+user;
+  closeDate.value=localStorage.getItem(closeDateKey)||new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  function renderDailyClose(){
+   const date=closeDate.value,methods=['Cash','Mobile Money','Bank Transfer'];
+   const rows=payments.filter(p=>p.isTestData!==true&&!p.voided&&String(p.receivedAt||'').slice(0,10)===date).sort((a,b)=>a.id.localeCompare(b.id));
+   const prior=(data.dailyCloses||[]).find(x=>x.date===date),expected=Object.fromEntries(methods.map(method=>[method,rows.filter(p=>p.method===method).reduce((sum,p)=>sum+Number(p.amount||0),0)]));
+   const stale=prior&&(JSON.stringify(prior.receiptIds)!==JSON.stringify(rows.map(p=>p.id))||methods.some(method=>prior.expected?.[method]!==expected[method]));
+   closeReview.innerHTML=`<p><strong>${rows.length} confirmed receipt(s)</strong>${prior?` · ${stale?'Previously closed; receipts changed — review and close again':'Closed '+esc(prior.closedAt.slice(0,16).replace('T',' '))}`:' · Not closed'}</p><div class="table-scroll"><table class="fee-summary-table"><thead><tr><th>Method</th><th>Receipt total</th><th>Counted / received (GH₵)</th><th>Difference</th></tr></thead><tbody>${methods.map((method,index)=>`<tr><td>${esc(method)}</td><td>${feeCash(expected[method])}</td><td><input data-fee-close-method="${esc(method)}" inputmode="decimal" aria-label="Counted ${esc(method)} amount" placeholder="Enter amount" value="${prior?(Number(prior.observed?.[method]||0)/100).toFixed(2):''}"></td><td data-fee-close-difference="${index}">—</td></tr>`).join('')}</tbody></table></div><p class="fee-note">Difference = counted amount minus confirmed receipts. A difference needs a note.</p>`;
+   closeNote.value=prior?.note||'';
+   closeReview.querySelectorAll('[data-fee-close-method]').forEach((input,index)=>input.oninput=()=>{let difference='—';try{difference=feeCash(feeCents(input.value,{allowZero:true})-expected[methods[index]]);}catch(_){}closeReview.querySelector(`[data-fee-close-difference="${index}"]`).textContent=difference;});
+   closeReview.querySelectorAll('[data-fee-close-method]').forEach(input=>input.dispatchEvent(new Event('input')));
+  }
+  closeDate.onchange=()=>{localStorage.setItem(closeDateKey,closeDate.value);renderDailyClose();};renderDailyClose();
+  operation(host.querySelector('#feeCloseSave'),()=>{
+   if(cached)throw Error('Refresh confirmed receipts before closing the day.');
+   if(feeQueueRead(pendingKey).length)throw Error('Resolve pending fee saves before closing the day.');
+   const date=closeDate.value,rows=payments.filter(p=>p.isTestData!==true&&!p.voided&&String(p.receivedAt||'').slice(0,10)===date).sort((a,b)=>a.id.localeCompare(b.id)),methods=['Cash','Mobile Money','Bank Transfer'];
+   const expected=Object.fromEntries(methods.map(method=>[method,rows.filter(p=>p.method===method).reduce((sum,p)=>sum+Number(p.amount||0),0)]));
+   const observed=Object.fromEntries(methods.map(method=>[method,feeCents(closeReview.querySelector(`[data-fee-close-method="${method}"]`).value,{allowZero:true})]));
+   const prior=(data.dailyCloses||[]).find(x=>x.date===date);
+   return {action:'closeDailyReconciliation',date,expected,observed,receiptIds:rows.map(p=>p.id),revision:prior?.revision??-1,note:closeNote.value.trim()};
+  },null,'Daily fee close');
   host.querySelector('#feeRefresh').onclick=()=>renderSchoolFees({silent:true,progressText:'Refreshing confirmed balances…'});
   host.querySelector('#feeOverviewFindPupil').onclick=()=>{const receive=host.querySelector('#feeAreaReceive');if(receive)receive.open=true;const search=host.querySelector('#feeSearch');search.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>search.focus({preventScroll:true}),180);};
   host.querySelector('#feeExport').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({schoolId:school,exportedAt:new Date().toISOString(),schemaVersion:2,categories,items,charges,payments,events,legacyAccounts:data.accounts||[]},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='school-fees-fis-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};

@@ -29,6 +29,19 @@ async function category(f,name='Tuition',n=1,isTestData=false){const r=await f.h
 async function item(f,{categoryId,name='Term fee',term='Term 1',year='2026/2027',amount=30000,scopeType='class',classIds=['c1'],studentId='',isTestData=false,n=2}={}){return f.handlers.updateSchoolFees(f.req({action:'createFeeItem',requestId:rid(n),categoryId,name,term,year,amount,scopeType,classIds,studentId,isTestData}));}
 function collection(records,name){return [...records].filter(([p])=>p.startsWith('schools/s/'+name+'/')).map(([p,v])=>({id:p.split('/').at(-1),...v}));}
 
+test('daily fee close excludes test and voided receipts and detects a changed ledger',async()=>{
+ const f=fixture(),date=new Date().toISOString().slice(0,10);
+ f.records.set('schools/s/feePayments/payment-a',{receivedAt:date+'T09:00:00Z',amount:2000,method:'Cash',voided:false});
+ f.records.set('schools/s/feePayments/payment-test',{receivedAt:date+'T10:00:00Z',amount:9000,method:'Cash',isTestData:true});
+ f.records.set('schools/s/feePayments/payment-void',{receivedAt:date+'T11:00:00Z',amount:1000,method:'Cash',voided:true});
+ const close={action:'closeDailyReconciliation',requestId:rid(900),date,expected:{Cash:2000,'Mobile Money':0,'Bank Transfer':0},observed:{Cash:1900,'Mobile Money':0,'Bank Transfer':0},receiptIds:['payment-a'],revision:-1,note:'Cash short by one cedi'};
+ const saved=await f.handlers.updateSchoolFees(f.req(close));assert.equal(saved.close.variance.Cash,-100);assert.equal((await f.handlers.getSchoolFees(f.req({}))).dailyCloses.length,1);
+ assert.deepEqual(await f.handlers.updateSchoolFees(f.req(close)),saved);
+ f.records.set('schools/s/feePayments/payment-b',{receivedAt:date+'T12:00:00Z',amount:500,method:'Mobile Money',voided:false});
+ await assert.rejects(f.handlers.updateSchoolFees(f.req({...close,requestId:rid(901),revision:0,note:'Recheck'})),e=>e.code==='aborted');
+ assert.equal(f.records.get('schools/s/feeDailyCloses/'+date).revision,0);
+});
+
 test('reusable categories create fee items for one class, multiple classes, all classes and one pupil',async()=>{
  const f=fixture(),cat=await category(f);
  await assert.rejects(category(f,'tuition',9),e=>e.code==='already-exists');
