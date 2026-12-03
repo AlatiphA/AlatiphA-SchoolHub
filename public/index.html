@@ -290,13 +290,14 @@
         <option value="simple">Simple (Exam Score only — Class Score hidden and unused)</option>
       </select>
     </label>
-    <label>Standard report grading weights
+    <label>School grading choice for Primary &amp; JHS
       <select id="gradingWeightPreset">
         <option value="50-50">GES Grading — Class 50% + Exam 50%</option>
-        <option value="30-70">WAEC Grading — Class 30% + Exam 70%</option>
+        <option value="30-70">WAEC-style Grading — Class 30% + Exam 70%</option>
       </select>
     </label>
-    <p class="hint">Both options use raw Class marks out of 60 and Exam marks out of 100. Save Settings to apply the choice to this school's current-term totals, grades, rankings, CSV exports and report cards. Past terms keep their saved weights. WAEC Grading follows BECE's 30/70 weighting; SchoolHub's fixed grade bands are school estimates, not official WAEC grades. Simple reports use the Exam score alone.</p>
+    <p class="hint" id="gradingChoiceSummary" aria-live="polite"></p>
+    <p class="hint"><strong>Nursery/KG:</strong> Reports always show the school-defined A–E grades and remarks below. The selected Class/Exam weighting still determines their total out of 100. Raw Class marks remain out of 60 and Exam marks out of 100. Save Settings to apply the choice to current-term totals, rankings, exports and reports; past terms keep their saved weighting. Simple reports use Exam Score alone. WAEC-style fixed grade bands are school estimates, not official BECE boundaries.</p>
     <label>Report Card Theme
       <select id="reportThemeSelect">
         <option value="bw">Theme 1 · Black &amp; White</option>
@@ -317,6 +318,7 @@
     <button id="saveSettings" class="btn-primary">Save Settings</button>
     <p class="hint"><strong>GES Grading:</strong> 80–100=1 · 75–79=2 · 70–74=3 · 65–69=4 · 60–64=5 · 50–59=6 · 45–49=7 · 40–44=8 · 0–39=9. Remarks: 80–100 Highly Proficient · 54–79 Proficient · 46–53 Approaching Proficiency · 40–45 Developing · 0–39 Emerging.</p>
     <p class="hint"><strong>WAEC Grading (school estimate):</strong> 80–100=1 Highest · 70–79=2 Higher · 65–69=3 High · 60–64=4 High Average · 55–59=5 Average · 50–54=6 Low Average · 45–49=7 Low · 40–44=8 Lower · 0–39=9 Lowest. Official BECE boundaries are not fixed.</p>
+    <p class="hint"><strong>Nursery/KG school scale:</strong> 80–100=A Excellent · 70–79=B Very Good · 60–69=C Good · 50–59=D Pass · 0–49=E Needs Improvement. This numeric scale is a school option, not NaCCA's official KG assessment scale.</p>
     <p class="hint">The school name only appears on report cards after you tap Save Settings.</p>
 
     <div class="backup-section">
@@ -1153,7 +1155,7 @@
         <h2>Grades, remarks &amp; reports</h2>
         <details><summary>How do I set Nursery/KG or JHS subjects?</summary><div class="inline-doc-answer"><p>A Head Teacher opens <strong>Classes → Add Class</strong> or edits a class and chooses its school level. Nursery/KG starts with Literacy, Numeracy, Creative Arts and Our World, Our People selected. Untick any that do not apply. To add another, create it in <strong>Subjects</strong>, then return to <strong>Classes → Edit</strong> and tick it for that class. Primary and JHS also choose from the school's Subjects list. Assign the relevant subjects and classes to Teachers in <strong>Manage Teachers</strong>. Earlier term subject selections remain attached to those reports.</p></div></details>
         <details><summary>How do I enter grades?</summary><div class="inline-doc-answer"><p>Open <strong>Grades</strong>, choose a class, enter the required scores and save the grade sheet. Wide grade tables can scroll horizontally when many subjects are present and score inputs support full three-digit values.</p></div></details>
-        <details><summary>Can my school use 30% Class and 70% Exam instead of 50/50?</summary><div class="inline-doc-answer"><p>Yes. The Head Teacher chooses <strong>Setup → Standard report grading weights</strong> and saves <strong>GES Grading</strong> (50/50) or <strong>WAEC Grading</strong> (30/70) for the school. Class marks remain out of 60, Exam marks remain out of 100, and the scaled total remains out of 100. The WAEC option follows BECE assessment weighting, but SchoolHub's fixed school grade bands are estimates, not official WAEC grades. The current term's totals, school grades, positions, CSV exports, report cards and Parent Portal follow that choice. Older terms retain their saved weights. Changing weights after entering marks asks for confirmation. Simple reports use the Exam score alone.</p></div></details>
+        <details><summary>Can my school use 30% Class and 70% Exam instead of 50/50?</summary><div class="inline-doc-answer"><p>Yes. The Head Teacher chooses <strong>Setup → School grading choice for Primary &amp; JHS</strong> and saves <strong>GES Grading</strong> (50/50) or <strong>WAEC-style Grading</strong> (30/70). Primary and JHS use the chosen grade and remark bands. Nursery/KG always uses school-defined A–E grades and remarks, but the chosen Class/Exam weighting also determines KG totals. Class marks remain out of 60, Exam marks remain out of 100, and the scaled total remains out of 100. WAEC-style fixed grade bands are school estimates, not official BECE boundaries. Current-term totals, positions, exports, report cards and Parent Portal reflect the saved choice. Older terms retain their saved weighting; changing weights after entering marks asks for confirmation. Simple reports use Exam Score alone.</p></div></details>
         <details><summary>What grades and remarks does the WAEC option show?</summary><div class="inline-doc-answer"><p>The WAEC option uses this school estimate: 80–100 = Grade 1 Highest; 70–79 = Grade 2 Higher; 65–69 = Grade 3 High; 60–64 = Grade 4 High Average; 55–59 = Grade 5 Average; 50–54 = Grade 6 Low Average; 45–49 = Grade 7 Low; 40–44 = Grade 8 Lower; 0–39 = Grade 9 Lowest. Its report card prints this scale at the bottom. GES Grading keeps its existing proficiency remarks. WAEC's official BECE grade boundaries are not fixed and may differ from this school estimate.</p></div></details>
         <details><summary>How do reports work?</summary><div class="inline-doc-answer"><p>Add grades and remarks, then open <strong>Reports</strong>. Select a class and check <strong>Report readiness</strong>: it counts ready and incomplete learners and names missing Class or Exam scores. Open a learner's <strong>Review report contents</strong> to see which subjects will appear in the PDF and whether parent contact details are saved. Complete and sync scores before issuing a final report. If you continue with an incomplete report, the confirmation names the missing subjects, and the PDF shows only completed results.</p></div></details>
         <details><summary>Why is the aggregate a dash, or why are fewer subjects shown?</summary><div class="inline-doc-answer"><p>Primary and JHS need <strong>six complete subject results</strong> for an aggregate; Nursery/KG needs <strong>all subjects selected for that class</strong>. An incomplete set shows a dash and no aggregate-based class position. Only completed results are listed. The report explains missing results near the footer.</p></div></details>
@@ -1463,7 +1465,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.167</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.168</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

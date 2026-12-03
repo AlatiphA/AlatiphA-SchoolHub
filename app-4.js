@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.167';
+const APP_VERSION = '40.1.168';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -2347,6 +2347,15 @@ const accountMenuButton=document.getElementById('profileBtn'),accountMenuDropdow
 new MutationObserver(()=>{const open=!accountMenuDropdown.classList.contains('hidden');accountMenuButton.setAttribute('aria-expanded',String(open));document.documentElement.classList.toggle('profile-menu-open',open);}).observe(accountMenuDropdown,{attributes:true,attributeFilter:['class']});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!accountMenuDropdown.classList.contains('hidden')){accountMenuDropdown.classList.add('hidden');accountMenuButton.focus();}});
 /* ---------- Setup ---------- */
+function updateGradingChoiceSummary() {
+  const choice = document.getElementById('gradingWeightPreset')?.value;
+  const summary = document.getElementById('gradingChoiceSummary');
+  if (!summary) return;
+  summary.textContent = choice === '30-70'
+    ? 'Primary & JHS: WAEC-style grades and remarks, with Class 30% and Exam 70%. Nursery/KG keeps its A–E grades and remarks.'
+    : 'Primary & JHS: GES grades and remarks, with Class 50% and Exam 50%. Nursery/KG keeps its A–E grades and remarks.';
+}
+document.getElementById('gradingWeightPreset')?.addEventListener('change', updateGradingChoiceSummary);
 function loadSettingsForm() {
   const s = DB.get(KEYS.settings, {});
   document.getElementById('schoolRegistrationNumber').value = s.registeredEmisNumber || '';
@@ -2364,6 +2373,7 @@ function loadSettingsForm() {
   document.getElementById('nextTermBegins').value = s.nextTermBegins || '';
   document.getElementById('reportLayout').value = s.reportLayout || 'standard';
   document.getElementById('gradingWeightPreset').value = s.gradingWeightPreset === '30-70' ? '30-70' : '50-50';
+  updateGradingChoiceSummary();
   if (document.getElementById('reportThemeSelect')) document.getElementById('reportThemeSelect').value = s.reportTheme || 'schoolhub';
   const wrap = document.getElementById('logoPreviewWrap');
   const img = document.getElementById('logoPreview');
@@ -2396,6 +2406,7 @@ document.getElementById('recoverSetupBtn')?.addEventListener('click',async()=>{
       if(!isCurrentSession(token,user,school))return;
       const fields={schoolName:'schoolName',registeredEmisNumber:'schoolRegistrationNumber',address:'schoolAddress',phone:'schoolPhone',email:'schoolEmail',currentYear:'currentYear',currentTerm:'currentTerm',nextTermBegins:'nextTermBegins',reportLayout:'reportLayout',gradingWeightPreset:'gradingWeightPreset',reportTheme:'reportThemeSelect',headTeacherId:'headTeacherSelect'};
       Object.entries(fields).forEach(([key,id])=>{const input=document.getElementById(id);if(input&&profile[key]!==undefined)input.value=profile[key];});
+      updateGradingChoiceSummary();
       const dates=profile.termDates?.[termYearKey(profile.currentTerm,profile.currentYear)]||{};
       document.getElementById('termStartDate').value=dates.start||profile.termStartDate||'';
       document.getElementById('termEndDate').value=dates.end||profile.termEndDate||'';
