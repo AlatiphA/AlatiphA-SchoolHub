@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.176';
+const APP_VERSION = '40.1.177';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -9175,9 +9175,103 @@ if(reportAssetCheckBtn){reportAssetCheckBtn.addEventListener('click',async()=>{c
 
 document.getElementById('reportsClassSelect').addEventListener('change', () => {
   clearReportAssetCheck();
+  const broadsheetPreview = document.getElementById('broadsheetPreview');
+  broadsheetPreview.hidden = true;
+  broadsheetPreview.innerHTML = '';
+  const broadsheetViewBtn = document.getElementById('broadsheetViewBtn');
+  broadsheetViewBtn.setAttribute('aria-expanded', 'false');
+  broadsheetViewBtn.textContent = 'View broadsheet';
   renderReportsStudentList();
   renderClassStatistics();
 });
+
+/* ---------- Class broadsheet ---------- */
+function currentBroadsheet() {
+  const classId = document.getElementById('reportsClassSelect').value;
+  if (!classId || !canPrintClassReports(classId)) throw new Error('Choose a class whose reports you can access.');
+  const settings = DB.get(KEYS.settings, {});
+  const term = settings.currentTerm || 'Term 1';
+  const year = settings.currentYear || '';
+  const classInfo = DB.get(KEYS.classes, []).find(c => c.id === classId);
+  const subjects = reportSubjectsForClass(classId, term, year);
+  const results = computeClassResults(classId, term, year);
+  const weights = gradingWeights(settings, term, year);
+  const level = classSubjectSet(classId, term, year).level;
+  const scheme = level === 'early-years' ? 'Nursery/KG A–E' : weights.class === 30 ? 'WAEC Grading (30/70)' : 'GES Grading (50/50)';
+  return { classInfo, subjects, results, term, year, scheme, schoolName: settings.schoolName || 'School' };
+}
+
+function broadsheetRows(data) {
+  return data.results.map((result, index) => {
+    const entries = new Map(result.entries.map(entry => [String(entry.subject.id), entry]));
+    const scores = data.subjects.map(subject => {
+      const entry = entries.get(String(subject.id));
+      return entry ? `${Number(entry.total.toFixed(1))} (${entry.grade})` : '—';
+    });
+    const complete = result.entries.length === data.subjects.length && data.subjects.length > 0;
+    return [index + 1, result.student.name, result.student.admissionId || '', ...scores,
+      complete ? Number(result.avg.toFixed(1)) : '—',
+      result.aggregate === null ? '—' : result.aggregate,
+      result.position ? ordinal(result.position) : '—',
+      `${result.entries.length}/${data.subjects.length}`];
+  });
+}
+
+function broadsheetHtml(data) {
+  const headers = ['#', 'Learner', 'Student ID', ...data.subjects.map(subject => subject.name), 'Average', 'Aggregate', 'Position', 'Complete'];
+  const rows = broadsheetRows(data);
+  const head = headers.map(header => `<th scope="col">${escapeHtml(header)}</th>`).join('');
+  const body = rows.length ? rows.map(row => `<tr>${row.map((value, index) => index === 1 ? `<th scope="row">${escapeHtml(String(value))}</th>` : `<td>${escapeHtml(String(value))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No learners in this class.</td></tr>`;
+  return `<div class="broadsheet-document"><div class="broadsheet-heading"><h4>${escapeHtml(data.schoolName)} · Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)} · ${escapeHtml(data.scheme)}</p></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Each subject shows its total out of 100 and grade. “—” means a result is incomplete. Average and position appear only when all selected subjects are complete; position also requires a valid aggregate.</p></div>`;
+}
+
+function broadsheetAction(callback) {
+  try { callback(currentBroadsheet()); }
+  catch (error) { alert(error.message || String(error)); }
+}
+
+document.getElementById('broadsheetViewBtn').addEventListener('click', event => broadsheetAction(data => {
+  const preview = document.getElementById('broadsheetPreview');
+  const opening = preview.hidden;
+  preview.hidden = !opening;
+  if (opening) preview.innerHTML = broadsheetHtml(data);
+  event.currentTarget.setAttribute('aria-expanded', String(opening));
+  event.currentTarget.textContent = opening ? 'Hide broadsheet' : 'View broadsheet';
+}));
+
+document.getElementById('broadsheetExportBtn').addEventListener('click', () => broadsheetAction(data => {
+  const rows = [['#', 'Learner', 'Student ID', ...data.subjects.map(subject => subject.name), 'Average', 'Aggregate', 'Position', 'Complete'], ...broadsheetRows(data)];
+  // Names and subject titles are user-entered; keep spreadsheet formulas inert.
+  const safeCell = value => csvValue(typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? `'${value}` : value);
+  const csv = rows.map(row => row.map(safeCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${data.classInfo?.name || 'Class'}_${data.term}_${data.year}_Broadsheet.csv`.replace(/[^a-z0-9_.-]+/gi, '_');
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}));
+
+document.getElementById('broadsheetPrintBtn').addEventListener('click', () => broadsheetAction(data => {
+  const host = document.createElement('div');
+  host.className = 'broadsheet-print-host';
+  host.innerHTML = broadsheetHtml(data);
+  document.body.appendChild(host);
+  document.body.classList.add('broadsheet-print-mode');
+  const cleanup = () => {
+    document.body.classList.remove('broadsheet-print-mode');
+    host.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(() => {
+    try { window.print(); }
+    catch (error) { cleanup(); alert('Unable to open the print dialog. Please try again.'); }
+    setTimeout(cleanup, 15000);
+  }, 100);
+}));
 
 document.getElementById('generateAllBtn').addEventListener('click', event => runReportAction(event.currentTarget, async () => {
   const classId = document.getElementById('reportsClassSelect').value;
