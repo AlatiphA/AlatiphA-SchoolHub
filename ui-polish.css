@@ -551,6 +551,16 @@
 #feeReceiptDialog .fee-receipt-allocation td { padding:8px; border-bottom:1px solid #ccc; text-align:left; }
 #feeReceiptDialog .fee-receipt-allocation td:last-child,
 #feeReceiptDialog .fee-receipt-allocation th:last-child { text-align:right; }
+#feeReceiptDialog .fee-correction-section{border-top:1px solid #d8d0bb;margin-top:18px;padding-top:12px}
+#feeReceiptDialog .fee-correction-section h4{margin:0 0 4px}
+#feeReceiptDialog .fee-correction-section>p{margin:0 0 10px;color:#53675c}
+#feeReceiptDialog .fee-correction-trail{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+#feeReceiptDialog .fee-correction-trail li{border-left:4px solid #9b7824;background:#f7f5eb;padding:9px 12px;display:grid;gap:2px;overflow-wrap:anywhere}
+#feeReceiptDialog .fee-correction-trail li{break-inside:avoid}
+#feeReceiptDialog .fee-correction-trail li strong{color:#1b2d24}
+#feeReceiptDialog .fee-correction-trail li small{color:#53675c}
+#feeReceiptDialog .fee-correction-trail .fee-correction-void{border-left-color:#a23428;background:#fff1ed}
+#feeReceiptDialog .fee-correction-trail .fee-correction-void strong{color:#87291f}
 @media(max-width:600px){
   #app #view-fees .fee-form-grid,
   #app #view-fees .fee-card-grid,

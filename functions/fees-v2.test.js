@@ -76,6 +76,17 @@ test('oldest-first and manual payment allocations are exact, shown on receipts a
  await assert.rejects(f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(6),studentId:'p1',amount:8000,method:'Cash',payer:'Parent',allocationMode:'manual',allocations:[{chargeId:nowCharge.id,amount:7000}]})),e=>e.code==='failed-precondition');
  await f.handlers.updateSchoolFees(f.req({action:'voidPayment',requestId:rid(7),paymentId:rid(5),reason:'Wrong receipt'}));assert.equal(f.records.get('schools/s/pupilCharges/'+nowCharge.id).paid,3000);assert.equal(f.records.get('schools/s/feePayments/'+rid(5)).voided,true);
 });
+test('correction audit keeps the original receipt, linked charge adjustment and void reason',async()=>{
+ const f=fixture(),cat=await category(f),created=await item(f,{categoryId:cat,n:2});
+ const charge=collection(f.records,'pupilCharges').find(x=>x.feeItemId===created.itemId&&x.studentId==='p1');
+ const payment=await f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(3),studentId:'p1',amount:10000,method:'Cash',payer:'Parent'}));
+ await f.handlers.updateSchoolFees(f.req({action:'adjustCharge',requestId:rid(4),chargeId:charge.id,revision:1,amount:-1000,reason:'Approved discount'}));
+ await f.handlers.updateSchoolFees(f.req({action:'voidPayment',requestId:rid(5),paymentId:payment.payment.id,reason:'Payment entered twice'}));
+ const retained=f.records.get('schools/s/feePayments/'+payment.payment.id),events=collection(f.records,'feeEvents');
+ assert.equal(retained.receipt,payment.payment.receipt);assert.equal(retained.voided,true);assert.equal(retained.voidReason,'Payment entered twice');
+ assert.deepEqual(events.find(x=>x.action==='adjustCharge')&&[events.find(x=>x.action==='adjustCharge').chargeId,events.find(x=>x.action==='adjustCharge').reason],[charge.id,'Approved discount']);
+ assert.equal(events.find(x=>x.action==='voidPayment').paymentId,payment.payment.id);
+});
 
 test('legacy v40 accounts migrate without deletion and keep report balances exact',async()=>{
  const f=fixture(),id=key('Term 1','2025/2026','p1');f.records.set('schools/s/feeAccounts/'+id,{studentId:'p1',studentName:'Ama',classId:'c1',className:'Class 1',term:'Term 1',year:'2025/2026',base:30000,adjustment:-5000,paid:10000,revision:2,createdAt:'2025-01-01'});
