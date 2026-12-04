@@ -121,14 +121,16 @@ function register({ onCall, HttpsError, db, admin }) {
     ]);
     if (threadSnap.exists) await db.runTransaction(async tx => {
       const current = await tx.get(chat.ref);
-      if (current.exists && current.data()?.lastSentAtMs === threadSnap.data()?.lastSentAtMs && current.data()?.lastSenderUid === threadSnap.data()?.lastSenderUid) tx.set(chat.ref, { [chat.user.role === 'parent' ? 'parentUnread' : 'schoolUnread']: 0 }, { merge:true });
+      const newestSeen = Math.max(0, ...snapshot.docs.map(doc => Number(doc.data()?.createdAtMs || 0)));
+      if (current.exists && snapshot.docs.length && (!newestSeen || newestSeen >= Number(threadSnap.data()?.lastSentAtMs || 0)) && current.data()?.lastSentAtMs === threadSnap.data()?.lastSentAtMs && current.data()?.lastSenderUid === threadSnap.data()?.lastSenderUid) tx.set(chat.ref, { [chat.user.role === 'parent' ? 'parentUnread' : 'schoolUnread']: 0, [chat.user.role === 'parent' ? 'parentReadAtMs' : 'schoolReadAtMs']: Number(threadSnap.data()?.lastSentAtMs || 0) }, { merge:true });
     });
     return { schoolId: chat.user.schoolId, studentId: chat.studentId, studentName: String(chat.student.name || 'Learner').slice(0, 200),
       parentUid: chat.parentUid, parentEmail: String(chat.parent.email || '').slice(0, 254), hasThread: threadSnap.exists,
+      recipientReadAtMs: Number(threadSnap.data()?.[chat.user.role === 'parent' ? 'schoolReadAtMs' : 'parentReadAtMs'] || 0),
       messages: snapshot.docs.reverse().map(doc => {
         const row = doc.data() || {};
         return { id: doc.id, text: String(row.text || '').slice(0, 2000), senderUid: String(row.senderUid || ''),
-          senderName: String(row.senderName || '').slice(0, 120), createdAt: time(row.createdAt) };
+          senderName: String(row.senderName || '').slice(0, 120), createdAt: time(row.createdAt), createdAtMs: Number(row.createdAtMs || 0) };
       }) };
   });
 
@@ -139,7 +141,9 @@ function register({ onCall, HttpsError, db, admin }) {
       fail('invalid-argument', 'Enter a message of up to 2,000 characters.');
     }
     const now = Date.now();
-    const messageRef = chat.ref.collection('messages').doc();
+    const clientMessageId = req.data?.clientMessageId;
+    if (clientMessageId !== undefined && !validId(clientMessageId)) fail('invalid-argument', 'Invalid message retry ID.');
+    const messageRef = clientMessageId ? chat.ref.collection('messages').doc(`${req.auth.uid}_${clientMessageId}`) : chat.ref.collection('messages').doc();
     await db.runTransaction(async tx => {
       const school = db.collection('schools').doc(chat.user.schoolId);
       const [prior, currentLink, currentStudent] = await Promise.all([
@@ -147,6 +151,11 @@ function register({ onCall, HttpsError, db, admin }) {
         tx.get(school.collection('parentPortalAccess').doc(chat.parentUid)),
         tx.get(school.collection('students').doc(chat.studentId))
       ]);
+      const existing = clientMessageId ? await tx.get(messageRef) : null;
+      if (existing?.exists) {
+        if (existing.data()?.senderUid !== req.auth.uid || existing.data()?.text !== text) fail('already-exists', 'This retry ID belongs to another message.');
+        return;
+      }
       if (!Array.isArray(currentLink.data()?.studentIds) || !currentLink.data().studentIds.includes(chat.studentId)
         || !currentStudent.exists || currentStudent.data()?.isActive === false
         || currentStudent.data()?.classId !== chat.student.classId) {
@@ -168,7 +177,7 @@ function register({ onCall, HttpsError, db, admin }) {
         ...(prior.exists ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }) }, { merge: true });
       tx.create(messageRef, { senderUid: req.auth.uid, senderRole: chat.user.role,
         senderName: String(chat.user.displayName || req.auth.token?.name || chat.user.email || chat.user.role).slice(0, 120),
-        text, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+        text, createdAtMs: now, createdAt: admin.firestore.FieldValue.serverTimestamp() });
     });
     return { sent: true, id: messageRef.id };
   });

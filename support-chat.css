@@ -53,3 +53,6 @@
 .support-chat-unread{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:2px 5px;border:2px solid var(--surface,var(--pp-white,#fff));border-radius:12px;background:#1b2c23;color:#fff;font:700 11px/15px Arial,sans-serif;text-align:center}
 .support-chat-unread[hidden]{display:none!important}
 .chat-unread-label{display:inline-block;width:max-content;margin:3px 0;padding:3px 8px;border-radius:12px;background:#98731d;color:#fff;font-size:12px}
+.chat-outbox-item{border:1px dashed var(--gold,var(--pp-gold,#98731d))}
+.chat-outbox-item small{display:block;color:var(--chat-muted,var(--muted,#526659));font-size:12px}
+.chat-outbox-item button{min-height:44px;margin-top:6px;padding:6px 12px;border:1px solid var(--gold,var(--pp-gold,#98731d));border-radius:8px;background:var(--chat-bg,var(--surface,#fff));color:var(--chat-ink,var(--paper,#1b2c23));font:inherit;cursor:pointer}

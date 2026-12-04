@@ -50,3 +50,16 @@ test('support unread counters follow each recipient and clear on cloud open',asy
   await handlers.getSupportChat(req('head'));
   assert.equal(records.get('supportThreads/head').userUnread,0);
 });
+test('support retries are idempotent and read state changes only when recipient opens',async()=>{
+  const {handlers,req,records}=fixture();
+  const payload={text:'Please help',clientMessageId:'retry_1'};
+  await handlers.sendSupportChatMessage(req('head',payload));
+  const path='supportThreads/head/messages/head_retry_1';
+  assert.ok(records.has(path));
+  assert.equal(records.get('supportThreads/head').ownerReadAtMs,undefined);
+  await handlers.sendSupportChatMessage(req('head',payload));
+  assert.equal(records.get('supportThreads/head').ownerUnread,1);
+  await assert.rejects(handlers.sendSupportChatMessage(req('head',{...payload,text:'Changed text'})),error=>error.code==='already-exists');
+  await handlers.getSupportChat(req('owner',{uid:'head'}));
+  assert.ok(records.get('supportThreads/head').ownerReadAtMs>=records.get(path).createdAtMs);
+});

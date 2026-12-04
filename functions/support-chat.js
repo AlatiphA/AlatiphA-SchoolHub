@@ -18,7 +18,7 @@ function register({onCall,HttpsError,db,admin}) {
   }
   const thread=uid=>db.collection('supportThreads').doc(uid);
   const messages=ref=>ref.collection('messages');
-  const serialize=doc=>{const row=doc.data()||{};return {id:doc.id,text:String(row.text||'').slice(0,2000),senderUid:String(row.senderUid||''),senderName:String(row.senderName||'').slice(0,120),createdAt:millis(row.createdAt)};};
+  const serialize=doc=>{const row=doc.data()||{};return {id:doc.id,text:String(row.text||'').slice(0,2000),senderUid:String(row.senderUid||''),senderName:String(row.senderName||'').slice(0,120),createdAt:millis(row.createdAt),createdAtMs:Number(row.createdAtMs||0)};};
   const unread=(data,key,legacyUnread)=>Number.isFinite(data?.[key])?Math.max(0,Math.min(999,Math.floor(data[key]))):(legacyUnread?1:0);
   const getSupportChat=call(async req=>{
     const user=await identity(req),uid=user.role==='owner'?req.data?.uid:user.uid;
@@ -29,9 +29,10 @@ function register({onCall,HttpsError,db,admin}) {
     const rows=snap.exists?(await messages(ref).orderBy('createdAt','desc').limit(100).get()).docs.reverse().map(serialize):[];
     if(snap.exists)await db.runTransaction(async tx=>{
       const current=await tx.get(ref);
-      if(current.exists&&current.data()?.lastSentAtMs===snap.data()?.lastSentAtMs&&current.data()?.lastSenderUid===snap.data()?.lastSenderUid)tx.set(ref,{[user.role==='owner'?'ownerUnread':'userUnread']:0},{merge:true});
+      const newestSeen=Math.max(0,...rows.map(row=>Number(row.createdAtMs||0)));
+      if(current.exists&&rows.length&&(!newestSeen||newestSeen>=Number(snap.data()?.lastSentAtMs||0))&&current.data()?.lastSentAtMs===snap.data()?.lastSentAtMs&&current.data()?.lastSenderUid===snap.data()?.lastSenderUid)tx.set(ref,{[user.role==='owner'?'ownerUnread':'userUnread']:0,[user.role==='owner'?'ownerReadAtMs':'userReadAtMs']:Number(snap.data()?.lastSentAtMs||0)},{merge:true});
     });
-    return {uid,hasThread:snap.exists,messages:rows,contactEmail:snap.data()?.email||user.email};
+    return {uid,hasThread:snap.exists,messages:rows,contactEmail:snap.data()?.email||user.email,recipientReadAtMs:Number(snap.data()?.[user.role==='owner'?'userReadAtMs':'ownerReadAtMs']||0)};
   });
   const listSupportChats=call(async req=>{
     const user=await identity(req);
@@ -44,15 +45,19 @@ function register({onCall,HttpsError,db,admin}) {
     if(!text||text.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text))fail('invalid-argument','Enter a message of up to 2,000 characters.');
     const uid=user.role==='owner'?req.data?.uid:user.uid;
     if(!validId(uid))fail('invalid-argument','Choose a support conversation.');
-    const ref=thread(uid),msg=messages(ref).doc(),now=Date.now();
+    const clientMessageId=req.data?.clientMessageId;
+    if(clientMessageId!==undefined&&!validId(clientMessageId))fail('invalid-argument','Invalid message retry ID.');
+    const ref=thread(uid),msg=clientMessageId?messages(ref).doc(`${user.uid}_${clientMessageId}`):messages(ref).doc(),now=Date.now();
     await db.runTransaction(async tx=>{
       const previous=await tx.get(ref),data=previous.data()||{};
+      const existing=clientMessageId?await tx.get(msg):null;
+      if(existing?.exists){if(existing.data()?.senderUid!==user.uid||existing.data()?.text!==text)fail('already-exists','This retry ID belongs to another message.');return;}
       if(user.role==='owner'&&!previous.exists)fail('not-found','Support conversation not found.');
       if(previous.exists&&data.lastSenderUid===user.uid&&now-Number(data.lastSentAtMs||0)<2000)fail('resource-exhausted','Wait a moment before sending another message.');
       const unreadKey=user.role==='owner'?'userUnread':'ownerUnread';
       const legacyUnread=user.role==='owner'?Boolean(data.lastSenderUid&&data.lastSenderUid!==uid):data.lastSenderUid===uid;
       tx.set(ref,{name:user.role==='owner'?data.name:user.name,email:user.role==='owner'?data.email:user.email,schoolId:user.role==='owner'?data.schoolId:user.schoolId,role:user.role==='owner'?data.role:user.role,lastMessage:text.slice(0,100),lastSenderUid:user.uid,lastSentAtMs:now,[unreadKey]:Math.min(999,unread(data,unreadKey,legacyUnread)+1),updatedAt:admin.firestore.FieldValue.serverTimestamp(),...(previous.exists?{}:{createdAt:admin.firestore.FieldValue.serverTimestamp()})},{merge:true});
-      tx.create(msg,{senderUid:user.uid,senderName:user.name,senderRole:user.role,text,createdAt:admin.firestore.FieldValue.serverTimestamp()});
+      tx.create(msg,{senderUid:user.uid,senderName:user.name,senderRole:user.role,text,createdAtMs:now,createdAt:admin.firestore.FieldValue.serverTimestamp()});
     });
     return {sent:true,id:msg.id};
   });

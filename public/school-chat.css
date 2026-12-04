@@ -5,6 +5,8 @@
 .school-chat-inbox h3,.school-chat-header h3{margin:0;font-size:1.1rem}
 .school-chat-unread-total{margin:8px 0;color:var(--school-chat-muted,#526b5d);font-size:.85rem}
 .school-chat-inbox-row .chat-unread-label{display:inline-block;width:max-content;padding:3px 8px;border-radius:12px;background:var(--school-chat-accent,#98731d);color:#fff;font-size:.78rem}
+.school-chat-message.chat-outbox-item{border-style:dashed;border-color:var(--school-chat-accent,#98731d)}
+.school-chat-message.chat-outbox-item button{min-height:44px;margin-top:7px;padding:7px 12px;border:1px solid var(--school-chat-accent,#98731d);border-radius:8px;background:var(--school-chat-bg,#fff);color:var(--school-chat-ink,#1b2c23);font:inherit;cursor:pointer}
 .school-chat-header p{margin:4px 0;color:#526b5d;overflow-wrap:anywhere}
 .school-chat-inbox-row{display:grid!important;gap:4px;width:100%;padding:12px!important;margin:8px 0;text-align:left!important;border:1px solid #ddd5c4!important;border-radius:10px!important;background:#faf8f2!important;color:#1b2c23!important;cursor:pointer}
 .school-chat-inbox-row:hover,.school-chat-inbox-row:focus-visible{border-color:#987629!important;background:#f3efe2!important}

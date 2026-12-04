@@ -77,3 +77,16 @@ test('parent chat unread counters follow parent and shared school inbox',async()
   await handlers.getParentChat(req('parent',{studentId:'p1'}));
   assert.equal((await handlers.listParentChats(req('parent'))).chats.find(row=>row.studentId==='p1').unreadCount,0);
 });
+test('parent chat retry does not duplicate and school read marker follows opening',async()=>{
+  const {records,handlers,req}=fixture();
+  const payload={studentId:'p1',text:'Can you call me?',clientMessageId:'retry_1'};
+  await handlers.sendParentChatMessage(req('parent',payload));
+  const path='schools/s/parentChats/parent__p1/messages/parent_retry_1';
+  assert.ok(records.has(path));
+  assert.equal(records.get('schools/s/parentChats/parent__p1').schoolReadAtMs,undefined);
+  await handlers.sendParentChatMessage(req('parent',payload));
+  assert.equal(records.get('schools/s/parentChats/parent__p1').schoolUnread,1);
+  await assert.rejects(handlers.sendParentChatMessage(req('parent',{...payload,text:'Different text'})),error=>error.code==='already-exists');
+  await handlers.getParentChat(req('teacher',{expectedSchoolId:'s',studentId:'p1',parentUid:'parent'}));
+  assert.ok(records.get('schools/s/parentChats/parent__p1').schoolReadAtMs>=records.get(path).createdAtMs);
+});
