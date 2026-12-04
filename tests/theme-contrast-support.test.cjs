@@ -7,7 +7,7 @@ const support = read('support-chat.css');
 const messaging = read('push-messaging.css');
 const profile = read('ui-polish.css');
 
-for (const name of ['parent-portal.css', 'support-chat.css', 'push-messaging.css', 'ui-polish.css']) {
+for (const name of ['parent-portal.css', 'support-chat.css', 'push-messaging.css', 'ui-polish.css', 'school-chat.css', 'school-chat.js']) {
   assert.equal(read(name), read(`public/${name}`), `${name} must match its deployed copy`);
 }
 
@@ -24,7 +24,10 @@ for (const file of ['support-chat.js', 'owner-support.js']) {
   assert.match(source, /aria-label[^\n]*Support chat/, `${file} launcher needs an accessible name`);
   assert.doesNotMatch(source, /<span>Support(?: chats)?<\/span>/, `${file} launcher must remain icon-only`);
 }
-assert.match(support, /\.support-chat-launch,\.owner-support-launcher\{[^}]*width:52px;height:52px/);
+assert.match(support, /\.support-chat-launch,\.owner-support-launcher\{[^}]*width:44px;height:44px/);
 assert.match(support, /\.support-chat-launch,\.owner-support-launcher\{[^}]*background:var\(--gold/);
+const schoolChat = read('school-chat.css');
+assert.match(schoolChat, /\.school-chat-app,#parentChatPanel\{[^}]*--school-chat-bg:var\(--surface/);
+assert.match(schoolChat, /\.school-chat-inbox,\.school-chat-thread,#parentChatPanel\{background:var\(--school-chat-bg\);color:var\(--school-chat-ink\)/);
 
 console.log('Theme contrast and support launchers: PASS');

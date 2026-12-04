@@ -50,7 +50,7 @@
       });
       showMessages(host, rows);
       const state = host.querySelector('.school-chat-state');
-      if (state) state.textContent = snapshot.metadata.fromCache ? 'Showing saved messages. Reconnecting…' : 'Live updates connected.';
+      if (state) state.textContent = snapshot.metadata.fromCache ? 'Showing saved messages. Reconnecting…' : 'Messages synced. Reading is not confirmed.';
     }, error => {
       const state = host.querySelector('.school-chat-state');
       if (state) state.textContent = error.message || 'Live updates paused. Use Refresh messages.';
@@ -89,7 +89,7 @@
         try {
           await callable('sendParentChatMessage')({ ...requestData(studentId, parentUid), text });
           input.value = '';
-          state.textContent = 'Message saved to the school chat.';
+          state.textContent = 'Message saved to Parent Chat. Reading is not confirmed.';
           if (!data.hasThread) openThread(host, studentId, parentUid, true);
         } catch (error) {
           state.textContent = error.message || 'Message not sent. Check your connection and retry.';
