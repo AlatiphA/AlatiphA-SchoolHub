@@ -11,6 +11,7 @@
  const active=(e,u)=>epoch===e&&uid===u&&firebase.auth().currentUser?.uid===u&&allowed;
  function clear(){
   window.SchoolHubOwnerAccess?.clear();
+  window.SchoolHubSupportAccess?.(false);
   $('ownerManualPayments')?.replaceChildren();
   allowed=false;messagesLoaded=false;modeChosen=false;schoolAction=null;actionBusy=false;lastDeletion='';$('ownerSchoolDialog')?.close();$('ownerSchoolConfirmId').value='';$('ownerSchoolConfirmPhrase').value='';$('ownerSchoolBackupConfirmed').checked=false;$('ownerSchoolArchiveFilter').value='active';$('ownerCheckDeletion').hidden=true;$('ownerRetryDeletion').hidden=true;pages={schools:page(),licences:page(),activity:page()};$('ownerDashboard').hidden=true;
   for(const id of ['ownerOverviewCards','ownerOverviewDetails','ownerSchoolsList','ownerLicencesList','ownerActivityList'])$(id).replaceChildren();
@@ -131,13 +132,13 @@
   if(name==='messages')window.SchoolHubSupportInbox?.();
  }
  async function authChanged(user){
-  const e=++epoch;uid=user?.uid||'';clear();$('ownerSignInLink').hidden=true;
+  const e=++epoch;uid=user?.uid||'';clear();window.SchoolHubSupportAccess?.(false);$('ownerSignInLink').hidden=true;
   text('shStandaloneAccount',user?'Signed in as '+(user.email||''):'Not signed in');
   if(!user){text('ownerAccessStatus','Sign in to SchoolHub with your owner account to continue.');$('ownerSignInLink').hidden=false;return;}
   text('ownerAccessStatus','Confirming owner access…');
   try{const access=await call('getSchoolHubMessagingAccess');if(e!==epoch||firebase.auth().currentUser?.uid!==user.uid)return;
    if(access.owner!==true){text('ownerAccessStatus','This account does not have Owner Administration access. Open SchoolHub for your school portal.');$('ownerSignInLink').hidden=false;return;}
-   allowed=true;$('ownerDashboard').hidden=false;text('ownerAccessStatus','');text('ownerSecurityAccount',user.email+' · '+(user.emailVerified?'Email verified':'Email verification required'));
+   allowed=true;$('ownerDashboard').hidden=false;window.SchoolHubSupportAccess?.(true);text('ownerAccessStatus','');text('ownerSecurityAccount',user.email+' · '+(user.emailVerified?'Email verified':'Email verification required'));
    const requested=location.hash.slice(1);await showTab(tabs.includes(requested)?requested:'overview');
   }catch(error){if(e===epoch){text('ownerAccessStatus','Could not confirm owner access. Check your connection and sign in again if needed.');$('ownerSignInLink').hidden=false;}}
  }
