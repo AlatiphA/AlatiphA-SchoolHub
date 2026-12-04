@@ -128,6 +128,7 @@
   if(name==='messages'&&(!messagesLoaded||selection)){
    const e=epoch,u=uid;await window.SchoolHubPush.open(selection||{});if(active(e,u))messagesLoaded=true;
   }
+  if(name==='messages')window.SchoolHubSupportInbox?.();
  }
  async function authChanged(user){
   const e=++epoch;uid=user?.uid||'';clear();$('ownerSignInLink').hidden=true;

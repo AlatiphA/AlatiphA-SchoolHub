@@ -71,6 +71,23 @@ service cloud.firestore {
     }
 
     function verifiedEmail() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
+    function supportReader(uid) {
+      return verifiedEmail() && (
+        (request.auth.token.get('schoolhubOwner', false) == true && ownerUserAllowed())
+        || (request.auth.uid == uid
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && myUser().status == 'active'
+          && myUser().role in ['headteacher', 'teacher', 'parent'])
+      );
+    }
+    match /supportThreads/{uid} {
+      allow get: if supportReader(uid);
+      allow list, write: if false;
+      match /messages/{messageId} {
+        allow get, list: if supportReader(uid);
+        allow write: if false;
+      }
+    }
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isHeadTeacher(resource.data.schoolId));
 

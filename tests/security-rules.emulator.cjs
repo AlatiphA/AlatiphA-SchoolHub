@@ -20,6 +20,8 @@ before(async () => {
       'schools/s/parentPortalAccess/parent': {studentIds:['p1']},
       'schools/s/parentChats/parent__p1': {parentUid:'parent',studentId:'p1',classId:'c1'},
       'schools/s/parentChats/parent__p1/messages/one': {senderUid:'head',text:'Hello',createdAt:1},
+      'supportThreads/head': {name:'Head',email:'head@example.com',updatedAt:1},
+      'supportThreads/head/messages/one': {senderUid:'head',text:'Need help',createdAt:1},
       'schools/s/staff/h': {name:'Head',bankAccount:'private'},
       'schools/s/teacherAttendance/day': {entries:{}},
       'schools/s/grades/g': {classId:'c1',entries:{}},
@@ -84,6 +86,22 @@ test('parent chat listeners are limited to the linked parent and assigned school
   await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),'schools/s/parentPortalAccess/parent'),{studentIds:[]}));
   await assertFails(getDoc(doc(parent,path)));
   await assertFails(getDoc(doc(teacher,path)));
+});
+test('support chat is readable only by its user and owner; all client writes are denied',async()=>{
+  const path='supportThreads/head/messages/one';
+  const head=env.authenticatedContext('head',{email_verified:true}).firestore();
+  const teacher=env.authenticatedContext('teacher',{email_verified:true}).firestore();
+  const owner=env.authenticatedContext('owner',{email_verified:true,schoolhubOwner:true}).firestore();
+  const disabled=env.authenticatedContext('disabled',{email_verified:true}).firestore();
+  await assertSucceeds(getDoc(doc(head,path)));
+  await assertSucceeds(getDocs(query(collection(head,'supportThreads/head/messages'),orderBy('createdAt','desc'),limit(100))));
+  await assertSucceeds(getDoc(doc(owner,path)));
+  await assertFails(getDoc(doc(teacher,path)));
+  await assertFails(getDoc(doc(disabled,'supportThreads/disabled/messages/one')));
+  await assertFails(getDoc(doc(env.authenticatedContext('head',{email_verified:false}).firestore(),path)));
+  await assertFails(setDoc(doc(head,'supportThreads/head/messages/two'),{text:'Untrusted'}));
+  await assertFails(setDoc(doc(owner,'supportThreads/head/messages/two'),{text:'Untrusted'}));
+  await assertFails(getDocs(collection(owner,'supportThreads')));
 });
 test('record writes and year archives require the server even for heads',async()=>{
   for(const uid of ['head','teacher']){

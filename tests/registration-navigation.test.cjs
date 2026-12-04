@@ -22,6 +22,7 @@ const context = vm.createContext({document:{getElementById:node},
   alert:()=>{}, console, isCurrentSession:()=>true, setSchoolChoiceError:message=>{throw Error(message);},
   enforceGuestTrial:()=>true,isTeacher:()=>false,saveNavigationState:()=>{},
   renderHome:()=>{}, renderClasses:()=>{},renderStudents:()=>{},renderSubjects:()=>{},renderStaff:()=>{},renderFloatingPill:()=>{},showFloatingPill:()=>{},
+  currentVisibleViewName:()=> 'setup',
   window:{scrollTo:()=>{}},recordBrowserView:()=>{}
 });
 context.goHomeFromSubView=()=>context.showView('home');

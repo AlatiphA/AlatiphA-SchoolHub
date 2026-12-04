@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {register}=require('../functions/support-chat');
+class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
+function fixture(){
+  const records=new Map([['users/head',{schoolId:'school',role:'headteacher',status:'active',displayName:'Head'}],['users/teacher',{schoolId:'school',role:'teacher',status:'active'}],['users/parent',{schoolId:'school',role:'parent',status:'active',email:'parent@example.com'}],['users/disabled',{schoolId:'school',role:'teacher',status:'disabled'}]]);
+  const accounts={head:{email:'head@example.com',emailVerified:true},teacher:{email:'teacher@example.com',emailVerified:true},parent:{email:'parent@example.com',emailVerified:true},disabled:{email:'disabled@example.com',emailVerified:true},owner:{email:'owner@example.com',emailVerified:true,customClaims:{schoolhubOwner:true}}};
+  let serial=0;
+  const snap=path=>({id:path.split('/').at(-1),exists:records.has(path),data:()=>records.get(path)});
+  const doc=path=>({path,get:async()=>snap(path),collection:name=>collection(`${path}/${name}`)});
+  const collection=path=>({doc:id=>doc(`${path}/${id||'m'+ ++serial}`),orderBy(){this.descending=true;return this;},limit(){return this;},async get(){const keys=[...records.keys()].filter(key=>key.startsWith(path+'/')&&key.split('/').length===path.split('/').length+1);return {docs:(this.descending?keys.reverse():keys).map(snap)};}});
+  const db={collection,async runTransaction(fn){const writes=[];await fn({get:ref=>Promise.resolve(snap(ref.path)),set:(ref,value,opts)=>writes.push([ref.path,value,opts?.merge]),create:(ref,value)=>writes.push([ref.path,value,false])});for(const [path,value,merge] of writes)records.set(path,merge?{...(records.get(path)||{}),...value}:value);}};
+  const handlers=register({db,onCall:(_options,handler)=>handler,HttpsError,admin:{auth:()=>({getUser:async uid=>accounts[uid]}),firestore:{FieldValue:{serverTimestamp:()=>({toMillis:()=>Date.now()})}}}});
+  const req=(uid,data={},token={})=>({auth:{uid,token:{email_verified:true,email:accounts[uid]?.email,schoolhubOwner:uid==='owner',...token}},data});
+  return {handlers,req,records};
+}
+test('school user can message support and owner can reply in the same conversation',async()=>{
+  const {handlers,req}=fixture();
+  await handlers.sendSupportChatMessage(req('head',{text:'Need help with reports'}));
+  const inbox=await handlers.listSupportChats(req('owner'));
+  assert.equal(inbox.threads[0].uid,'head');
+  await handlers.sendSupportChatMessage(req('owner',{uid:'head',text:'Open Reports and choose a learner.'}));
+  const chat=await handlers.getSupportChat(req('head'));
+  assert.deepEqual(chat.messages.map(row=>row.senderUid),['head','owner']);
+});
+test('support chat rejects another user, disabled account, unverified account and forged owner claim',async()=>{
+  const {handlers,req}=fixture();
+  await handlers.sendSupportChatMessage(req('head',{text:'My own request'}));
+  const other=await handlers.getSupportChat(req('teacher',{uid:'head'}));
+  assert.equal(other.uid,'teacher');
+  assert.deepEqual(other.messages,[]);
+  await assert.rejects(handlers.listSupportChats(req('teacher')),error=>error.code==='permission-denied');
+  await assert.rejects(handlers.getSupportChat(req('disabled')),error=>error.code==='permission-denied');
+  await assert.rejects(handlers.getSupportChat(req('head',{}, {email_verified:false})),error=>error.code==='failed-precondition');
+  await assert.rejects(handlers.listSupportChats(req('head',{}, {schoolhubOwner:true})),error=>error.code==='permission-denied');
+  await assert.rejects(handlers.sendSupportChatMessage(req('parent',{text:'\u0000'})),error=>error.code==='invalid-argument');
+});

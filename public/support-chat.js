@@ -1,0 +1,55 @@
+(() => {
+  'use strict';
+  if (!window.firebase?.auth || !window.firebase?.functions) return;
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const call = name => firebase.functions().httpsCallable(name);
+  const bubble = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H8l-4 3V4Z"/><path d="M8 9h8M8 13h5"/></svg>';
+  const sendIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2Z"/><path d="m11 13 5-5"/></svg>';
+  const root = document.createElement('div');
+  root.className = 'support-chat';
+  root.innerHTML = `<button type="button" class="support-chat-launch" aria-label="Open SchoolHub Support chat" aria-expanded="false" title="Chat with SchoolHub Support">${bubble}<span>Support</span></button><section class="support-chat-panel" role="dialog" aria-label="SchoolHub Support chat" hidden><header><div><strong>SchoolHub Support</strong><small>Chat with the developer</small></div><button type="button" class="support-chat-close" aria-label="Close Support chat">×</button></header><p class="support-chat-status" role="status"></p><ol class="support-chat-messages" aria-label="Support messages"></ol><form class="support-chat-compose"><label for="supportChatText">Message</label><textarea id="supportChatText" maxlength="2000" rows="2" placeholder="Type a message…" required></textarea><button type="submit" aria-label="Send message" title="Send message">${sendIcon}<span>Send</span></button></form></section>`;
+  const launch = root.querySelector('.support-chat-launch'),panel = root.querySelector('.support-chat-panel');
+  const status = root.querySelector('.support-chat-status'),list = root.querySelector('.support-chat-messages');
+  const input = root.querySelector('textarea'),form = root.querySelector('form');
+  let unsubscribe = null, poll = null, token = 0;
+  function stop() { if (unsubscribe) unsubscribe(); if (poll) clearTimeout(poll); unsubscribe = null; poll = null; ++token; }
+  function display(rows) {
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+    const uid = firebase.auth().currentUser?.uid;
+    list.innerHTML = rows.length ? rows.map(row => `<li class="support-chat-message${row.senderUid===uid?' mine':''}"><strong>${escape(row.senderUid===uid?'You':row.senderName||'SchoolHub Support')}</strong><p>${escape(row.text)}</p><time>${escape(row.createdAt?new Date(row.createdAt).toLocaleString():'Just now')}</time></li>`).join('') : '<li class="support-chat-greeting">Hi! How can we help you?</li>';
+    if (atBottom) list.scrollTop = list.scrollHeight;
+  }
+  function listen(uid,hasThread,current) {
+    if (!hasThread) { poll = setTimeout(() => { if(current===token&&!panel.hidden) load(true); },20000); return; }
+    unsubscribe = firebase.firestore().collection('supportThreads').doc(uid).collection('messages').orderBy('createdAt','desc').limit(100).onSnapshot(snapshot => {
+      if(current!==token||panel.hidden)return;
+      display(snapshot.docs.reverse().map(doc => {const row=doc.data();return {...row,createdAt:row.createdAt?.toMillis?.()||0};}));
+      status.textContent = snapshot.metadata.fromCache?'Showing saved messages. Reconnecting…':'Messages are up to date.';
+    },error => { status.textContent = error.message||'Could not refresh messages. Close and reopen chat.'; });
+  }
+  async function load(background=false) {
+    stop(); const current=token;
+    const user=firebase.auth().currentUser;
+    if(!user){list.innerHTML='<li class="support-chat-empty">Sign in to chat with SchoolHub Support. For sign-in help, <a href="mailto:alatipha@ymail.com">email support</a>.</li>';form.hidden=true;status.textContent='';return;}
+    form.hidden=false;if(!background)status.textContent='Opening Support chat…';
+    try {
+      const result=await call('getSupportChat')({});
+      if(current!==token||panel.hidden)return;
+      const data=result.data||{};
+      display(data.messages||[]);status.textContent='Messages are saved to SchoolHub Support. Replies appear here.';
+      listen(data.uid,data.hasThread,current);
+    } catch(error) {if(current===token)status.textContent=error.message||'Could not open Support chat. Check your connection and try again.';}
+  }
+  function open() {panel.hidden=false;launch.setAttribute('aria-expanded','true');load();input.focus();}
+  function close() {stop();panel.hidden=true;launch.setAttribute('aria-expanded','false');launch.focus();}
+  launch.onclick=()=>panel.hidden?open():close();root.querySelector('.support-chat-close').onclick=close;
+  form.onsubmit=async event=>{
+    event.preventDefault();const message=input.value.trim();if(!message)return;
+    const button=form.querySelector('button');button.disabled=true;status.textContent='Sending…';
+    try {await call('sendSupportChatMessage')({text:message});input.value='';status.textContent='Message saved for SchoolHub Support.';await load(true);}
+    catch(error){status.textContent=error.message||'Message not sent. Check your connection and retry.';}
+    finally{button.disabled=false;}
+  };
+  firebase.auth().onAuthStateChanged(()=>{stop();if(!panel.hidden)load();});
+  document.body.appendChild(root);
+})();
