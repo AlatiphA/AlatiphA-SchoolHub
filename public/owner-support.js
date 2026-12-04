@@ -9,7 +9,8 @@
   launcher.className='owner-support-launcher';
   launcher.setAttribute('aria-label','Open developer Support chats');
   launcher.setAttribute('aria-expanded','false');
-  launcher.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H8l-4 3V4Z"/><path d="M8 9h8M8 13h5"/></svg><span>Support chats</span>';
+  launcher.title='Open SchoolHub Support chats';
+  launcher.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H8l-4 3V4Z"/><path d="M8 9h8M8 13h5"/></svg>';
   launcher.hidden=true;
   const section=document.createElement('section');
   section.className='owner-support owner-support-floating';

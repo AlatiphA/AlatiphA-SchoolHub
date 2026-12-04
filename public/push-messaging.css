@@ -2,5 +2,9 @@
 .sh-message-tabs{display:flex;gap:6px;padding:8px 16px;flex:none;border-bottom:1px solid #d9d5c5}.sh-message-tabs button{min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.sh-message-tabs button[aria-pressed=true]{background:#1c2d24;color:#fff}.sh-message-tabs button[hidden]{display:none}
 
 .sh-message-tabs{overflow-x:auto}.sh-message-tabs button{white-space:nowrap;flex-shrink:0}@media(max-width:480px){.sh-message-tabs{padding:8px;gap:2px}.sh-message-tabs button{padding:8px;font-size:.9rem}}
+.sh-message-card{color:var(--paper,#1c2d24)}
+.sh-message-card header,.sh-message-body section,.sh-message-tabs,.sh-message-body input:not([type=checkbox]),.sh-message-body select,.sh-message-body textarea,.sh-message-body button{border-color:var(--rule,#d9d5c5)}
+.sh-message-body button,.sh-message-tabs button[aria-pressed=true]{background:var(--paper,#1c2d24);color:var(--ink,#fff)}
+.sh-message-body input[type=checkbox]{accent-color:var(--gold,#98731d)}
 
 #ownerAccountSecurityDialog .dialog-scroll-content{flex:1 1 auto}#ownerSecurityStatus:empty{display:none}#ownerSecurityClose{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:44px;min-width:44px;height:44px;flex:0 0 44px;margin:0;padding:0;border-radius:50%;border:1px solid var(--rule,#d9d5c5);background:var(--surface-alt,#f6f3e9);color:inherit;font:400 30px/1 sans-serif;cursor:pointer}
