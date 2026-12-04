@@ -275,6 +275,7 @@
     try {
       const result = await callable('getParentPortalData')({});
       renderParentData(result.data || {}, user);
+      window.refreshParentChatUnread?.();
       setStatus('Information updated from the school.', 'success');
     } catch (error) {
       setStatus(error.message || 'Could not load your learner information. Check your connection and retry.', 'error');

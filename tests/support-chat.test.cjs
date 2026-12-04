@@ -36,3 +36,17 @@ test('support chat rejects another user, disabled account, unverified account an
   await assert.rejects(handlers.listSupportChats(req('head',{}, {schoolhubOwner:true})),error=>error.code==='permission-denied');
   await assert.rejects(handlers.sendSupportChatMessage(req('parent',{text:'\u0000'})),error=>error.code==='invalid-argument');
 });
+test('support unread counters follow each recipient and clear on cloud open',async()=>{
+  const {handlers,req,records}=fixture();
+  await handlers.sendSupportChatMessage(req('head',{text:'First question'}));
+  assert.equal((await handlers.listSupportChats(req('owner'))).threads[0].unreadCount,1);
+  records.get('supportThreads/head').lastSentAtMs=0;
+  await handlers.sendSupportChatMessage(req('head',{text:'Second question'}));
+  assert.equal((await handlers.listSupportChats(req('owner'))).threads[0].unreadCount,2);
+  await handlers.getSupportChat(req('owner',{uid:'head'}));
+  assert.equal((await handlers.listSupportChats(req('owner'))).threads[0].unreadCount,0);
+  await handlers.sendSupportChatMessage(req('owner',{uid:'head',text:'Here is the answer'}));
+  assert.equal(records.get('supportThreads/head').userUnread,1);
+  await handlers.getSupportChat(req('head'));
+  assert.equal(records.get('supportThreads/head').userUnread,0);
+});

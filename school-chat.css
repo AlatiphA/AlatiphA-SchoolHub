@@ -3,6 +3,8 @@
 .school-chat-inbox,.school-chat-thread,#parentChatPanel{border:1px solid #d9cfb9;border-radius:16px;background:#fff;color:#1b2c23;padding:16px;min-width:0}
 .school-chat-inbox-head,.school-chat-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .school-chat-inbox h3,.school-chat-header h3{margin:0;font-size:1.1rem}
+.school-chat-unread-total{margin:8px 0;color:var(--school-chat-muted,#526b5d);font-size:.85rem}
+.school-chat-inbox-row .chat-unread-label{display:inline-block;width:max-content;padding:3px 8px;border-radius:12px;background:var(--school-chat-accent,#98731d);color:#fff;font-size:.78rem}
 .school-chat-header p{margin:4px 0;color:#526b5d;overflow-wrap:anywhere}
 .school-chat-inbox-row{display:grid!important;gap:4px;width:100%;padding:12px!important;margin:8px 0;text-align:left!important;border:1px solid #ddd5c4!important;border-radius:10px!important;background:#faf8f2!important;color:#1b2c23!important;cursor:pointer}
 .school-chat-inbox-row:hover,.school-chat-inbox-row:focus-visible{border-color:#987629!important;background:#f3efe2!important}

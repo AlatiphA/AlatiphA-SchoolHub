@@ -6,6 +6,8 @@ function register({ onCall, HttpsError, db, admin }) {
   const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
   const email = value => String(value || '').trim().toLowerCase();
   const time = value => typeof value?.toMillis === 'function' ? value.toMillis() : Number(value || 0);
+  const unread = (chat, key, legacyUnread) => Number.isFinite(chat?.[key])
+    ? Math.max(0, Math.min(999, Math.floor(chat[key]))) : (legacyUnread ? 1 : 0);
 
   async function member(req) {
     if (!req.auth) fail('unauthenticated', 'Sign in to chat with your school.');
@@ -62,7 +64,8 @@ function register({ onCall, HttpsError, db, admin }) {
         if (!studentSnap.exists || studentSnap.data()?.isActive === false) return null;
         const chat = chatSnap.data() || {};
         return { studentId, studentName: String(studentSnap.data()?.name || 'Learner').slice(0, 200),
-          parentUid: req.auth.uid, lastMessage: String(chat.lastMessage || '').slice(0, 100), updatedAt: time(chat.updatedAt) };
+          parentUid: req.auth.uid, lastMessage: String(chat.lastMessage || '').slice(0, 100), updatedAt: time(chat.updatedAt),
+          unreadCount: unread(chat, 'parentUnread', Boolean(chat.lastSenderUid && chat.lastSenderUid !== req.auth.uid)) };
       }));
       return { chats: rows.filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt) };
     }
@@ -105,7 +108,8 @@ function register({ onCall, HttpsError, db, admin }) {
       const chat = existing.get(`${parentUid}__${studentId}`) || {};
       return { studentId, studentName: String(student.name || 'Learner').slice(0, 200),
         parentUid, parentEmail: String(parent.email || '').slice(0, 254),
-        lastMessage: String(chat.lastMessage || '').slice(0, 100), updatedAt: time(chat.updatedAt) };
+        lastMessage: String(chat.lastMessage || '').slice(0, 100), updatedAt: time(chat.updatedAt),
+        unreadCount: unread(chat, 'schoolUnread', chat.lastSenderUid === parentUid) };
     }));
     return { chats: rows.filter(Boolean).sort((a, b) => b.updatedAt - a.updatedAt || a.studentName.localeCompare(b.studentName)) };
   });
@@ -115,6 +119,10 @@ function register({ onCall, HttpsError, db, admin }) {
     const [threadSnap, snapshot] = await Promise.all([
       chat.ref.get(), chat.ref.collection('messages').orderBy('createdAt', 'desc').limit(100).get()
     ]);
+    if (threadSnap.exists) await db.runTransaction(async tx => {
+      const current = await tx.get(chat.ref);
+      if (current.exists && current.data()?.lastSentAtMs === threadSnap.data()?.lastSentAtMs && current.data()?.lastSenderUid === threadSnap.data()?.lastSenderUid) tx.set(chat.ref, { [chat.user.role === 'parent' ? 'parentUnread' : 'schoolUnread']: 0 }, { merge:true });
+    });
     return { schoolId: chat.user.schoolId, studentId: chat.studentId, studentName: String(chat.student.name || 'Learner').slice(0, 200),
       parentUid: chat.parentUid, parentEmail: String(chat.parent.email || '').slice(0, 254), hasThread: threadSnap.exists,
       messages: snapshot.docs.reverse().map(doc => {
@@ -148,10 +156,15 @@ function register({ onCall, HttpsError, db, admin }) {
       if (previous.lastSenderUid === req.auth.uid && now - Number(previous.lastSentAtMs || 0) < 2000) {
         fail('resource-exhausted', 'Wait a moment before sending another message.');
       }
+      const unreadKey = chat.user.role === 'parent' ? 'schoolUnread' : 'parentUnread';
+      const legacyUnread = chat.user.role === 'parent'
+        ? previous.lastSenderUid === chat.parentUid
+        : Boolean(previous.lastSenderUid && previous.lastSenderUid !== chat.parentUid);
       tx.set(chat.ref, { studentId: chat.studentId, parentUid: chat.parentUid,
         parentEmail: email(chat.parent.email), studentName: String(chat.student.name || 'Learner').slice(0, 200),
         classId: chat.student.classId, lastMessage: text.slice(0, 100), lastSenderUid: req.auth.uid,
-        lastSentAtMs: now, updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastSentAtMs: now, [unreadKey]: Math.min(999, unread(previous, unreadKey, legacyUnread) + 1),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         ...(prior.exists ? {} : { createdAt: admin.firestore.FieldValue.serverTimestamp() }) }, { merge: true });
       tx.create(messageRef, { senderUid: req.auth.uid, senderRole: chat.user.role,
         senderName: String(chat.user.displayName || req.auth.token?.name || chat.user.email || chat.user.role).slice(0, 120),

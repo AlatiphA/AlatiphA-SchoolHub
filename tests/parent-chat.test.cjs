@@ -62,3 +62,18 @@ test('staff inbox lists only linked learners in the teacher’s assigned classes
   assert.deepEqual(head.chats.map(chat=>chat.studentId),['p1','p2']);
   assert.deepEqual(teacher.chats.map(chat=>chat.studentId),['p1']);
 });
+test('parent chat unread counters follow parent and shared school inbox',async()=>{
+  const {records,handlers,req}=fixture();
+  await handlers.sendParentChatMessage(req('parent',{studentId:'p1',text:'First question'}));
+  const staffArgs={expectedSchoolId:'s',studentId:'p1',parentUid:'parent'};
+  assert.equal((await handlers.listParentChats(req('teacher',{expectedSchoolId:'s'}))).chats[0].unreadCount,1);
+  records.get('schools/s/parentChats/parent__p1').lastSentAtMs=0;
+  await handlers.sendParentChatMessage(req('parent',{studentId:'p1',text:'Second question'}));
+  assert.equal((await handlers.listParentChats(req('head',{expectedSchoolId:'s'}))).chats.find(row=>row.studentId==='p1').unreadCount,2);
+  await handlers.getParentChat(req('teacher',staffArgs));
+  assert.equal((await handlers.listParentChats(req('head',{expectedSchoolId:'s'}))).chats.find(row=>row.studentId==='p1').unreadCount,0);
+  await handlers.sendParentChatMessage(req('head',{...staffArgs,text:'Here is an answer'}));
+  assert.equal((await handlers.listParentChats(req('parent'))).chats.find(row=>row.studentId==='p1').unreadCount,1);
+  await handlers.getParentChat(req('parent',{studentId:'p1'}));
+  assert.equal((await handlers.listParentChats(req('parent'))).chats.find(row=>row.studentId==='p1').unreadCount,0);
+});

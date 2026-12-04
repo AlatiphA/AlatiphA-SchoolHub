@@ -6,6 +6,31 @@
   let pendingRefresh = null;
   let activeThread = '';
   let openToken = 0;
+  let chatRows = [];
+  const unread = value => Math.max(0, Number(value) || 0);
+  async function refreshParentChatUnread() {
+    if (!document.querySelector('.parent-open-chat') || !firebase.auth().currentUser) return;
+    try {
+      const result = await callable('listParentChats')({});
+      const counts = new Map((result.data?.chats || []).map(chat => [chat.studentId, unread(chat.unreadCount)]));
+      document.querySelectorAll('.parent-open-chat').forEach(button => {
+        const count = counts.get(button.dataset.studentId) || 0;
+        button.textContent = count ? `Chat with school · ${count} unread` : 'Chat with school';
+        button.setAttribute('aria-label', count ? `Chat with school, ${count} unread messages` : 'Chat with school');
+      });
+    } catch (_) { /* Keep the last confirmed count until the next refresh. */ }
+  }
+  function clearVisibleUnread(studentId, parentUid) {
+    if (parentUid) {
+      const row = chatRows.find(chat => chat.studentId === studentId && chat.parentUid === parentUid);
+      if (row) row.unreadCount = 0;
+      const button = [...document.querySelectorAll('.school-chat-inbox-row')].find(item => item.dataset.studentId === studentId && item.dataset.parentUid === parentUid);
+      button?.querySelector('.chat-unread-label')?.remove();
+      const total = chatRows.reduce((sum, chat) => sum + unread(chat.unreadCount), 0);
+      const label = document.querySelector('.school-chat-unread-total');
+      if (label) label.textContent = total ? `${total} unread for school` : 'All caught up';
+    } else refreshParentChatUnread();
+  }
 
   function stopLive() {
     if (unsubscribe) unsubscribe();
@@ -41,7 +66,7 @@
     const ref = firebase.firestore().collection('schools').doc(data.schoolId)
       .collection('parentChats').doc(`${data.parentUid}__${studentId}`)
       .collection('messages').orderBy('createdAt', 'desc').limit(100);
-    unsubscribe = ref.onSnapshot(snapshot => {
+    unsubscribe = ref.onSnapshot({ includeMetadataChanges: true }, snapshot => {
       if (token !== openToken || !host.isConnected) return;
       const rows = snapshot.docs.reverse().map(doc => {
         const row = doc.data() || {};
@@ -50,7 +75,7 @@
       });
       showMessages(host, rows);
       const state = host.querySelector('.school-chat-state');
-      if (state) state.textContent = snapshot.metadata.fromCache ? 'Showing saved messages. Reconnecting…' : 'Messages synced. Reading is not confirmed.';
+      if (state) state.textContent = snapshot.metadata.fromCache ? 'Showing cached messages; cloud status not confirmed.' : 'Messages confirmed in cloud. Reading is not confirmed.';
     }, error => {
       const state = host.querySelector('.school-chat-state');
       if (state) state.textContent = error.message || 'Live updates paused. Use Refresh messages.';
@@ -69,6 +94,7 @@
       const response = await callable('getParentChat')(requestData(studentId, parentUid));
       if (token !== openToken || !host.isConnected) return;
       const data = response.data || {};
+      clearVisibleUnread(studentId, parentUid);
       data.schoolId = data.schoolId || schoolId();
       const draft = background ? host.querySelector('.school-chat-compose textarea')?.value || '' : '';
       host.innerHTML = `<div class="school-chat-header"><div><h3>${escape(data.studentName || 'Learner')}</h3><p>${escape(parentUid ? data.parentEmail || 'Linked parent' : 'Chat with school')}</p></div><button type="button" class="school-chat-close" aria-label="Close chat">Close</button></div><p class="school-chat-state" role="status">Checking messages…</p><ol class="school-chat-messages" aria-label="Messages"></ol><form class="school-chat-compose"><label for="schoolChatDraft">Message</label><textarea id="schoolChatDraft" maxlength="2000" rows="3" placeholder="Write a message…" required></textarea><button type="submit">Send message</button></form><button type="button" class="school-chat-refresh">Refresh messages</button>`;
@@ -85,14 +111,14 @@
         if (!text) return;
         button.disabled = true;
         const state = host.querySelector('.school-chat-state');
-        state.textContent = 'Sending message…';
+        state.textContent = 'Sending message… not yet saved.';
         try {
           await callable('sendParentChatMessage')({ ...requestData(studentId, parentUid), text });
           input.value = '';
-          state.textContent = 'Message saved to Parent Chat. Reading is not confirmed.';
+          state.textContent = 'Message confirmed in cloud. Reading is not confirmed.';
           if (!data.hasThread) openThread(host, studentId, parentUid, true);
         } catch (error) {
-          state.textContent = error.message || 'Message not sent. Check your connection and retry.';
+          state.textContent = `Not sent; text retained for retry. ${error.message || 'Check your connection.'}`;
         } finally { button.disabled = false; }
       };
       listen(host, data, studentId, parentUid, token);
@@ -111,7 +137,9 @@
       const response = await callable('listParentChats')({ expectedSchoolId: schoolId() });
       if (!host.isConnected || host.closest('.view')?.classList.contains('hidden')) return;
       const chats = response.data?.chats || [];
-      host.innerHTML = `<div class="school-chat-layout"><div class="school-chat-inbox"><div class="school-chat-inbox-head"><h3>Conversations</h3><button type="button" class="school-chat-list-refresh">Refresh</button></div>${chats.length ? chats.map(chat => `<button type="button" class="school-chat-inbox-row" data-student-id="${escape(chat.studentId)}" data-parent-uid="${escape(chat.parentUid)}"><strong>${escape(chat.studentName)}</strong><span>${escape(chat.parentEmail || 'Linked parent')}</span><small>${escape(chat.lastMessage || 'No messages yet')}</small></button>`).join('') : '<p class="school-chat-empty">No conversations yet. Linked parents can start a chat from their portal. Head Teachers can also open Chat beside a linked family in Parent Portal.</p>'}</div><div id="schoolChatThread" class="school-chat-thread"><p class="school-chat-empty">Choose a conversation to read or send messages.</p></div></div>`;
+      chatRows = chats;
+      const totalUnread = chats.reduce((sum, chat) => sum + unread(chat.unreadCount), 0);
+      host.innerHTML = `<div class="school-chat-layout"><div class="school-chat-inbox"><div class="school-chat-inbox-head"><h3>Conversations</h3><button type="button" class="school-chat-list-refresh">Refresh</button></div><p class="school-chat-unread-total">${totalUnread ? `${totalUnread} unread for school` : 'All caught up'}</p>${chats.length ? chats.map(chat => `<button type="button" class="school-chat-inbox-row" data-student-id="${escape(chat.studentId)}" data-parent-uid="${escape(chat.parentUid)}"><strong>${escape(chat.studentName)}</strong><span>${escape(chat.parentEmail || 'Linked parent')}</span>${chat.unreadCount ? `<b class="chat-unread-label">${escape(chat.unreadCount)} unread</b>` : ''}<small>${escape(chat.lastMessage || 'No messages yet')}</small></button>`).join('') : '<p class="school-chat-empty">No conversations yet. Linked parents can start a chat from their portal. Head Teachers can also open Chat beside a linked family in Parent Portal.</p>'}</div><div id="schoolChatThread" class="school-chat-thread"><p class="school-chat-empty">Choose a conversation to read or send messages.</p></div></div>`;
       host.querySelector('.school-chat-list-refresh').onclick = renderSchoolChat;
       host.querySelectorAll('.school-chat-inbox-row').forEach(button => button.onclick = () => openThread(host.querySelector('#schoolChatThread'), button.dataset.studentId, button.dataset.parentUid));
       const intent = window.schoolHubChatIntent;
@@ -132,6 +160,8 @@
     if (host && studentId) openThread(host, studentId);
   };
   window.renderSchoolChat = renderSchoolChat;
+  window.refreshParentChatUnread = refreshParentChatUnread;
+  setInterval(() => { if (document.visibilityState === 'visible') refreshParentChatUnread(); }, 30000);
   window.stopSchoolChatLive = stopLive;
   if (window.firebase?.auth) firebase.auth().onAuthStateChanged(() => {
     stopLive(); ++openToken; activeThread = '';
