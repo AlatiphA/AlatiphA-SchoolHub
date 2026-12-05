@@ -60,7 +60,7 @@ test('server default payments and report balances exclude synthetic charges incl
 test('explicit test payments remain marked test and cannot manually allocate into production',async()=>{
  const f=serverFixture();seed(f);
  const r=await f.handlers.updateSchoolFees(f.req({...payment,isTestData:true}));assert.equal(r.payment.allocations[0].chargeId,'test');assert.equal(r.payment.isTestData,true);
- await assert.rejects(f.handlers.updateSchoolFees(f.req({...payment,requestId:'audit-payment-0002',isTestData:true,allocationMode:'manual',allocations:[{chargeId:'real',amount:5000}]})),e=>e.code==='failed-precondition');
+ await assert.rejects(f.handlers.updateSchoolFees(f.req({...payment,requestId:'audit-payment-0002',isTestData:true,allocationMode:'manual',allocations:[{chargeId:'real',amount:5000}],reviewedDuplicateIds:[r.payment.id],duplicateReason:'Checking manual allocation validation'})),e=>e.code==='failed-precondition');
 });
 test('legacy payment compatibility cannot allocate production money to older synthetic fees',async()=>{
  const f=serverFixture(),{key}=require('../functions/fees'),real=key('Term 1','2026/2027','p1'),synthetic=key('Term 1','2025/2026','p1');

@@ -1,6 +1,16 @@
 'use strict';
 const crypto=require('node:crypto');
 const key=(...parts)=>crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+const paymentReferenceKey=value=>String(value||'').replace(/[^a-z0-9]/gi,'').toUpperCase();
+function paymentDuplicateCandidates(payments,candidate,now){
+ const reference=paymentReferenceKey(candidate.reference);
+ return payments.filter(payment=>{
+  if(payment.voided||(payment.isTestData===true)!==(candidate.isTestData===true))return false;
+  if(reference&&reference===paymentReferenceKey(payment.reference))return true;
+  const received=Date.parse(payment.receivedAt||'');
+  return payment.studentId===candidate.studentId&&payment.method===candidate.method&&Number(payment.amount)===candidate.amount&&Number.isFinite(received)&&Math.abs(now-received)<=86400000;
+ });
+}
 
 function register({onCall,HttpsError,db}){
  const fail=(code,message)=>{throw new HttpsError(code,message);};
@@ -175,6 +185,11 @@ function register({onCall,HttpsError,db}){
    }else if(action==='recordPayment'){
     const studentId=str(d.studentId,'Pupil',100),allCharges=(await tx.get(col(school,'pupilCharges'))).docs.map(snapshot),pupilCharges=allCharges.filter(x=>x.studentId===studentId&&(x.isTestData===true)===(d.isTestData===true)&&!x.cancelled&&outstanding(x)>0);if(!pupilCharges.length)fail('failed-precondition','This pupil has no outstanding fee charge.');
     const amount=money(d.amount,{positive:true}),due=pupilCharges.reduce((sum,x)=>sum+outstanding(x),0);if(amount>due)fail('failed-precondition','Payment cannot be more than the pupil’s outstanding balance.');if(!['Cash','Mobile Money','Bank Transfer'].includes(d.method))fail('invalid-argument','Select a payment method.');const payer=str(d.payer,'Payer name',200),reference=optStr(d.reference,'Payment reference',200),mode=d.allocationMode==='manual'?'manual':'oldest-first';let allocations=[];
+    const existingPayments=(await tx.get(col(school,'feePayments'))).docs.map(snapshot),duplicates=paymentDuplicateCandidates(existingPayments,{studentId,amount,method:d.method,reference,isTestData:d.isTestData===true},Date.parse(stamp));
+    const reviewed=Array.isArray(d.reviewedDuplicateIds)?d.reviewedDuplicateIds:[];
+    if(reviewed.length>500||reviewed.some(id=>typeof id!=='string'||id.length>100))fail('invalid-argument','Invalid duplicate review.');
+    if(duplicates.some(payment=>!reviewed.includes(payment.id)))fail('aborted','A possible duplicate receipt was found after the preview. Refresh Fees & Receipts and review the payment again.');
+    const duplicateReason=duplicates.length?str(d.duplicateReason,'Reason for another payment',200):'';
     if(mode==='manual'){
      if(!Array.isArray(d.allocations)||!d.allocations.length||d.allocations.length>100)fail('invalid-argument','Select at least one fee item for manual allocation.');const seen=new Set();let total=0;
      for(const x of d.allocations){const chargeId=str(x.chargeId,'Allocated fee item',100);if(seen.has(chargeId))fail('invalid-argument','A fee item was selected more than once.');seen.add(chargeId);const charge=pupilCharges.find(a=>a.id===chargeId);if(!charge)fail('failed-precondition','One selected fee item is no longer outstanding for this pupil.');const part=money(x.amount,{positive:true});if(part>outstanding(charge))fail('failed-precondition',`Allocation to ${charge.itemName||'fee item'} exceeds its balance.`);allocations.push({chargeId,amount:part});total+=part;}if(total!==amount)fail('failed-precondition','Manual allocations must add up exactly to the payment amount.');
@@ -183,8 +198,8 @@ function register({onCall,HttpsError,db}){
     }
     const legacyAccounts=(await tx.get(col(school,'feeAccounts'))).docs.map(snapshot),schoolData=(await tx.get(school)).data()||{},metaRef=col(school,'feeMeta').doc('receipts'),meta=await tx.get(metaRef),number=(meta.data()?.number||0)+1,receipt='FEE-'+String(number).padStart(6,'0'),snapshots=[];
     for(const allocation of allocations){const a=allCharges.find(x=>x.id===allocation.chargeId);snapshots.push({chargeId:a.id,accountId:a.id,feeItemId:a.feeItemId||'',categoryId:a.categoryId||'',categoryName:a.categoryName||'Uncategorised',itemName:a.itemName||'Fee',term:a.term||'',year:a.year||'',amount:allocation.amount});tx.set(col(school,'pupilCharges').doc(a.id),{...a,paid:Number(a.paid||0)+allocation.amount,revision:Number(a.revision||0)+1});if(a.isLegacy&&a.legacyAccountId){const legacy=legacyAccounts.find(x=>x.id===a.legacyAccountId);if(legacy)tx.set(col(school,'feeAccounts').doc(legacy.id),{...legacy,paid:Number(legacy.paid||0)+allocation.amount,revision:Number(legacy.revision||0)+1});}}
-    const student=allCharges.find(x=>x.studentId===studentId)||{},balanceAfter=Math.max(0,due-amount),isTestData=allocations.every(x=>allCharges.find(a=>a.id===x.chargeId)?.isTestData===true),payment={allocations:snapshots,allocationMode:mode,accountId:snapshots[0]?.chargeId||'',studentId,receipt,amount,method:d.method,payer,reference,studentName:student.studentName||'',className:student.className||'',term:snapshots[0]?.term||'',year:snapshots[0]?.year||'',schoolName:schoolData.profile?.schoolName||'School',receivedAt:stamp,receivedBy:actor,balanceBefore:due,balanceAfter,voided:false,isTestData};
-    tx.set(metaRef,{number});tx.set(col(school,'feePayments').doc(requestId),payment);result={saved:true,payment:{id:requestId,...payment}};details={studentId,amount,receipt,allocationMode:mode,isTestData};
+    const student=allCharges.find(x=>x.studentId===studentId)||{},balanceAfter=Math.max(0,due-amount),isTestData=allocations.every(x=>allCharges.find(a=>a.id===x.chargeId)?.isTestData===true),payment={allocations:snapshots,allocationMode:mode,accountId:snapshots[0]?.chargeId||'',studentId,receipt,amount,method:d.method,payer,reference,studentName:student.studentName||'',className:student.className||'',term:snapshots[0]?.term||'',year:snapshots[0]?.year||'',schoolName:schoolData.profile?.schoolName||'School',receivedAt:stamp,receivedBy:actor,balanceBefore:due,balanceAfter,voided:false,isTestData,...(duplicates.length?{duplicateReview:{reason:duplicateReason,receiptIds:duplicates.map(payment=>payment.id)}}:{})};
+    tx.set(metaRef,{number});tx.set(col(school,'feePayments').doc(requestId),payment);result={saved:true,payment:{id:requestId,...payment}};details={studentId,amount,receipt,allocationMode:mode,isTestData,...(duplicates.length?{duplicateReason,duplicateReceiptIds:duplicates.map(payment=>payment.id)}:{})};
    }else if(action==='voidPayment'){
     const paymentId=str(d.paymentId,'Receipt',80),reason=str(d.reason,'Void reason',200),paymentRef=col(school,'feePayments').doc(paymentId),paymentSnap=await tx.get(paymentRef);if(!paymentSnap.exists)fail('failed-precondition','Receipt is missing.');const payment=paymentSnap.data();if(payment.voided)fail('failed-precondition','Receipt is already voided.');
     const allCharges=(await tx.get(col(school,'pupilCharges'))).docs.map(snapshot),legacyAccounts=(await tx.get(col(school,'feeAccounts'))).docs.map(snapshot),allocations=Array.isArray(payment.allocations)&&payment.allocations.length?payment.allocations:[{chargeId:payment.accountId,accountId:payment.accountId,amount:payment.amount}];

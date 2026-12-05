@@ -1,0 +1,36 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+
+const source=fs.readFileSync(require('node:path').join(__dirname,'..','fees.js'),'utf8');
+const start=source.indexOf('function feeCash('),end=source.indexOf('function feePupilSummary(');
+assert.ok(start>=0&&end>start);
+const context=vm.createContext({});
+vm.runInContext(source.slice(start,end),context);
+const duplicate=(payments,candidate,now)=>vm.runInContext('feePossibleDuplicates',context)(payments,candidate,now);
+const allocations=(charges,request)=>vm.runInContext('feePaymentPreviewAllocations',context)(charges,request);
+
+test('payment preview matches the oldest fee allocation and rejects excessive amounts',()=>{
+ const charges=[
+  {id:'new',itemName:'Term 2',term:'Term 2',year:'2026/2027',baseAmount:20000,paid:0,createdAt:'2026-09-01'},
+  {id:'old',itemName:'Term 1',term:'Term 1',year:'2026/2027',baseAmount:12000,paid:0,createdAt:'2026-01-01'}
+ ];
+ const request={amount:15000,isTestData:false,allocationMode:'oldest-first'};
+ assert.deepEqual(Array.from(allocations(charges,request),row=>[row.id,row.allocated]),[['old',12000],['new',3000]]);
+ assert.throws(()=>allocations(charges,{...request,amount:33000}),/outstanding balance/);
+ assert.deepEqual(Array.from(allocations(charges,{...request,allocationMode:'manual',allocations:[{chargeId:'new',amount:15000}]}),row=>[row.id,row.allocated]),[['new',15000]]);
+ assert.throws(()=>allocations(charges,{...request,allocationMode:'manual',allocations:[{chargeId:'new',amount:12000}]}),/add up/);
+});
+
+test('duplicate preview recognizes repeated references and same-day amounts, excluding voids and test data',()=>{
+ const now=Date.parse('2026-12-05T12:00:00Z'),candidate={studentId:'p1',amount:5000,method:'Cash',reference:'abc 123',isTestData:false};
+ const payments=[
+  {id:'reference',studentId:'p2',amount:2000,method:'Bank Transfer',reference:'ABC-123',receivedAt:'2026-12-01T12:00:00Z'},
+  {id:'same-day',studentId:'p1',amount:5000,method:'Cash',receivedAt:'2026-12-05T08:00:00Z'},
+  {id:'old',studentId:'p1',amount:5000,method:'Cash',receivedAt:'2026-12-01T08:00:00Z'},
+  {id:'voided',studentId:'p1',amount:5000,method:'Cash',receivedAt:'2026-12-05T08:00:00Z',voided:true},
+  {id:'test',studentId:'p1',amount:5000,method:'Cash',receivedAt:'2026-12-05T08:00:00Z',isTestData:true}
+ ];
+ assert.deepEqual(Array.from(duplicate(payments,candidate,now),payment=>payment.id),['reference','same-day']);
+});

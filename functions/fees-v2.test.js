@@ -76,6 +76,31 @@ test('oldest-first and manual payment allocations are exact, shown on receipts a
  await assert.rejects(f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(6),studentId:'p1',amount:8000,method:'Cash',payer:'Parent',allocationMode:'manual',allocations:[{chargeId:nowCharge.id,amount:7000}]})),e=>e.code==='failed-precondition');
  await f.handlers.updateSchoolFees(f.req({action:'voidPayment',requestId:rid(7),paymentId:rid(5),reason:'Wrong receipt'}));assert.equal(f.records.get('schools/s/pupilCharges/'+nowCharge.id).paid,3000);assert.equal(f.records.get('schools/s/feePayments/'+rid(5)).voided,true);
 });
+
+test('repeated payments require a reviewed receipt and reason, while retries keep one receipt',async()=>{
+ const f=fixture(),cat=await category(f);await item(f,{categoryId:cat,amount:40000});
+ const firstRequest={action:'recordPayment',requestId:rid(220),studentId:'p1',amount:5000,method:'Cash',payer:'Parent',reference:'CASH-101'};
+ const first=await f.handlers.updateSchoolFees(f.req(firstRequest));
+ assert.deepEqual(await f.handlers.updateSchoolFees(f.req(firstRequest)),first);
+ const second={...firstRequest,requestId:rid(221),reference:'cash 101'};
+ const before=structuredClone([...f.records]);
+ await assert.rejects(f.handlers.updateSchoolFees(f.req(second)),e=>e.code==='aborted'&&/duplicate/i.test(e.message));
+ assert.deepEqual([...f.records],before);
+ const reviewed=await f.handlers.updateSchoolFees(f.req({...second,reviewedDuplicateIds:[first.payment.id],duplicateReason:'Parent confirmed this is a second cash instalment'}));
+ assert.deepEqual(reviewed.payment.duplicateReview,{reason:'Parent confirmed this is a second cash instalment',receiptIds:[first.payment.id]});
+ assert.equal(collection(f.records,'feePayments').length,2);
+ assert.equal(f.records.get('schools/s/feeEvents/'+rid(221)).duplicateReason,reviewed.payment.duplicateReview.reason);
+});
+
+test('duplicate detection catches a reused reference across learners and ignores voided receipts',async()=>{
+ const f=fixture(),cat=await category(f);await item(f,{categoryId:cat,amount:40000});
+ const first=await f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(230),studentId:'p1',amount:5000,method:'Mobile Money',payer:'Parent',reference:'TXN-777'}));
+ const second={action:'recordPayment',requestId:rid(231),studentId:'p2',amount:3000,method:'Mobile Money',payer:'Parent',reference:'txn 777'};
+ await assert.rejects(f.handlers.updateSchoolFees(f.req(second)),e=>e.code==='aborted');
+ await f.handlers.updateSchoolFees(f.req({action:'voidPayment',requestId:rid(232),paymentId:first.payment.id,reason:'Incorrect entry'}));
+ const saved=await f.handlers.updateSchoolFees(f.req(second));
+ assert.equal(saved.payment.studentId,'p2');assert.equal(saved.payment.duplicateReview,undefined);
+});
 test('correction audit keeps the original receipt, linked charge adjustment and void reason',async()=>{
  const f=fixture(),cat=await category(f),created=await item(f,{categoryId:cat,n:2});
  const charge=collection(f.records,'pupilCharges').find(x=>x.feeItemId===created.itemId&&x.studentId==='p1');
