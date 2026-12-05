@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.210';
+const APP_VERSION = '40.1.211';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -10807,14 +10807,15 @@ async function optimizeReportImage(dataUrl,options={}){
   if(!isDataImage(dataUrl))return '';
   const context=JSON.stringify([typeof sessionGeneration==='undefined'?null:sessionGeneration,typeof currentUid==='undefined'?null:currentUid,typeof currentSchoolId==='undefined'?null:currentSchoolId]);
   let cache=optimizeReportImage.cache;
-  if(!cache||cache.context!==context)optimizeReportImage.cache=cache={context,entries:[]};
+  if(!cache||cache.context!==context)optimizeReportImage.cache=cache={context,entries:[],photoHits:0};
+  const trim=()=>{while(cache.entries.length>48||cache.entries.reduce((sum,item)=>sum+item.bytes,0)>16000000)cache.entries.shift();};
   const variant=JSON.stringify([options.maxWidth||512,options.maxHeight||512,!!options.photo]);
   const found=cache.entries.find(item=>item.source===dataUrl&&item.variant===variant);
-  if(found){cache.entries.splice(cache.entries.indexOf(found),1);cache.entries.push(found);return found.promise;}
-  const entry={source:dataUrl,variant,promise:null};
-  entry.promise=encodeReportImage(dataUrl,options).catch(error=>{cache.entries=cache.entries.filter(item=>item!==entry);throw error;});
-  // Session-local LRU: cap original-image references as well as entry count.
-  if(dataUrl.length<=8000000){cache.entries.push(entry);while(cache.entries.length>8||cache.entries.reduce((sum,item)=>sum+item.source.length,0)>12000000)cache.entries.shift();}
+  if(found){cache.entries.splice(cache.entries.indexOf(found),1);cache.entries.push(found);if(options.photo)cache.photoHits++;return found.promise;}
+  const entry={source:dataUrl,variant,bytes:dataUrl.length,promise:null};
+  entry.promise=encodeReportImage(dataUrl,options).then(encoded=>{entry.bytes+=encoded.length;trim();return encoded;}).catch(error=>{cache.entries=cache.entries.filter(item=>item!==entry);throw error;});
+  // Keep recent prepared pupil photos for repeat batches without retaining unbounded originals or encoded images.
+  if(dataUrl.length<=8000000){cache.entries.push(entry);trim();}
   return entry.promise;
 }
 
@@ -11254,32 +11255,45 @@ async function generateCommunicationReport(studentId, shareOptions) {
 }
 window.generateCommunicationReport = generateCommunicationReport;
 
+function reportBatchClock(){return typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();}
+function reportBatchSeconds(milliseconds){return (Math.max(0,milliseconds)/1000).toFixed(1)+'s';}
+function reportBatchTimingStatus(message){
+  const id=typeof runReportAction==='function'&&runReportAction.button?.id==='historyGenerateAllBtn'?'historyReportBatchTiming':'reportBatchTiming';
+  const status=document.getElementById?.(id);
+  if(status)status.textContent=message;
+}
 async function generateBatchPDF(results, positions, numOnRoll, classInfo, remarksAll, settingsOverride) {
   if (!enforceGuestTrial() || reportGenerationBusy) return;
   reportGenerationBusy = true;
   try {
-  if (!await requireParentReportAccess(classInfo?.id||results[0]?.student.classId)) return;
+  reportBatchTimingStatus('Checking batch readiness…');
+  if (!await requireParentReportAccess(classInfo?.id||results[0]?.student.classId)) {reportBatchTimingStatus('Batch stopped: report access is unavailable.');return;}
   const usable = results.filter(r => r.entries.length > 0);
-  if (!usable.length) { alert('No grades entered for this class yet.'); return; }
+  if (!usable.length) { reportBatchTimingStatus('Batch stopped: no grades entered for this class.'); alert('No grades entered for this class yet.'); return; }
   const settings = settingsOverride || DB.get(KEYS.settings, {});
   const reportClassId = classInfo?.id || results[0]?.student.classId;
   const classGrades = DB.get(KEYS.grades, {})[gradeKey(reportClassId, settings.currentTerm, settings.currentYear)] || {};
-  if(!confirmParentReportCompleteness(results, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple'))return;
+  if(!confirmParentReportCompleteness(results, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple')){reportBatchTimingStatus('Batch cancelled during report review.');return;}
 
   // Batch report generation is always a paid feature. This applies to every
   // report theme, including the free Black & White theme. A class batch may
   // contain many report cards, so the school must have enough credits for
   // every report that will be generated.
-  if (!await ensureCreditsAvailable(usable.length, 'generating the class report batch')) return;
+  if (!await ensureCreditsAvailable(usable.length, 'generating the class report batch')) {reportBatchTimingStatus('Batch stopped: credits are unavailable.');return;}
 
   const valid=reportGenerationSession();
+  const started=reportBatchClock();
   reportGenerationProgress('Preparing shared images and balances…');
+  reportBatchTimingStatus(`Preparing ${usable.length} reports · shared data and images…`);
   const [reportFees,sharedAssets]=await Promise.all([
     loadReportFeeBalances(classInfo?.id||usable[0].student.classId,settings),
     prepareSharedReportAssets(settings,classInfo,usable[0].student.classId).catch(error=>{console.warn('Shared report images unavailable:',error);return {};})
   ]);
   valid();
+  const sharedMs=reportBatchClock()-started;
   remarksAll = Object.fromEntries(usable.map(r=>[r.student.id,reportFeeRemarks(remarksAll[r.student.id]||{},r.student.id,reportFees)]));
+  const photoStart=reportBatchClock(),photoHitsBefore=typeof optimizeReportImage==='function'?(optimizeReportImage.cache?.photoHits||0):0;
+  reportBatchTimingStatus(`Shared data ${reportBatchSeconds(sharedMs)} · preparing pupil photos…`);
   const assetIssues = [];let completed=0;
   const prepared=await mapReportAssetsWithLimit(usable,3,async r=>{
     valid();let assets;
@@ -11288,19 +11302,29 @@ async function generateBatchPDF(results, positions, numOnRoll, classInfo, remark
     if(typeof reportAssetIssuesForPrepared==='function')assetIssues.push(...reportAssetIssuesForPrepared(r,assets));
     return {result:r,assets};
   });
-  if (typeof confirmReportAssetIssues === 'function' && !confirmReportAssetIssues(assetIssues)) return;
+  const photoMs=reportBatchClock()-photoStart,photoHits=Math.max(0,(typeof optimizeReportImage==='function'?(optimizeReportImage.cache?.photoHits||0):0)-photoHitsBefore);
+  if (typeof confirmReportAssetIssues === 'function' && !confirmReportAssetIssues(assetIssues)) {reportBatchTimingStatus('Batch cancelled after checking report images.');return;}
   const Pdf = reportPdfConstructor();
   const doc = new Pdf({compress:true});
+  const pageStart=reportBatchClock();
+  reportBatchTimingStatus(`Shared data ${reportBatchSeconds(sharedMs)} · photos ${reportBatchSeconds(photoMs)} · rendering pages…`);
   for(let index=0;index<prepared.length;index++){
     valid();const item=prepared[index];if(index>0)doc.addPage();
     reportGenerationProgress(`Rendering report ${index+1} of ${prepared.length}…`);
     drawReportPage(doc,item.result,settings,positions,numOnRoll,classInfo,remarksAll[item.result.student.id]||{},item.assets);
     if(index%3===0)await new Promise(resolve=>setTimeout(resolve,0));
   }
+  const pageMs=reportBatchClock()-pageStart;
   valid();reportGenerationProgress('Finalizing PDF…');
+  reportBatchTimingStatus(`Shared data ${reportBatchSeconds(sharedMs)} · photos ${reportBatchSeconds(photoMs)} · pages ${reportBatchSeconds(pageMs)} · finalizing PDF…`);
   const classFilename = String(classInfo?.name || 'class').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\s+/g, '_').replace(/[. ]+$/g, '').slice(0,120) || 'class';
-  await downloadGeneratedReport(doc, `${classFilename}_report_cards.pdf`, usable.length, 'paid', classInfo?.id||usable[0].student.classId);
-  } finally { reportGenerationBusy = false; }
+  const finalStart=reportBatchClock();
+  const outcome=await downloadGeneratedReport(doc, `${classFilename}_report_cards.pdf`, usable.length, 'paid', classInfo?.id||usable[0].student.classId);
+  if(outcome==='blocked'){reportBatchTimingStatus('Batch stopped before download. No report PDF was delivered.');return;}
+  const finalMs=reportBatchClock()-finalStart;
+  reportBatchTimingStatus(`${usable.length} reports ready in ${reportBatchSeconds(reportBatchClock()-started)} · shared data ${reportBatchSeconds(sharedMs)} · photos ${reportBatchSeconds(photoMs)} (${photoHits} reused) · pages ${reportBatchSeconds(pageMs)} · PDF and credit confirmation ${reportBatchSeconds(finalMs)}.`);
+  } catch(error) {reportBatchTimingStatus('Batch stopped: '+(error.message||error));throw error;}
+  finally { reportGenerationBusy = false; }
 }
 
 /* ---------- utils ---------- */

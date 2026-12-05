@@ -124,6 +124,17 @@ test('batch prepares shared assets and confirmed balances once and reports progr
  await f.context.generateBatchPDF([f.student,f.student,f.student],{},3,{id:'c',name:'JHS 1'},{});
  assert.equal(shared,1);assert.equal(balances,1);assert.ok(progress.includes('Preparing report 3 of 3…'));assert.ok(progress.includes('Rendering report 3 of 3…'));assert.equal(f.downloads.length,1);
 });
+test('batch shows stage timings and the number of reused pupil photos',async()=>{
+ const f=fixture(),status={textContent:''};let ticks=0;
+ f.context.document.getElementById=id=>id==='reportBatchTiming'?status:null;
+ f.context.performance={now:()=>ticks++*100};
+ f.context.optimizeReportImage=function(){};
+ f.context.optimizeReportImage.cache={photoHits:2};
+ f.context.prepareReportAssets=async()=>{f.context.optimizeReportImage.cache.photoHits++;return {};};
+ await f.context.generateBatchPDF([f.student,f.student],{},2,{id:'c',name:'JHS 1'},{});
+ assert.match(status.textContent,/2 reports ready in .* shared data .* photos .* \(2 reused\) .* pages .* PDF and credit confirmation/);
+ assert.equal(f.downloads.length,1);
+});
 test('session change during report preparation blocks download and credit deduction',async()=>{
  const f=fixture();f.context.isCurrentSession=()=>false;
  await assert.rejects(f.context.generateSinglePDF(f.student),/session changed/);await assert.rejects(f.context.generateBatchPDF([f.student],{},1,{},{}),/session changed/);assert.deepEqual(f.deductions,[]);assert.deepEqual(f.downloads,[]);
