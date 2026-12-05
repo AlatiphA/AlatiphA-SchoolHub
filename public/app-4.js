@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.216';
+const APP_VERSION = '40.1.217';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1911,7 +1911,7 @@ function showAboutDialog() {
   const dialog = document.getElementById('aboutDialog');
   if (!dialog) return;
   document.getElementById('aboutVersion').textContent = APP_VERSION;
-  document.getElementById('aboutDeveloper').textContent = 'AlatiphA Multimedia';
+  document.getElementById('aboutDeveloper').textContent = 'Abdul-Latif Ahmed';
   const browserStatus = document.getElementById('aboutBrowserStatus');
   const swStatus = document.getElementById('aboutSwStatus');
   if (browserStatus) browserStatus.textContent = /SamsungBrowser/i.test(navigator.userAgent) ? 'Samsung Internet' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : 'Other';

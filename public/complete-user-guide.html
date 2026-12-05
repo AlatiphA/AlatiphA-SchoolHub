@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlatiphA SchoolHub Complete User Guide</title>
-<meta name="description" content="SchoolHub school-user guide, reviewed 28 November 2026 · current release. Covers Communications templates with Parent/Guardian Email linking, the read-only Parent Portal, School Calendar, Head Teacher and Teacher workflows, student onboarding, attendance, fees, sync, backups and recovery.">
+<meta name="description" content="SchoolHub school-user guide, reviewed 5 December 2026. Covers Parent Portal, Communications, fee collection permissions, School Calendar, Head Teacher and Teacher workflows, attendance, reports, sync, backups and recovery.">
 <style>
 html { scroll-behavior: smooth; }
 .embedded-guide .guide-app-link { display:none; }
@@ -121,15 +121,15 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 
 <h1>AlatiphA SchoolHub Complete User Guide</h1>
 <p class="guide-app-link"><a href="https://alatipha-schoolhub.web.app/">Open SchoolHub</a></p>
-<p class="updated"><strong>Updated:</strong> 28 November 2026 · current SchoolHub release</p>
+<p class="updated"><strong>Updated:</strong> 5 December 2026 · current SchoolHub release</p>
 
 <div class="intro-box">
-<strong>AlatiphA SchoolHub</strong> is a school-management Progressive Web App designed to bring school administration, staff and pupil records, weekly teaching supervision, the School Calendar, email-message templates, read-only family access, stores and school property, attendance, assessment, report cards, fees and receipts, notifications, synchronisation, backup and recovery into one working environment.
+<strong>AlatiphA SchoolHub</strong> is a school-management Progressive Web App for school administration, staff and learner records, teaching supervision, the School Calendar, Communications, linked parent access, stores and school property, attendance, assessment, report cards, fees and receipts, notifications, synchronisation, backup and recovery.
 </div>
 
-<p>This guide explains the current SchoolHub workspace for <strong>Guests</strong>, <strong>Head Teachers</strong>, <strong>Teachers</strong> and families using the Parent Portal. It covers the major tabs, School Calendar, Communications email drafts, invited parent access, school joining and approval, Supervision and Observation, Stores/Inventory/Assets/Liabilities, Fees &amp; Receipts, account security, offline drafts and synchronisation.</p>
+<p>This guide explains the current SchoolHub workspace for <strong>Guests</strong>, <strong>Head Teachers</strong>, <strong>Teachers</strong> and families using the Parent Portal. It covers school joining, report sharing and direct email, parent and Support chats, fee collection access for designated staff, School Calendar, Supervision and Observation, Stores/Inventory/Assets/Liabilities, account security, offline drafts and synchronisation.</p>
 
-<div class="success-box"><strong>This guide follows the current release and includes:</strong> the School Calendar tab with current-month navigation and a Sunday/Monday week-start choice; Communications templates with Email and WhatsApp share options, report-card PDF sharing and an attachment fallback; the read-only Parent Portal for linked learners; separate student onboarding methods, class-scoped Search and exports, role-specific pupil summaries, attendance totals from registers, Sync Center conflict review, and current Supervision and Observation workflows. This guide is for Head Teachers, Teachers, Guests and invited parents.</div>
+<div class="success-box"><strong>This guide follows the current release and includes:</strong> School Calendar navigation; Communications templates and report sharing; linked Parent Portal access to published reports and confirmed receipts; parent and developer chats; fee collection access for an approved Assistant Head or cashier account; class-scoped learner records; attendance totals from registers; Sync Center pending-save and conflict review; and Supervision and Observation workflows.</div>
 
 <details class="toc">
 <summary>Table of Contents</summary>
@@ -349,7 +349,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <div class="note-box">The PIN Lock is a local privacy feature. It does not replace the user's Firebase account password or SchoolHub's Head Teacher/Teacher permissions.</div>
 
 <h3 id="cloud-sync">4.5 Cloud Sync</h3>
-<p>The Cloud Sync section shows the connection and synchronisation state of the school workspace. When needed, <strong>Sync Now</strong> can be used to trigger synchronisation.</p>
+<p>For pending saves and cloud confirmation, open <strong>Profile → Settings → Sync Center</strong>. Review each pending item there before using <strong>Sync saved data</strong> or <strong>Sync Everything</strong>. A device-saved change is not yet a cloud-confirmed change.</p>
 <p>The current PWA also manages its service-worker lifecycle more robustly, checks for updates and supports native Background Sync where the browser provides it. SchoolHub still keeps its own local pending queues as the source of truth, so unsupported browsers can continue using reconnect and reopen recovery.</p>
 
 <h3 id="year-rollover">4.6 Academic Year Rollover</h3>
@@ -613,7 +613,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <h2 id="fees"><span class="chapter-number">Chapter 19:</span> Fees &amp; Receipts (FIS)</h2>
 <p>The current Fees &amp; Receipts system has been expanded from the older single-fee model into a multi-category fee-item system. It keeps separate pupil charges, payments, allocations, balances, receipts, adjustments and arrears while preserving legacy v40 fee information during migration.</p>
 
-<div class="warning-box"><strong>Financial protection:</strong> Financial mutations are protected for the active Head Teacher. Confirmed balances come from the server-backed FIS ledger rather than from unconfirmed local changes.</div>
+<div class="warning-box"><strong>Financial protection:</strong> The active Head Teacher controls fee setup, corrections and receipt voids. A teacher account explicitly granted fee collection access can record production payments and view confirmed receipts. Confirmed balances come from the server-backed FIS ledger rather than from unconfirmed local changes.</div>
 
 <h3 id="fee-categories">19.1 Fee Categories and Fee Items</h3>
 <p>Reusable fee categories make it easier to organise school charges. Examples can include PTA, Feeding, Examination, Sports, Development or any other category the school chooses.</p>
@@ -630,6 +630,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <p>Each pupil charge keeps separate values for <strong>Due</strong>, <strong>Paid</strong> and <strong>Balance</strong>.</p>
 <p>Payments can be allocated automatically to the oldest outstanding debt first. Manual allocation is also available when a payment must be directed to selected charges.</p>
 <p>Receipts show how a payment was allocated, helping the school trace which fee items were settled by each payment.</p>
+<p><strong>Assistant Head or cashier:</strong> In <strong>Manage Teachers</strong>, the Head Teacher opens the staff member's teacher account, selects <strong>Allow this account to receive school fee payments and view confirmed receipts</strong> and saves. The staff member then opens <strong>Fees &amp; Receipts</strong>, finds a pupil, enters the amount, payment method, payer and optional reference, and reviews the payment before confirming. A saved-on-device payment is not yet a receipt: wait for cloud confirmation before giving the parent the receipt. The Head Teacher can revoke this access in Manage Teachers. Collectors cannot set fees, adjust charges, void receipts or use test payments.</p>
 <p>Under <strong>Reports → Daily reconciliation</strong>, choose a receipt date and enter the cash counted, mobile-money amount received and bank-transfer amount received. SchoolHub compares these with confirmed production receipts, excluding pending, test and voided payments. Review the differences and add a note for a discrepancy or a revised close. A later payment or void marks the earlier close for review. Refresh confirmed fee records and resolve pending saves before confirming a daily close.</p>
 
 <h3 id="fee-adjustments">19.3 Discounts, Adjustments and Reversals</h3>
@@ -739,7 +740,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 
 <h3 id="sync-center">21.6 Sync Center</h3>
 <p>Open <strong>Profile → Settings → Sync Center</strong> or use the header sync indicator. <strong>Pending school data</strong> lists saved records waiting for confirmation, including their section, any class/date identifier and available error messages. Image coverage is separate: <strong>Image cache appears synchronized</strong> does not mean data edits uploaded.</p>
-<p><strong>Sync Everything</strong> verifies the account and attempts saved data sections, fee requests, operations and images. A blocked section remains pending while unrelated work can finish. <strong>Sync Images</strong> handles image coverage; <strong>Recover Local Images</strong> is a Head Teacher tool. <strong>Refresh</strong> updates the displayed status. Read the final result instead of assuming that a recent data timestamp means every queue is clear.</p>
+<p><strong>Sync saved data</strong> checks pending school-record changes. <strong>Sync Everything</strong> also checks fee and operations requests, refreshes school data and checks images. A blocked section remains visible while unrelated work can finish. <strong>Sync Images</strong> handles image coverage; <strong>Recover Local Images</strong> is a Head Teacher tool. <strong>Refresh</strong> updates the displayed status. Read each pending item and its final result; a recent data timestamp or image-cache message does not confirm every save.</p>
 <h3 id="conflict-review">21.7 Review conflicting edits</h3>
 <ol class="mini-steps"><li>Keep browser data intact. In Sync Center, read the pending section and any class/date or error.</li><li>Under <strong>Review conflicting edits</strong>, select a pending setup, attendance, grade or remark record and choose <strong>Review saved edits</strong>.</li><li>Read the local and cloud values. For every conflict, choose <strong>Keep this device’s value</strong> or <strong>Use cloud value</strong>.</li><li>Choose <strong>Apply reviewed choices and retry</strong>, then check the remaining pending records and saved values.</li></ol>
 <p>Cloud-only changes are preserved. Before applying a reviewed edit, SchoolHub saves an original recovery copy on this device. Normal server checks still apply: a newer cloud change can require another review. Changed assignments, a newer local edit or an account change invalidate an old review. Deleted or cleared records cannot be recreated through this tool.</p>
@@ -754,7 +755,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 <p>The compact <strong>Profile menu</strong> keeps account actions together: My Details for linked Teachers, Account Security for active accounts, Settings, Help and Log Out (or sign-in when applicable). <strong>Settings and Help are no longer Home cards.</strong> On a phone, open <strong>Profile → Settings → Show labels on record actions</strong> to display View, Edit, Delete and similar names beside their icons. The choice is saved on that device. Each icon also has a screen reader name and a tip when focused or hovered.</p>
 <p>The floating footer has Home, Attendance, Grades, Reports and Profile. Tap Profile there to open this same menu. Head Teachers can still open Fees &amp; Receipts from Home.</p>
 <ul class="feature-list"><li><strong>Profile:</strong> Account Security, Billing &amp; Credits, Settings, About and Help, in that order. Billing &amp; Credits is shown for Head Teachers; Account Security appears for active signed-in accounts. Settings contains Notifications, Messages &amp; Push, Sync Center and System Health; Head Teachers also see School Setup and Outgoing email.</li><li><strong>Profile → Help:</strong> Show Guided Tour, Help &amp; FAQ, Complete user guide, Install SchoolHub, Privacy and Terms of Use. About is a separate Profile option with release and update information.</li><li><strong>Home:</strong> school-work pages follow your permissions. Reports follows Remarks; Fees &amp; Receipts follows Parent Portal.</li></ul>
-<p>The guided tour matches your role: Head Teacher, Teacher or Guest. The <strong>Complete user guide</strong> link in each tour opens this detailed guide in a separate tab without closing your SchoolHub workspace. The guide is also accessible from Profile → Help. It is included in the updated app cache so it can open offline after that cache has been prepared online.</p>
+<p>The guided tour matches your role: Head Teacher, Teacher or Guest. The <strong>Complete user guide</strong> link opens this guide inside SchoolHub; close it to return to your screen. The guide is also accessible from Profile → Help. It is included in the app cache so it can open offline after that cache has been prepared online.</p>
 <p><strong>My Details</strong> edits the user's linked personal Staff record subject to permission and conflict checks. It can preserve a device-scoped draft for later online submission.</p>
 <p><strong>Account Security</strong> changes login credentials for email/password accounts or directs Google-only users to Google Account Security. Credential changes are online-only and are never stored as drafts.</p>
 <p>Help &amp; FAQ provides quick answers on onboarding, class filters, daily attendance, school messages, device push, sync conflicts, app updates and the existing school workflows. This Complete user guide provides the longer instructions for Head Teachers, Teachers and Guests.</p>
@@ -816,7 +817,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 
 <div class="footer-note">
 <strong>AlatiphA SchoolHub</strong><br>
-Developed by AlatiphA Multimedia<br>
+Developed by Abdul-Latif Ahmed<br>
 © All Rights Reserved · AlatiphA Multimedia
 </div>
 
