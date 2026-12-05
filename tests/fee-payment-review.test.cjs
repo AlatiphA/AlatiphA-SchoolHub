@@ -34,3 +34,18 @@ test('duplicate preview recognizes repeated references and same-day amounts, exc
  ];
  assert.deepEqual(Array.from(duplicate(payments,candidate,now),payment=>payment.id),['reference','same-day']);
 });
+
+test('receipt preview shows the payment details and makes confirmation explicit',async()=>{
+ const nodes=new Map(),dialog={innerHTML:'',removed:false,querySelector(selector){if(!nodes.has(selector))nodes.set(selector,{value:'',focus(){}});return nodes.get(selector);},addEventListener(){},showModal(){},close(){},remove(){this.removed=true;}};
+ context.document={createElement:()=>dialog,body:{append(){}}};
+ context.DB={get:()=>({schoolName:'Test School'})};context.KEYS={settings:'settings'};
+ context.escapeHtml=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const request={amount:5000,method:'Mobile Money',reference:'TXN-123',payer:'Parent',isTestData:false};
+ const pupil={studentName:'Ama',className:'Class 1'};
+ const review=vm.runInContext('feeReviewPayment',context)(request,pupil,[{itemName:'Tuition',term:'Term 1',year:'2026/2027',allocated:5000}],[],12000);
+ for(const text of ['Test School','RECEIPT PREVIEW','Ama','Class 1','GH₵ 50.00','Mobile Money','TXN-123','Tuition','GH₵ 70.00','Confirm and record payment'])assert.ok(dialog.innerHTML.includes(text),text);
+ assert.ok(!dialog.removed);
+ dialog.querySelector('[data-fee-cancel]').onclick();
+ assert.equal(await review,null);
+ assert.ok(dialog.removed);
+});
