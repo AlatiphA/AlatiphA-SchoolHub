@@ -1534,4 +1534,11 @@
 #app #view-setup>.setup-actions .hint{flex-basis:100%;margin:0;font-size:13px}
 #app #view-setup>.setup-reference{margin-bottom:18px}
 @media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
-@media(max-width:600px){#app #view-setup>.setup-panel{padding:14px}#app #view-setup .setup-fields{grid-template-columns:minmax(0,1fr)}#app #view-setup .setup-panel .row{flex-direction:column;align-items:stretch;gap:0}#app #view-setup .setup-panel .row label{margin-bottom:14px}#app #view-setup>.setup-actions{display:grid;grid-template-columns:1fr}#app #view-setup>.setup-actions button{width:100%}}
+@media(max-width:600px){
+  #app #view-setup>.setup-panel{padding:14px}
+  #app #view-setup .setup-fields{grid-template-columns:minmax(0,1fr)}
+  #app #view-setup .setup-panel .row{flex-direction:column;align-items:stretch;gap:0}
+  #app #view-setup .setup-panel .row>label{flex:0 0 auto;width:100%;margin-bottom:14px}
+  #app #view-setup>.setup-actions{display:grid;grid-template-columns:1fr}
+  #app #view-setup>.setup-actions button{width:100%}
+}
