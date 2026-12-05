@@ -26,6 +26,8 @@ for (const file of ['support-chat.js', 'owner-support.js']) {
 }
 assert.match(support, /\.support-chat-launch,\.owner-support-launcher\{[^}]*width:44px;height:44px/);
 assert.match(support, /\.support-chat-launch,\.owner-support-launcher\{[^}]*background:var\(--gold/);
+assert.match(support, /\.owner-support-launcher\{position:fixed;/, 'owner chat launcher stays attached to the viewport');
+assert.doesNotMatch(support, /\.support-chat-launch,\.owner-support-launcher\{position:relative\}/, 'badge positioning must not move the owner launcher into page flow');
 const schoolChat = read('school-chat.css');
 assert.match(schoolChat, /\.school-chat-app,#parentChatPanel\{[^}]*--school-chat-bg:var\(--surface/);
 assert.match(schoolChat, /\.school-chat-inbox,\.school-chat-thread,#parentChatPanel\{background:var\(--school-chat-bg\);color:var\(--school-chat-ink\)/);
