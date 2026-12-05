@@ -4,7 +4,7 @@ const {test}=require('node:test');
 const {register}=require('../functions/support-chat');
 class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
 function fixture(){
-  const records=new Map([['users/head',{schoolId:'school',role:'headteacher',status:'active',displayName:'Head'}],['users/teacher',{schoolId:'school',role:'teacher',status:'active'}],['users/parent',{schoolId:'school',role:'parent',status:'active',email:'parent@example.com'}],['users/disabled',{schoolId:'school',role:'teacher',status:'disabled'}]]);
+  const records=new Map([['schools/school',{profile:{schoolName:'Example School'}}],['users/head',{schoolId:'school',role:'headteacher',status:'active',displayName:'Head'}],['users/teacher',{schoolId:'school',role:'teacher',status:'active'}],['users/parent',{schoolId:'school',role:'parent',status:'active',email:'parent@example.com'}],['users/disabled',{schoolId:'school',role:'teacher',status:'disabled'}]]);
   const files=new Map();
   const accounts={head:{email:'head@example.com',emailVerified:true},teacher:{email:'teacher@example.com',emailVerified:true},parent:{email:'parent@example.com',emailVerified:true},disabled:{email:'disabled@example.com',emailVerified:true},owner:{email:'owner@example.com',emailVerified:true,customClaims:{schoolhubOwner:true}}};
   let serial=0;
@@ -21,6 +21,7 @@ test('school user can message support and owner can reply in the same conversati
   await handlers.sendSupportChatMessage(req('head',{text:'Need help with reports'}));
   const inbox=await handlers.listSupportChats(req('owner'));
   assert.equal(inbox.threads[0].uid,'head');
+  assert.equal(inbox.threads[0].schoolName,'Example School');
   await handlers.sendSupportChatMessage(req('owner',{uid:'head',text:'Open Reports and choose a learner.'}));
   const chat=await handlers.getSupportChat(req('head'));
   assert.deepEqual(chat.messages.map(row=>row.senderUid),['head','owner']);

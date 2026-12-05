@@ -22,6 +22,16 @@ function register({onCall,HttpsError,db,admin}) {
   const serialize=doc=>{const row=doc.data()||{};return {id:doc.id,text:String(row.text||'').slice(0,2000),senderUid:String(row.senderUid||''),senderName:String(row.senderName||'').slice(0,120),createdAt:millis(row.createdAt),createdAtMs:Number(row.createdAtMs||0),hasScreenshot:row.hasScreenshot===true};};
   const unread=(data,key,legacyUnread)=>Number.isFinite(data?.[key])?Math.max(0,Math.min(999,Math.floor(data[key]))):(legacyUnread?1:0);
   const screenshotPath=(uid,id)=>`support-chat/${uid}/${id}.jpg`;
+  const schoolNameCache=new Map();
+  async function schoolName(id){
+    if(!validId(id))return '';
+    const cached=schoolNameCache.get(id),now=Date.now();
+    if(cached&&cached.until>now)return cached.name;
+    const snap=await db.collection('schools').doc(id).get();
+    const name=String(snap.data()?.profile?.schoolName||'').slice(0,120);
+    schoolNameCache.set(id,{name,until:now+10*60*1000});
+    return name;
+  }
   function screenshot(value){
     if(value===undefined||value===null||value==='')return null;
     if(typeof value!=='string'||value.length>1400000||!(/^[A-Za-z0-9+/]+={0,2}$/).test(value))fail('invalid-argument','Choose a JPEG screenshot under 900 KB.');
@@ -47,7 +57,9 @@ function register({onCall,HttpsError,db,admin}) {
     const user=await identity(req);
     if(user.role!=='owner')fail('permission-denied','Owner access is required.');
     const snap=await db.collection('supportThreads').orderBy('updatedAt','desc').limit(100).get();
-    return {threads:snap.docs.map(doc=>({uid:doc.id,name:String(doc.data().name||'SchoolHub user').slice(0,120),email:String(doc.data().email||'').slice(0,254),schoolId:String(doc.data().schoolId||''),role:String(doc.data().role||''),lastMessage:String(doc.data().lastMessage||'').slice(0,100),updatedAt:millis(doc.data().updatedAt),unreadCount:unread(doc.data(),'ownerUnread',doc.data().lastSenderUid===doc.id)}))};
+    const ids=[...new Set(snap.docs.map(doc=>doc.data().schoolId).filter(validId))];
+    const names=new Map(await Promise.all(ids.map(async id=>[id,await schoolName(id)])));
+    return {threads:snap.docs.map(doc=>({uid:doc.id,name:String(doc.data().name||'SchoolHub user').slice(0,120),email:String(doc.data().email||'').slice(0,254),schoolId:String(doc.data().schoolId||''),schoolName:names.get(doc.data().schoolId)||'',role:String(doc.data().role||''),lastMessage:String(doc.data().lastMessage||'').slice(0,100),updatedAt:millis(doc.data().updatedAt),unreadCount:unread(doc.data(),'ownerUnread',doc.data().lastSenderUid===doc.id)}))};
   });
   const sendSupportChatMessage=call(async req=>{
     const user=await identity(req),text=String(req.data?.text||'').trim(),image=screenshot(req.data?.imageData);

@@ -5,6 +5,11 @@
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const call=name=>firebase.functions().httpsCallable(name);
   const sendIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2Z"/><path d="m11 13 5-5"/></svg>';
+  const quickReplies=[
+    {id:'details',label:'Ask for details',text:'Thanks for contacting SchoolHub Support. Which page were you using, and what happened? You can attach a screenshot after hiding pupil names, IDs and passwords.'},
+    {id:'sync',label:'Check sync status',text:'Please open Sync Center and tell me which item is pending or failed and what error it shows. Keep your saved device data until the item is confirmed in the cloud.'},
+    {id:'update',label:'Check app version',text:'Please open Profile → About → Check for updates, then tell me the version shown and whether the problem continues after reopening SchoolHub.'}
+  ];
   const launcher=document.createElement('button');
   launcher.type='button';
   launcher.className='owner-support-launcher';
@@ -19,11 +24,11 @@
   section.setAttribute('role','dialog');
   section.setAttribute('aria-label','SchoolHub Support chats');
   section.hidden=true;
-  section.innerHTML='<header class="owner-support-header"><div><h2>SchoolHub Support</h2><p>Reply to SchoolHub users</p></div><button type="button" class="owner-support-close" data-support-close aria-label="Close Support chats">×</button></header><div class="owner-support-body"><div class="owner-support-toolbar"><strong>Conversations</strong><button type="button" class="owner-button" data-support-refresh>Refresh</button></div><p class="owner-note" data-support-status role="status"></p><div class="owner-support-layout"><div class="owner-support-threads" data-support-threads></div><div class="owner-support-conversation" data-support-conversation><p class="owner-note">Choose a conversation to reply.</p></div></div></div>';
+  section.innerHTML='<header class="owner-support-header"><div><h2>SchoolHub Support</h2><p>Reply to SchoolHub users</p></div><button type="button" class="owner-support-close" data-support-close aria-label="Close Support chats">×</button></header><div class="owner-support-body"><div class="owner-support-toolbar"><strong>Conversations</strong><button type="button" class="owner-button" data-support-refresh>Refresh</button></div><div class="owner-support-filters"><label>Search school or user<input type="search" data-support-search placeholder="Name, email or school" autocomplete="off"></label><label>Sort<select data-support-sort><option value="unread">Unread first</option><option value="recent">Newest first</option></select></label></div><p class="owner-note" data-support-status role="status"></p><div class="owner-support-layout"><div class="owner-support-threads" data-support-threads></div><div class="owner-support-conversation" data-support-conversation><p class="owner-note">Choose a conversation to reply.</p></div></div></div>';
   document.body.append(launcher,section);
-  const status=section.querySelector('[data-support-status]'),threads=section.querySelector('[data-support-threads]'),conversation=section.querySelector('[data-support-conversation]');
+  const status=section.querySelector('[data-support-status]'),threads=section.querySelector('[data-support-threads]'),conversation=section.querySelector('[data-support-conversation]'),search=section.querySelector('[data-support-search]'),sort=section.querySelector('[data-support-sort]');
   const outbox=window.SchoolHubChatOutbox;
-  let activeUid='',unsubscribe=null,threadUnsubscribe=null,sequence=0,cloudRows=[],recipientReadAtMs=0;
+  let activeUid='',unsubscribe=null,threadUnsubscribe=null,sequence=0,cloudRows=[],threadRows=[],recipientReadAtMs=0;
   const stop=()=>{if(unsubscribe)unsubscribe();if(threadUnsubscribe)threadUnsubscribe();unsubscribe=null;threadUnsubscribe=null;};
   const available=()=>document.visibilityState==='visible'&&!launcher.hidden&&!document.getElementById('ownerDashboard').hidden;
   const visible=()=>available()&&!section.hidden;
@@ -36,10 +41,11 @@
   async function openThread(uid,name,email){
     stop();activeUid=uid;const current=++sequence;
     section.classList.add('show-thread');
-    conversation.innerHTML=`<div class="owner-support-thread-head"><button type="button" class="owner-button" data-support-back aria-label="Back to conversations">←</button><div><h3>${escape(name)}</h3><p class="owner-note">${escape(email)}</p></div></div><p role="status" data-thread-status>Opening…</p><ol class="owner-support-messages" aria-label="Support messages"></ol><form class="owner-support-compose"><label for="ownerSupportReply">Reply</label><div class="owner-support-input-wrap"><textarea id="ownerSupportReply" maxlength="2000" rows="1" required placeholder="Type a message…"></textarea><button type="submit" class="owner-button owner-button-primary" aria-label="Send reply" title="Send reply">${sendIcon}</button></div></form>`;
+    conversation.innerHTML=`<div class="owner-support-thread-head"><button type="button" class="owner-button" data-support-back aria-label="Back to conversations">←</button><div><h3>${escape(name)}</h3><p class="owner-note">${escape(email)}</p></div></div><p role="status" data-thread-status>Opening…</p><ol class="owner-support-messages" aria-label="Support messages"></ol><form class="owner-support-compose"><label for="ownerSupportQuickReply">Quick reply</label><select id="ownerSupportQuickReply"><option value="">Choose a common reply</option>${quickReplies.map(reply=>`<option value="${reply.id}">${escape(reply.label)}</option>`).join('')}</select><small>Inserts a draft you can edit before sending.</small><label for="ownerSupportReply">Reply</label><div class="owner-support-input-wrap"><textarea id="ownerSupportReply" maxlength="2000" rows="1" required placeholder="Type a message…"></textarea><button type="submit" class="owner-button owner-button-primary" aria-label="Send reply" title="Send reply">${sendIcon}</button></div></form>`;
     const replyInput=conversation.querySelector('textarea');
     const sizeReply=()=>{replyInput.style.height='auto';replyInput.style.height=Math.min(replyInput.scrollHeight,120)+'px';replyInput.style.overflowY=replyInput.scrollHeight>120?'auto':'hidden';};
     replyInput.addEventListener('input',sizeReply);sizeReply();
+    conversation.querySelector('#ownerSupportQuickReply').onchange=event=>{const reply=quickReplies.find(item=>item.id===event.target.value);event.target.value='';if(!reply)return;const draft=replyInput.value.trim(),next=draft?`${draft}\n\n${reply.text}`:reply.text;if(next.length>2000){conversation.querySelector('[data-thread-status]').textContent='The reply would exceed 2,000 characters. Shorten the draft first.';return;}replyInput.value=next;sizeReply();replyInput.focus();};
     conversation.querySelector('[data-support-back]').onclick=()=>{section.classList.remove('show-thread');stop();};
     const threadStatus=conversation.querySelector('[data-thread-status]');
     try{
@@ -52,9 +58,19 @@
     }catch(error){threadStatus.textContent=error.message||'Could not open conversation.';}
     conversation.querySelector('form').onsubmit=async event=>{event.preventDefault();const input=replyInput,button=conversation.querySelector('button[type="submit"]'),text=input.value.trim();if(!text)return;button.disabled=true;try{const row=outbox.save(firebase.auth().currentUser?.uid,'support',uid,text,{uid});input.value='';sizeReply();threadStatus.textContent='Saved on this device.';await sendSaved(row);}catch(error){threadStatus.textContent=error.message||'Could not save message on this device.';}finally{button.disabled=false;}};
   }
+  function renderThreads(){
+    if(!visible())return;
+    const query=search.value.trim().toLocaleLowerCase();
+    const rows=threadRows.filter(row=>!query||[row.name,row.email,row.schoolName,row.schoolId].some(value=>String(value||'').toLocaleLowerCase().includes(query))).sort((a,b)=>(sort.value==='unread'?(Number(b.unreadCount>0)-Number(a.unreadCount>0)):0)||(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0));
+    threads.innerHTML=rows.length?rows.map(row=>`<button type="button" class="owner-support-row${row.uid===activeUid?' active':''}" data-uid="${escape(row.uid)}"><strong>${escape(row.name)}</strong><small>${escape(row.email)} · ${escape(row.role)}</small>${row.schoolName?`<small>${escape(row.schoolName)}</small>`:''}${row.unreadCount?`<b class="chat-unread-label">${escape(row.unreadCount)} unread</b>`:''}<span>${escape(row.lastMessage)}</span></button>`).join(''):`<p class="owner-note">${threadRows.length?'No conversations match your search.':'No Support conversations yet.'}</p>`;
+    status.textContent=`${rows.length} of ${threadRows.length} recent conversation${threadRows.length===1?'':'s'} shown${threadRows.length===100?' (latest 100)':''}. Opening a conversation clears its unread count.`;
+  }
+  threads.onclick=event=>{const button=event.target.closest('button[data-uid]');if(!button)return;const row=threadRows.find(item=>item.uid===button.dataset.uid);if(row)openThread(row.uid,row.name,row.email);};
+  search.oninput=renderThreads;
+  sort.onchange=renderThreads;
   async function loadThreads(){
     if(!available())return;if(visible())status.textContent='Loading Support conversations…';
-    try{const result=await call('listSupportChats')({});if(!available())return;const rows=result.data?.threads||[];showUnread(rows.reduce((sum,row)=>sum+(Number(row.unreadCount)||0),0));if(!visible())return;threads.innerHTML=rows.length?rows.map(row=>`<button type="button" class="owner-support-row${row.uid===activeUid?' active':''}" data-uid="${escape(row.uid)}"><strong>${escape(row.name)}</strong><small>${escape(row.email)} · ${escape(row.role)}</small>${row.unreadCount?`<b class="chat-unread-label">${escape(row.unreadCount)} unread</b>`:''}<span>${escape(row.lastMessage)}</span></button>`).join(''):'<p class="owner-note">No Support conversations yet.</p>';threads.querySelectorAll('button').forEach((button,index)=>button.onclick=()=>openThread(rows[index].uid,rows[index].name,rows[index].email));status.textContent=`${rows.length} conversation${rows.length===1?'':'s'} shown. Unread counts clear when a conversation is opened.`;}catch(error){if(visible())status.textContent=error.message||'Could not load Support conversations.';}
+    try{const result=await call('listSupportChats')({});if(!available())return;threadRows=result.data?.threads||[];showUnread(threadRows.reduce((sum,row)=>sum+(Number(row.unreadCount)||0),0));renderThreads();}catch(error){if(visible())status.textContent=error.message||'Could not load Support conversations.';}
   }
   section.querySelector('[data-support-refresh]').onclick=loadThreads;
   function open(){if(launcher.hidden)return;section.hidden=false;launcher.setAttribute('aria-expanded','true');loadThreads();}
