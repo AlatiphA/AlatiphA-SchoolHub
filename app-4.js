@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.201';
+const APP_VERSION = '40.1.202';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -6123,10 +6123,16 @@ function attendanceDateToday() {
   return dateOnlyString(d);
 }
 
+function attendanceRecordHasMarks(record, teacher = false) {
+  const entries = record?.entries || record || {};
+  const valid = teacher ? ['P', 'A', 'L', 'E', 'O', 'S'] : ['P', 'A', 'L'];
+  return Object.values(entries).some(value => valid.includes(String(value || '').trim().toUpperCase()));
+}
+
 function attendanceRecordsForTerm(classId, term, year) {
   const all = DB.get(KEYS.attendance, {});
   const prefix = `${classId}__${term}__${year}__`;
-  return Object.keys(all).filter(k => k.startsWith(prefix)).map(key => ({ key, date: key.slice(prefix.length), record: all[key] || {} }))
+  return Object.keys(all).filter(k => k.startsWith(prefix) && attendanceRecordHasMarks(all[k])).map(key => ({ key, date: key.slice(prefix.length), record: all[key] || {} }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -6154,7 +6160,7 @@ function attendanceSummary(classId, term, year) {
 function teacherAttendanceRecordsForTerm(term, year) {
   const all = DB.get(KEYS.teacherAttendance, {});
   const prefix = `${term}__${year}__`;
-  return Object.keys(all).filter(k => k.startsWith(prefix))
+  return Object.keys(all).filter(k => k.startsWith(prefix) && attendanceRecordHasMarks(all[k], true))
     .map(key => ({ key, date: key.slice(prefix.length), record: all[key] || {} }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -6644,10 +6650,44 @@ function attendanceSummaryHeader(label, timesOpen, averageRatio) {
   return `<div class="attendance-summary-pills"><div class="attendance-summary-pill"><span>Times Open</span><strong>${timesOpen || 0} day${timesOpen === 1 ? '' : 's'}</strong></div><div class="attendance-summary-pill"><span>${label}</span><strong>${formatAttendanceRatio(averageRatio)}</strong></div><div class="attendance-summary-pill attendance-daily-pill"><span>Present + Late (day)</span><strong data-daily-present-late aria-live="polite">0</strong></div><div class="attendance-summary-pill attendance-daily-pill"><span>Absent (day)</span><strong data-daily-absent aria-live="polite">0</strong></div></div>`;
 }
 
+function refreshAttendanceSaveState(teacher = false) {
+  const wrap = document.getElementById(teacher ? 'teacherAttendanceFormWrap' : 'attendanceFormWrap');
+  const button = document.getElementById(teacher ? 'saveTeacherAttendanceBtn' : 'saveAttendanceBtn');
+  const hint = document.getElementById(teacher ? 'teacherAttendanceSaveHint' : 'attendanceSaveHint');
+  if (!wrap || !button || !hint) return;
+  const selects = [...wrap.querySelectorAll(teacher ? '.teacher-attendance-status' : '.attendance-status')];
+  if (!selects.length) { button.disabled = true; hint.hidden = true; return; }
+  const settings = DB.get(KEYS.settings, {});
+  const date = document.getElementById(teacher ? 'teacherAttendanceDate' : 'attendanceDate').value;
+  const key = teacher ? teacherAttendanceKey(settings.currentTerm, settings.currentYear, date)
+    : attendanceKey(document.getElementById('attendanceClassSelect').value, settings.currentTerm, settings.currentYear, date);
+  const prior = attendanceRecordHasMarks(DB.get(teacher ? KEYS.teacherAttendance : KEYS.attendance, {})[key], teacher);
+  const marked = selects.filter(select => select.value).length;
+  button.disabled = !marked && !prior;
+  button.textContent = !marked && prior ? `Clear Saved ${teacher ? 'Teacher' : 'Student'} Attendance` : `Save ${teacher ? 'Teacher' : 'Student'} Attendance`;
+  hint.hidden = false;
+  hint.textContent = marked ? `${marked} of ${selects.length} ${teacher ? 'teachers' : 'students'} marked. Unmarked people will not count for this date.`
+    : prior ? 'All marks are cleared in this draft. Choose Clear to remove the saved attendance for this date.'
+      : `Mark at least one ${teacher ? 'teacher' : 'student'} before saving this date.`;
+}
+
+function bindAttendanceSaveState(wrap, teacher = false) {
+  if (wrap.dataset.attendanceSaveBound) return;
+  wrap.addEventListener('change', event => {
+    if (event.target.matches(teacher ? '.teacher-attendance-status' : '.attendance-status')) refreshAttendanceSaveState(teacher);
+  });
+  wrap.addEventListener('click', event => {
+    if (event.target.closest('.attendance-toolbar button')) refreshAttendanceSaveState(teacher);
+  });
+  wrap.dataset.attendanceSaveBound = '1';
+}
+
 function renderAttendanceForm() {
   const wrap = document.getElementById('attendanceFormWrap');
   const saveBtn = document.getElementById('saveAttendanceBtn');
   if (!wrap) return;
+  document.getElementById('attendanceSaveHint').hidden = true;
+  saveBtn.textContent = 'Save Student Attendance';
   const classId = document.getElementById('attendanceClassSelect').value;
   if (classId && !canAccessClass(classId)) { wrap.innerHTML = '<p class="empty">You do not have access to this class.</p>'; if (saveBtn) saveBtn.disabled = true; return; }
   if (!classId) { wrap.innerHTML = '<p class="empty">Add a class first.</p>'; if (saveBtn) saveBtn.disabled = true; return; }
@@ -6693,6 +6733,8 @@ function renderAttendanceForm() {
   document.getElementById('attendanceAllPresent').addEventListener('click', () => wrap.querySelectorAll('.attendance-status').forEach(s => s.value = 'P'));
   document.getElementById('attendanceAllAbsent').addEventListener('click', () => wrap.querySelectorAll('.attendance-status').forEach(s => s.value = 'A'));
   document.getElementById('attendanceUnmarkAll').addEventListener('click', () => wrap.querySelectorAll('.attendance-status').forEach(s => s.value = ''));
+  bindAttendanceSaveState(wrap);
+  refreshAttendanceSaveState();
   if (typeof captureLiveAttendanceBaseline === 'function') captureLiveAttendanceBaseline();
 }
 
@@ -6716,6 +6758,8 @@ function renderTeacherAttendanceForm() {
   const wrap = document.getElementById('teacherAttendanceFormWrap');
   const saveBtn = document.getElementById('saveTeacherAttendanceBtn');
   if (!wrap) return;
+  document.getElementById('teacherAttendanceSaveHint').hidden = true;
+  saveBtn.textContent = 'Save Teacher Attendance';
   if (!isHeadTeacher()) { wrap.innerHTML = '<p class="empty">Only the Head Teacher can access teacher attendance.</p>'; if (saveBtn) saveBtn.disabled = true; return; }
   const settings = DB.get(KEYS.settings, {});
   if (!settings.currentTerm || !settings.currentYear) { wrap.innerHTML = '<p class="empty">' + (isTeacher() ? 'Your school term and academic year are not available. Retry Sync Center; if they remain missing, ask your Head Teacher to save them in Setup.' : 'Set the current Term and Academic Year in Setup first.') + '</p>'; if (saveBtn) saveBtn.disabled = true; return; }
@@ -6761,6 +6805,8 @@ function renderTeacherAttendanceForm() {
   document.getElementById('teacherAttendanceAllPresent').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = 'P'));
   document.getElementById('teacherAttendanceAllAbsent').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = 'A'));
   document.getElementById('teacherAttendanceUnmarkAll').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = ''));
+  bindAttendanceSaveState(wrap, true);
+  refreshAttendanceSaveState(true);
 }
 
 let editingSchoolCalendarDate = null;
@@ -7933,11 +7979,14 @@ document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
   document.querySelectorAll('#attendanceFormWrap .attendance-status').forEach(select => { if (select.value) statuses[select.dataset.student] = select.value; });
   const key = attendanceKey(classId, settings.currentTerm, settings.currentYear, date);
   const all = DB.get(KEYS.attendance, {});
+  const clearing = !Object.keys(statuses).length;
+  if (clearing && !attendanceRecordHasMarks(all[key])) { alert('Mark at least one student before saving attendance for this date.'); return; }
+  if (clearing && !confirm('Clear all saved student attendance marks for this date? This day will no longer count as recorded.')) return;
   all[key] = { classId, term: settings.currentTerm, year: settings.currentYear, date, entries: statuses };
   DB.set(KEYS.attendance, all);
-  auditAction('update', 'studentAttendance', key, `Saved student attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
+  auditAction('update', 'studentAttendance', key, `${clearing ? 'Cleared' : 'Saved'} student attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderAttendanceForm();
-  alert('Student attendance saved on this device. Check Sync Center for cloud confirmation. Report-card attendance totals use the saved registers.');
+  alert(clearing ? 'Student attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Student attendance saved on this device. Check Sync Center for cloud confirmation. Report-card attendance totals use the saved registers.');
 });
 
 document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', () => {
@@ -7953,11 +8002,14 @@ document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', ()
   if(Object.values(entries).includes('S')&&!['include','exclude'].includes(settings.teacherStrikeRatioPolicy)){alert('Save the strike ratio policy before recording On Strike.');return;}
   const key = teacherAttendanceKey(settings.currentTerm, settings.currentYear, date);
   const all = DB.get(KEYS.teacherAttendance, {});
+  const clearing = !Object.keys(entries).length;
+  if (clearing && !attendanceRecordHasMarks(all[key], true)) { alert('Mark at least one teacher before saving attendance for this date.'); return; }
+  if (clearing && !confirm('Clear all saved teacher attendance marks for this date? This day will no longer count as recorded.')) return;
   all[key] = { term: settings.currentTerm, year: settings.currentYear, date, entries };
   DB.set(KEYS.teacherAttendance, all);
-  auditAction('update', 'teacherAttendance', key, `Saved teacher attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
+  auditAction('update', 'teacherAttendance', key, `${clearing ? 'Cleared' : 'Saved'} teacher attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderTeacherAttendanceForm();
-  alert('Teacher attendance saved on this device. Check Sync Center for cloud confirmation.');
+  alert(clearing ? 'Teacher attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Teacher attendance saved on this device. Check Sync Center for cloud confirmation.');
 });
 
 /* ---------- Grades entry (Class Score /60 + Exam Score /100 per subject) ---------- */
