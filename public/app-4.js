@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.208';
+const APP_VERSION = '40.1.209';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -36,6 +36,7 @@ window.SchoolHubUpdates?.init(APP_VERSION);
 const SYNC_OUTBOX_KEY = 'arc_sync_outbox_v1';
 const VERIFIED_SESSION_PREFIX = 'arc_verified_session_v1__';
 const syncDirtyKeys = new Map();
+const syncPendingSince = new Map();
 const syncErrors = new Map();
 const syncBaseValues = new Map();
 const SYNC_JOURNAL_KEY = 'arc_sync_journal_v2';
@@ -54,7 +55,7 @@ function recoverSyncJournal() {
   localStorage.setItem(SYNC_OUTBOX_KEY, item.outbox);
   localStorage.setItem(item.key, item.payload);
   localStorage.removeItem(SYNC_JOURNAL_KEY);
-  syncDirtyKeys.clear(); syncBaseValues.clear(); loadPersistentSyncOutbox();
+  syncDirtyKeys.clear(); syncPendingSince.clear(); syncBaseValues.clear(); loadPersistentSyncOutbox();
 }
 try { recoverSyncJournal(); } catch (error) {
   console.error('Pending save recovery is blocked; the saved journal has been retained.', error);
@@ -71,7 +72,13 @@ function loadPersistentSyncOutbox() {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
     Object.keys(parsed).forEach(rawKey => {
       const ids = Array.isArray(parsed[rawKey]) ? parsed[rawKey].map(String).filter(Boolean) : [];
-      if (ids.length) syncDirtyKeys.set(rawKey, new Set(ids));
+      if (ids.length) {
+        syncDirtyKeys.set(rawKey, new Set(ids));
+        const saved = stored.since?.[rawKey] || {};
+        const times = Object.create(null);
+        ids.forEach(id => { const time = Number(saved[id]); if (Number.isFinite(time) && time > 0 && time <= Date.now()) times[id] = time; });
+        if (Object.keys(times).length) syncPendingSince.set(rawKey, times);
+      }
     });
   } catch (e) {
     console.warn('Could not restore pending sync queue:', e);
@@ -79,9 +86,15 @@ function loadPersistentSyncOutbox() {
 }
 
 function syncOutboxJson() {
-  const dirty = {};
-  syncDirtyKeys.forEach((ids, key) => { if (ids.size) dirty[key] = Array.from(ids); });
-  return JSON.stringify({version:2, dirty, bases:Object.fromEntries(syncBaseValues)});
+  const dirty = {}, since = {};
+  syncDirtyKeys.forEach((ids, key) => {
+    if (!ids.size) return;
+    dirty[key] = Array.from(ids);
+    const times = syncPendingSince.get(key) || {};
+    const recorded = Object.fromEntries([...ids].filter(id => Number.isFinite(times[id])).map(id => [id, times[id]]));
+    if (Object.keys(recorded).length) since[key] = recorded;
+  });
+  return JSON.stringify({version:2, dirty, bases:Object.fromEntries(syncBaseValues), since});
 }
 function persistSyncOutbox() {
   localStorage.setItem(SYNC_OUTBOX_KEY, syncOutboxJson());
@@ -150,6 +163,7 @@ function markSyncDirty(rawKey, oldValue, newValue, deferPersist) {
   // interpreted as a cloud delete. Explicit Delete/Clear handlers are the only
   // code paths allowed to delete Firestore documents.
   const dirty = syncDirtyKeys.get(rawKey) || new Set();
+  const previousIds = new Set(dirty);
 
   if (Array.isArray(newValue)) {
     const oldById = new Map((Array.isArray(oldValue) ? oldValue : [])
@@ -172,6 +186,9 @@ function markSyncDirty(rawKey, oldValue, newValue, deferPersist) {
   }
 
   if (dirty.size) syncDirtyKeys.set(rawKey, dirty);
+  const times = syncPendingSince.get(rawKey) || Object.create(null);
+  dirty.forEach(id => { if (!previousIds.has(id)) times[id] = Date.now(); });
+  if (Object.keys(times).length) syncPendingSince.set(rawKey, times);
   const bases = syncBaseValues.get(rawKey) || {};
   dirty.forEach(id => {
     if (!Object.prototype.hasOwnProperty.call(bases, id)) {
@@ -187,6 +204,8 @@ function clearSyncDirty(rawKey, ids) {
   const dirty = syncDirtyKeys.get(rawKey);
   if (!dirty) return;
   (ids || []).forEach(id => { dirty.delete(String(id)); const bases=syncBaseValues.get(rawKey); if(bases) delete bases[String(id)]; });
+  const times = syncPendingSince.get(rawKey);
+  if (times) { (ids || []).forEach(id => delete times[String(id)]); if (!Object.keys(times).length) syncPendingSince.delete(rawKey); }
   if (!dirty.size) syncDirtyKeys.delete(rawKey);
   persistSyncOutbox();
   updateOfflineModeBanner();
@@ -1995,7 +2014,7 @@ function renderPendingSyncData() {
         label = isHeadTeacher() ? id.split('__').join(' · ') : 'Saved record needs Head Teacher access';
         restricted = !isHeadTeacher();
       }
-      pendingItems.push({field:match.field,key:match.key,id,label:restricted ? label : (names[match.field] || match.field) + ' · ' + label,restricted});
+      pendingItems.push({field:match.field,key:match.key,id,label:restricted ? label : (names[match.field] || match.field) + ' · ' + label,restricted,since:syncPendingSince.get(match.key)?.[id] || 0});
       if (pendingItems.length <= 30) lines.push('  ' + label);
     }
     if (ids.length > 30) lines.push('  …and ' + (ids.length - 30) + ' more.');
@@ -2017,6 +2036,40 @@ function renderPendingSyncData() {
 
 let syncPendingRenderVersion = 0;
 let syncCenterUploadRunning = false;
+const SYNC_PENDING_ALERT_MS = 2 * 60 * 1000;
+let syncPendingOnlineContext = '', syncPendingOnlineSince = 0, syncPendingRefreshTimer = null;
+function resetSyncPendingOnlineClock() { syncPendingOnlineContext = ''; syncPendingOnlineSince = 0; }
+window.addEventListener?.('online', resetSyncPendingOnlineClock);
+window.addEventListener?.('offline', resetSyncPendingOnlineClock);
+document.addEventListener?.('visibilitychange', resetSyncPendingOnlineClock);
+function syncPendingOnlineStart(uid, schoolId) {
+  if (!uid || !schoolId || currentStatus !== 'active' || !sessionReady || !sessionDataReady || offlineAuthenticatedMode || navigator.onLine === false || document.visibilityState === 'hidden') {
+    resetSyncPendingOnlineClock(); return 0;
+  }
+  const context = JSON.stringify([sessionGeneration, uid, schoolId]);
+  if (context !== syncPendingOnlineContext) { syncPendingOnlineContext = context; syncPendingOnlineSince = Date.now(); }
+  return syncPendingOnlineSince;
+}
+function syncPendingAgeText(since, now = Date.now()) {
+  if (!Number.isFinite(Number(since)) || Number(since) <= 0 || Number(since) > now) return '';
+  const seconds = Math.max(0, Math.floor((now - Number(since)) / 1000));
+  if (seconds < 60) return `saved ${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `saved ${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `saved ${hours}h ago` : `saved ${Math.floor(hours / 24)}d ago`;
+}
+function syncPendingNeedsAlert(since, onlineSince, now = Date.now()) {
+  return !!onlineSince && now - Math.max(Number(since) > 0 ? Number(since) : 0, onlineSince) >= SYNC_PENDING_ALERT_MS;
+}
+function syncPendingAlertKey(uid, schoolId) { return 'schoolhub_pending_alerts_v1_' + schoolId + '_' + uid; }
+function readSyncPendingAlerts(uid, schoolId) {
+  if (!uid || !schoolId) return new Map();
+  try {
+    const entries = JSON.parse(localStorage.getItem(syncPendingAlertKey(uid, schoolId)) || '[]');
+    return new Map(Array.isArray(entries) ? entries.filter(entry => Array.isArray(entry) && entry.length === 2 && typeof entry[0] === 'string') : []);
+  } catch (_) { return new Map(); }
+}
 function syncItemAction(row, label, action) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -2047,16 +2100,33 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
   if (!list || !summary || typeof document.createElement !== 'function') return;
   const version = ++syncPendingRenderVersion;
   const uid = currentUid, schoolId = currentSchoolId;
+  const generation = sessionGeneration;
   let jobs = [];
   try { jobs = await window.SchoolHubSyncQueue?.all('jobs') || []; } catch (_) { /* The local dirty list remains authoritative. */ }
-  if (version !== syncPendingRenderVersion || uid !== currentUid || schoolId !== currentSchoolId) return;
+  if (version !== syncPendingRenderVersion || uid !== currentUid || schoolId !== currentSchoolId || generation !== sessionGeneration) return;
   const byRecord = new Map();
   for (const job of jobs) if (job.uid === uid && job.schoolId === schoolId && job.rawKey) {
     for (const id of Object.keys(job.sentValues || {})) byRecord.set(job.field + ':' + job.rawKey + ':' + id, job);
   }
   const total = items.length + operations + fees.count;
+  const now = Date.now();
+  const onlineSince = syncPendingOnlineStart(uid, schoolId);
+  const alerted = readSyncPendingAlerts(uid, schoolId);
+  const pendingTokens = new Set();
+  let alertsChanged = false;
+  const alertFor = (token, since) => {
+    pendingTokens.add(token);
+    const savedSince = Number(since) > 0 ? Number(since) : 0;
+    if (alerted.get(token) === savedSince) return true;
+    if (!syncPendingNeedsAlert(savedSince, onlineSince, now)) return false;
+    alerted.set(token, savedSince);
+    alertsChanged = true;
+    return true;
+  };
+  let stalledCount = 0;
   summary.textContent = !uid || !schoolId ? 'Sign in to view pending school data.' : total ? `${total} saved item${total === 1 ? '' : 's'} awaiting cloud confirmation.` : 'No pending school data edits on this device.';
   list.replaceChildren();
+  for (const item of items) pendingTokens.add(JSON.stringify(['school', item.key, item.id]));
   for (const item of items.slice(0, 100)) {
     const row = document.createElement('li');
     const title = document.createElement('strong');
@@ -2065,13 +2135,16 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
     const job = byRecord.get(item.field + ':' + item.key + ':' + item.id);
     const error = job?.error;
     const fieldError = syncErrors.get(item.key);
-    state.textContent = item.restricted ? 'Needs access review' : error ? 'Failed — ' + error : fieldError ? 'Area upload failed — see technical details' : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload';
-    state.className = 'sync-item-state' + (error || fieldError || item.restricted ? ' sync-item-error' : '');
+    const stalled = alertFor(JSON.stringify(['school', item.key, item.id]), item.since);
+    if (stalled) stalledCount++;
+    const age = syncPendingAgeText(item.since, now);
+    state.textContent = (item.restricted ? 'Needs access review' : error ? 'Failed — ' + error : fieldError ? 'Area upload failed — see technical details' : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : stalled ? 'Still pending after reconnect' : 'Saved on this device · waiting to upload') + (age ? ' · ' + age : '');
+    state.className = 'sync-item-state' + (error || fieldError || item.restricted ? ' sync-item-error' : stalled ? ' sync-item-warn' : '');
     row.append(title, state);
     if (item.restricted) {
       const hint = document.createElement('small'); hint.textContent = 'Ask the Head Teacher to check your class assignment.'; row.append(hint);
-    } else if (error || fieldError) {
-      if (['settings','grades','attendance','teacherAttendance','remarks'].includes(item.field)) syncItemAction(row, 'Compare with cloud', () => openSyncReviewForItem(item));
+    } else if (error || fieldError || stalled) {
+      if ((error || fieldError) && ['settings','grades','attendance','teacherAttendance','remarks'].includes(item.field)) syncItemAction(row, 'Compare with cloud', () => openSyncReviewForItem(item));
       else syncItemAction(row, 'Retry saved data', () => runSyncCenterSync({dataOnly:true}));
     }
     list.append(row);
@@ -2084,14 +2157,29 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
     if (!count) continue;
     if (!Array.isArray(entries) || entries.length !== count) entries = [];
     if (!entries.length) entries = [{error:fallbackError || '',request:{}}];
-    for (const entry of entries.slice(0, 100)) {
+    for (const [index, entry] of entries.entries()) {
+      const token = JSON.stringify([label, entry.request?.requestId || index]);
+      pendingTokens.add(token);
+      if (index >= 100) continue;
       const row = document.createElement('li');
       const request = entry.request || {};
       const shortId = String(request.requestId || '').slice(0, 12);
-      row.textContent = `${label}${request.action ? ' · ' + request.action : ''}${shortId ? ' · ' + shortId : ''} · ${entry.error ? 'Failed — ' + entry.error : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload'}`;
-      if (entry.error) syncItemAction(row, label === 'School fees' ? 'Open Fees & Receipts' : 'Open Stores & Assets', () => { hideSyncCenter(); showView(label === 'School fees' ? 'fees' : 'operations'); });
+      const stalled = alertFor(token, entry.queuedAt);
+      if (stalled) stalledCount++;
+      const age = syncPendingAgeText(entry.queuedAt, now);
+      row.textContent = `${label}${request.action ? ' · ' + request.action : ''}${shortId ? ' · ' + shortId : ''} · ${entry.error ? 'Failed — ' + entry.error : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : stalled ? 'Still pending after reconnect' : 'Saved on this device · waiting to upload'}${age ? ' · ' + age : ''}`;
+      if (entry.error || stalled) syncItemAction(row, label === 'School fees' ? 'Open Fees & Receipts' : 'Open Stores & Assets', () => { hideSyncCenter(); showView(label === 'School fees' ? 'fees' : 'operations'); });
       list.append(row);
     }
+  }
+  for (const token of alerted.keys()) if (!pendingTokens.has(token)) { alerted.delete(token); alertsChanged = true; }
+  if (alertsChanged && uid && schoolId) {
+    try { localStorage.setItem(syncPendingAlertKey(uid, schoolId), JSON.stringify([...alerted])); } catch (_) { /* Keep the alert visible for this session. */ }
+  }
+  const alert = document.getElementById('syncPendingAlert');
+  if (alert) {
+    alert.classList.toggle('hidden', !stalledCount);
+    alert.textContent = stalledCount ? `${stalledCount} saved change${stalledCount === 1 ? ' has' : 's have'} waited more than 2 minutes after reconnection and still need${stalledCount === 1 ? 's' : ''} cloud confirmation. Review the highlighted item${stalledCount === 1 ? '' : 's'} below. Keep this device’s data until the cloud confirms it.` : '';
   }
 }
 
@@ -2222,11 +2310,16 @@ async function showSyncCenter() {
   if (syncProgressOwner !== owner) { syncProgressOwner = owner; setSyncProgress(0, 'waiting', 'Ready to check saved changes.'); }
   updateOfflineModeBanner();
   await updateSyncCenter();
+  if (!syncPendingRefreshTimer) syncPendingRefreshTimer = setInterval(() => {
+    if (dialog.classList.contains('hidden')) { clearInterval(syncPendingRefreshTimer); syncPendingRefreshTimer = null; return; }
+    renderPendingSyncData();
+  }, 15000);
 }
 
 function hideSyncCenter() {
   const dialog = document.getElementById('syncCenterDialog');
   if (dialog) dialog.classList.add('hidden');
+  if (syncPendingRefreshTimer) { clearInterval(syncPendingRefreshTimer); syncPendingRefreshTimer = null; }
 }
 
 function renderImageSyncDiagnostics(result) {

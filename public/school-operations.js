@@ -44,7 +44,7 @@ async function operationsSubmit(action,data,stableRequestId){
  if(navigator.onLine===false||offlineAuthenticatedMode)throw Error('Connect to the internet to confirm this save. Your entries remain here.');
   const key=operationsQueueKey(s);await operationsWithLock(key,async()=>{
    if(operationsQueueRead(key).length)throw Error('Resolve the pending save before entering another transaction.');
-   const request={...data,action,requestId:stableRequestId||crypto.randomUUID(),expectedUid:s.uid,expectedSchoolId:s.school};localStorage.setItem(key,JSON.stringify([{request}]));
+   const request={...data,action,requestId:stableRequestId||crypto.randomUUID(),expectedUid:s.uid,expectedSchoolId:s.school};localStorage.setItem(key,JSON.stringify([{request,queuedAt:Date.now()}]));
   });
   if(typeof requestSchoolHubBackgroundSync==='function')requestSchoolHubBackgroundSync('operations-save');
   await flushPendingSchoolOperationWrites();
