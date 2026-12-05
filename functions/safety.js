@@ -211,7 +211,17 @@ function register({onCall,HttpsError,db,admin}) {
    let merged;
    try{merged=mergeEdit(clean(withoutDeletedPupils(base)),clean(value),withoutDeletedPupils(remote),validate);}catch(e){if(e instanceof HttpsError)throw e;fail(e.message==='conflict'?'aborted':'invalid-argument',e.message==='conflict'?'Another device changed this record. Your local edit is preserved. Review the current cloud record before retrying.':'Invalid field.');}
    if(['attendance','teacherAttendance'].includes(field)){
-    const parts=key.split('__'),offset=field==='attendance'?1:0,term=parts[offset],year=parts[offset+1],date=parts[offset+2];
+    const nonTeaching=field==='teacherAttendance'&&key.startsWith('nonTeaching__');
+    const parts=key.split('__'),offset=field==='attendance'||nonTeaching?1:0,term=parts[offset],year=parts[offset+1],date=parts[offset+2];
+    if(nonTeaching){
+     if(parts.length!==4||!/^Term [123]$/.test(term)||!/^\d{4}\/\d{4}$/.test(year)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||value.register!=='nonTeaching')fail('invalid-argument','Invalid non-teaching attendance record.');
+     for(const [staffId,status] of Object.entries(value.entries||{})){
+      if(badKey(staffId)||staffId.includes('/')||!['P','A','L','E','O'].includes(status))fail('invalid-argument','Invalid non-teaching attendance mark.');
+      const person=(await tx.get(school.collection('staff').doc(staffId))).data();
+      const role=String(person?.role||'').toLowerCase().replace(/\s+/g,'');
+      if(!role||role.includes('teacher'))fail('failed-precondition','This person is no longer non-teaching staff. Refresh the register.');
+     }
+    }
     if(/^\d{4}-\d{2}-\d{2}$/.test(date||'')){
      const calendar=(await tx.get(school.collection('schoolCalendar').doc(encodeURIComponent(term+'__'+year+'__'+date)))).data();
      const weekday=new Date(date+'T12:00:00Z').getUTCDay();

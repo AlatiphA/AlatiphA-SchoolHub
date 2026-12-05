@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.217';
+const APP_VERSION = '40.1.218';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5738,6 +5738,14 @@ function renderStaff() {
             <option value="Teacher" ${st.role === 'Teacher' ? 'selected' : ''}>Teacher</option>
             <option value="Head Teacher" ${st.role === 'Head Teacher' ? 'selected' : ''}>Head Teacher</option>
             <option value="Assistant Head Teacher" ${st.role === 'Assistant Head Teacher' ? 'selected' : ''}>Assistant Head Teacher</option>
+            <option value="Administrative Staff" ${st.role === 'Administrative Staff' ? 'selected' : ''}>Administrative Staff</option>
+            <option value="Accountant" ${st.role === 'Accountant' ? 'selected' : ''}>Accountant</option>
+            <option value="Cashier" ${st.role === 'Cashier' ? 'selected' : ''}>Cashier</option>
+            <option value="Librarian" ${st.role === 'Librarian' ? 'selected' : ''}>Librarian</option>
+            <option value="Cook" ${st.role === 'Cook' ? 'selected' : ''}>Cook</option>
+            <option value="Cleaner" ${st.role === 'Cleaner' ? 'selected' : ''}>Cleaner</option>
+            <option value="Security" ${st.role === 'Security' ? 'selected' : ''}>Security</option>
+            <option value="Driver" ${st.role === 'Driver' ? 'selected' : ''}>Driver</option>
             <option value="Other" ${st.role === 'Other' ? 'selected' : ''}>Other</option>
           </select>
         </label>
@@ -6291,6 +6299,10 @@ function teacherAttendanceKey(term, year, date) {
   return `${term}__${year}__${date}`;
 }
 
+function nonTeachingAttendanceKey(term, year, date) {
+  return `nonTeaching__${teacherAttendanceKey(term, year, date)}`;
+}
+
 function calendarKey(term, year, date) {
   return `${term}__${year}__${date}`;
 }
@@ -6495,6 +6507,14 @@ function teacherAttendanceRecordsForTerm(term, year) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function nonTeachingAttendanceRecordsForTerm(term, year) {
+  const all = DB.get(KEYS.teacherAttendance, {});
+  const prefix = `nonTeaching__${term}__${year}__`;
+  return Object.keys(all).filter(key => key.startsWith(prefix) && attendanceRecordHasMarks(all[key], true))
+    .map(key => ({ key, date: key.slice(prefix.length), record: all[key] || {} }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function isTeacherStaffRecord(st) {
   const role = String(st && st.role || '').toLowerCase().replace(/\s+/g, '');
   // A Head Teacher is also a teaching staff member and must be included in
@@ -6503,6 +6523,10 @@ function isTeacherStaffRecord(st) {
   // teaching staff.
   return role === 'teacher' || role === 'headteacher' || role === 'assistantheadteacher'
     || role.includes('teacher');
+}
+
+function isNonTeachingStaffRecord(st) {
+  return Boolean(st && st.id && String(st.role || '').trim()) && !isTeacherStaffRecord(st);
 }
 
 function ensureHeadTeacherStaffRecord() {
@@ -6602,6 +6626,31 @@ function teacherAttendanceSummary(term, year) {
       else if (status === 'O') summary[st.id].leave++;
       else if (status === 'S') summary[st.id].strike++;
       summary[st.id].total = summary[st.id].present + summary[st.id].late;
+    });
+  });
+  return { records, summary };
+}
+
+function nonTeachingAttendanceSummary(term, year) {
+  const staff = DB.get(KEYS.staff, []).filter(isNonTeachingStaffRecord);
+  const records = nonTeachingAttendanceRecordsForTerm(term, year);
+  const summary = {};
+  staff.forEach(person => summary[person.id] = { present:0, absent:0, late:0, total:0, excused:0, leave:0, strike:0, recorded:0 });
+  records.forEach(({record,date}) => {
+    if (attendanceDayType(term, year, date) !== 'open') return;
+    const entries = record.entries || record;
+    staff.forEach(person => {
+      const status = String(entries?.[person.id] || '').toUpperCase();
+      if (!status) return;
+      const row = summary[person.id];
+      row.recorded++;
+      if (status === 'P') row.present++;
+      else if (status === 'L') row.late++;
+      else if (status === 'A') row.absent++;
+      else if (status === 'E') row.excused++;
+      else if (status === 'O') row.leave++;
+      else if (status === 'S') row.strike++;
+      row.total = row.present + row.late;
     });
   });
   return { records, summary };
@@ -6773,6 +6822,14 @@ function attendanceReportTeacherRows(term, year, timesOpen) {
   return DB.get(KEYS.staff, []).filter(isTeacherStaffRecord).map(st => ({ staff:st, stats:attendanceReportTeacherStats(st,term,year,timesOpen) }));
 }
 
+function attendanceReportNonTeachingRows(term, year, timesOpen) {
+  const summary = nonTeachingAttendanceSummary(term, year).summary;
+  return DB.get(KEYS.staff, []).filter(isNonTeachingStaffRecord).map(st => {
+    const stats = summary[st.id] || {present:0,late:0,total:0,absent:0,excused:0,leave:0};
+    return {staff:st, stats:{...stats, ratio:attendanceRatio(stats,timesOpen,true)}};
+  });
+}
+
 function attendanceReportDaily(date, term, year, classId, kind) {
   const dayType = attendanceDayType(term, year, date);
   if (dayType !== 'open') return { dayType, rows:[] };
@@ -6814,7 +6871,8 @@ function renderAttendanceReports() {
     html+='<h4 class="attendance-report-section-title">Class Attendance</h4><div class="table-scroll"><table class="grades-table attendance-report-table"><thead><tr><th>Class</th><th>Pupils</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Average Ratio</th></tr></thead><tbody>';
     getAccessibleClasses().forEach(c=>{const x=attendanceSummaryClassStats(c.id,term,year,timesOpen);html+=`<tr><td>${escapeHtml(c.name)}</td><td>${x.pupils}</td><td>${x.present}</td><td>${x.late}</td><td>${x.total}</td><td>${x.absent}</td><td>${formatAttendanceRatio(x.averageRatio)}</td></tr>`;});
     html+='</tbody></table></div>';
-    if(isHeadTeacher()){html+='<h4 class="attendance-report-section-title">Teacher Attendance</h4><div class="table-scroll"><table class="grades-table attendance-report-table"><thead><tr><th>Teacher</th><th>Role</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Excused</th><th>Leave</th><th>On Strike</th><th>Ratio</th></tr></thead><tbody>';attendanceReportTeacherRows(term,year,timesOpen).forEach(x=>html+=`<tr><td>${escapeHtml(x.staff.name)}</td><td>${escapeHtml(x.staff.role||'Teacher')}</td><td>${x.stats.present}</td><td>${x.stats.late}</td><td>${x.stats.total}</td><td>${x.stats.absent}</td><td>${x.stats.excused}</td><td>${x.stats.leave}</td><td>${x.stats.strike||0}</td><td>${formatAttendanceRatio(x.stats.ratio)}</td></tr>`);html+='</tbody></table></div>';}
+    if(isHeadTeacher()){html+='<h4 class="attendance-report-section-title">Teacher Attendance</h4><div class="table-scroll"><table class="grades-table attendance-report-table"><thead><tr><th>Teacher</th><th>Role</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Excused</th><th>Leave</th><th>On Strike</th><th>Ratio</th></tr></thead><tbody>';attendanceReportTeacherRows(term,year,timesOpen).forEach(x=>html+=`<tr><td>${escapeHtml(x.staff.name)}</td><td>${escapeHtml(x.staff.role||'Teacher')}</td><td>${x.stats.present}</td><td>${x.stats.late}</td><td>${x.stats.total}</td><td>${x.stats.absent}</td><td>${x.stats.excused}</td><td>${x.stats.leave}</td><td>${x.stats.strike||0}</td><td>${formatAttendanceRatio(x.stats.ratio)}</td></tr>`);html+='</tbody></table></div>';
+      html+='<h4 class="attendance-report-section-title">Non-teaching Staff Attendance</h4><div class="table-scroll"><table class="grades-table attendance-report-table"><thead><tr><th>Staff member</th><th>Role</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Excused</th><th>Leave</th><th>Ratio</th></tr></thead><tbody>';attendanceReportNonTeachingRows(term,year,timesOpen).forEach(x=>html+=`<tr><td>${escapeHtml(x.staff.name||'Unnamed staff')}</td><td>${escapeHtml(x.staff.role||'Other')}</td><td>${x.stats.present}</td><td>${x.stats.late}</td><td>${x.stats.total}</td><td>${x.stats.absent}</td><td>${x.stats.excused}</td><td>${x.stats.leave}</td><td>${formatAttendanceRatio(x.stats.ratio)}</td></tr>`);html+='</tbody></table></div>';}
   } else if(mode==='daily-students' || mode==='daily-teachers') {
     const date=savedDate; const kind=mode==='daily-teachers'?'teachers':'students'; const data=attendanceReportDaily(date,term,year,savedClass,kind); const d=parseDateOnly(date); const day=d?d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'}):date;
     html+=`<div class="attendance-report-note"><strong>${escapeHtml(day)}</strong> · ${escapeHtml(calendarLabel(data.dayType))}${data.dayType==='open'?'':' · Attendance is not recorded on this date.'}</div>`;
@@ -6899,37 +6957,42 @@ async function renderAttendanceView() {
   installAttendanceDateNavigator();
   const studentOption = document.getElementById('attendanceStudentOption');
   const teacherOption = document.getElementById('attendanceTeacherOption');
+  const nonTeachingOption = document.getElementById('attendanceNonTeachingOption');
   const calendarOption = document.getElementById('attendanceCalendarOption');
   const summaryOption = document.getElementById('attendanceSummaryOption');
   const analysisOption = document.getElementById('attendanceAnalysisOption');
   const reportsOption = document.getElementById('attendanceReportsOption');
-  if (!studentOption || !teacherOption || !calendarOption || !summaryOption || !analysisOption || !reportsOption) return;
+  if (!studentOption || !teacherOption || !nonTeachingOption || !calendarOption || !summaryOption || !analysisOption || !reportsOption) return;
   teacherOption.classList.toggle('hidden', !isHeadTeacher());
+  nonTeachingOption.classList.toggle('hidden', !isHeadTeacher());
   reportsOption.classList.toggle('hidden', false);
   const active = document.querySelector('#attendanceModeBar .attendance-mode.active');
   const mode = (active && active.dataset.mode) || 'students';
-  if (mode === 'teachers' && !isHeadTeacher()) return setAttendanceMode('students');
+  if (['teachers','non-teaching'].includes(mode) && !isHeadTeacher()) return setAttendanceMode('students');
   setAttendanceMode(mode);
 }
 
 function setAttendanceMode(mode) {
-  if (mode === 'teachers' && !isHeadTeacher()) mode = 'students';
+  if (['teachers','non-teaching'].includes(mode) && !isHeadTeacher()) mode = 'students';
   saveAttendanceTabState(mode);
   document.querySelectorAll('#attendanceModeBar .attendance-mode').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
   const studentPanel = document.getElementById('studentAttendancePanel');
   const teacherPanel = document.getElementById('teacherAttendancePanel');
+  const nonTeachingPanel = document.getElementById('nonTeachingAttendancePanel');
   const calendarPanel = document.getElementById('schoolCalendarPanel');
   const summaryPanel = document.getElementById('attendanceSummaryPanel');
   const analysisPanel = document.getElementById('attendanceAnalysisPanel');
   const reportsPanel = document.getElementById('attendanceReportsPanel');
   if (studentPanel) studentPanel.classList.toggle('hidden', mode !== 'students');
   if (teacherPanel) teacherPanel.classList.toggle('hidden', mode !== 'teachers');
+  if (nonTeachingPanel) nonTeachingPanel.classList.toggle('hidden', mode !== 'non-teaching');
   if (calendarPanel) calendarPanel.classList.toggle('hidden', mode !== 'calendar');
   if (summaryPanel) summaryPanel.classList.toggle('hidden', mode !== 'summary');
   if (analysisPanel) analysisPanel.classList.toggle('hidden', mode !== 'analysis');
   if (reportsPanel) reportsPanel.classList.toggle('hidden', mode !== 'reports');
   if (mode === 'students') renderAttendanceClassSelect();
   else if (mode === 'teachers') renderTeacherAttendanceForm();
+  else if (mode === 'non-teaching') renderNonTeachingAttendanceForm();
   else if (mode === 'calendar') renderSchoolCalendar();
   else if (mode === 'summary') renderAttendanceSummary();
   else if (mode === 'analysis') renderAttendanceAnalysis();
@@ -6955,7 +7018,7 @@ function dailyAttendanceCounts(statuses) {
 
 function refreshAttendanceDailyPills(wrap) {
   if (!wrap) return;
-  const statuses = Array.from(wrap.querySelectorAll('.attendance-status, .teacher-attendance-status'), select => select.value);
+  const statuses = Array.from(wrap.querySelectorAll('.attendance-status, .teacher-attendance-status, .non-teaching-attendance-status'), select => select.value);
   const counts = dailyAttendanceCounts(statuses);
   const present = wrap.querySelector('[data-daily-present-late]'), absent = wrap.querySelector('[data-daily-absent]');
   if (present) present.textContent = String(counts.presentLate);
@@ -6966,7 +7029,7 @@ function installAttendanceDailyPills(wrap) {
   if (!wrap) return;
   if (!wrap.dataset.attendanceDailyBound) {
     wrap.addEventListener('change', event => {
-      if (event.target.matches('.attendance-status, .teacher-attendance-status')) refreshAttendanceDailyPills(wrap);
+      if (event.target.matches('.attendance-status, .teacher-attendance-status, .non-teaching-attendance-status')) refreshAttendanceDailyPills(wrap);
     });
     wrap.addEventListener('click', event => {
       if (event.target.closest('.attendance-toolbar button')) refreshAttendanceDailyPills(wrap);
@@ -6981,30 +7044,32 @@ function attendanceSummaryHeader(label, timesOpen, averageRatio) {
 }
 
 function refreshAttendanceSaveState(teacher = false) {
-  const wrap = document.getElementById(teacher ? 'teacherAttendanceFormWrap' : 'attendanceFormWrap');
-  const button = document.getElementById(teacher ? 'saveTeacherAttendanceBtn' : 'saveAttendanceBtn');
-  const hint = document.getElementById(teacher ? 'teacherAttendanceSaveHint' : 'attendanceSaveHint');
+  const nonTeaching = teacher === 'nonTeaching', staff = teacher === true || nonTeaching;
+  const wrap = document.getElementById(nonTeaching ? 'nonTeachingAttendanceFormWrap' : staff ? 'teacherAttendanceFormWrap' : 'attendanceFormWrap');
+  const button = document.getElementById(nonTeaching ? 'saveNonTeachingAttendanceBtn' : staff ? 'saveTeacherAttendanceBtn' : 'saveAttendanceBtn');
+  const hint = document.getElementById(nonTeaching ? 'nonTeachingAttendanceSaveHint' : staff ? 'teacherAttendanceSaveHint' : 'attendanceSaveHint');
   if (!wrap || !button || !hint) return;
-  const selects = [...wrap.querySelectorAll(teacher ? '.teacher-attendance-status' : '.attendance-status')];
+  const selects = [...wrap.querySelectorAll(nonTeaching ? '.non-teaching-attendance-status' : staff ? '.teacher-attendance-status' : '.attendance-status')];
   if (!selects.length) { button.disabled = true; hint.hidden = true; return; }
   const settings = DB.get(KEYS.settings, {});
-  const date = document.getElementById(teacher ? 'teacherAttendanceDate' : 'attendanceDate').value;
-  const key = teacher ? teacherAttendanceKey(settings.currentTerm, settings.currentYear, date)
+  const date = document.getElementById(nonTeaching ? 'nonTeachingAttendanceDate' : staff ? 'teacherAttendanceDate' : 'attendanceDate').value;
+  const key = nonTeaching ? nonTeachingAttendanceKey(settings.currentTerm, settings.currentYear, date) : staff ? teacherAttendanceKey(settings.currentTerm, settings.currentYear, date)
     : attendanceKey(document.getElementById('attendanceClassSelect').value, settings.currentTerm, settings.currentYear, date);
-  const prior = attendanceRecordHasMarks(DB.get(teacher ? KEYS.teacherAttendance : KEYS.attendance, {})[key], teacher);
+  const prior = attendanceRecordHasMarks(DB.get(staff ? KEYS.teacherAttendance : KEYS.attendance, {})[key], staff);
   const marked = selects.filter(select => select.value).length;
   button.disabled = !marked && !prior;
-  button.textContent = !marked && prior ? `Clear Saved ${teacher ? 'Teacher' : 'Student'} Attendance` : `Save ${teacher ? 'Teacher' : 'Student'} Attendance`;
+  const label = nonTeaching ? 'Non-teaching Staff' : staff ? 'Teacher' : 'Student';
+  button.textContent = !marked && prior ? `Clear Saved ${label} Attendance` : `Save ${label} Attendance`;
   hint.hidden = false;
-  hint.textContent = marked ? `${marked} of ${selects.length} ${teacher ? 'teachers' : 'students'} marked. Unmarked people will not count for this date.`
+  hint.textContent = marked ? `${marked} of ${selects.length} ${nonTeaching ? 'non-teaching staff' : staff ? 'teachers' : 'students'} marked. Unmarked people will not count for this date.`
     : prior ? 'All marks are cleared in this draft. Choose Clear to remove the saved attendance for this date.'
-      : `Mark at least one ${teacher ? 'teacher' : 'student'} before saving this date.`;
+      : `Mark at least one ${nonTeaching ? 'non-teaching staff member' : staff ? 'teacher' : 'student'} before saving this date.`;
 }
 
 function bindAttendanceSaveState(wrap, teacher = false) {
   if (wrap.dataset.attendanceSaveBound) return;
   wrap.addEventListener('change', event => {
-    if (event.target.matches(teacher ? '.teacher-attendance-status' : '.attendance-status')) refreshAttendanceSaveState(teacher);
+    if (event.target.matches(teacher === 'nonTeaching' ? '.non-teaching-attendance-status' : teacher ? '.teacher-attendance-status' : '.attendance-status')) refreshAttendanceSaveState(teacher);
   });
   wrap.addEventListener('click', event => {
     if (event.target.closest('.attendance-toolbar button')) refreshAttendanceSaveState(teacher);
@@ -7137,6 +7202,49 @@ function renderTeacherAttendanceForm() {
   document.getElementById('teacherAttendanceUnmarkAll').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = ''));
   bindAttendanceSaveState(wrap, true);
   refreshAttendanceSaveState(true);
+}
+
+function renderNonTeachingAttendanceForm() {
+  const wrap = document.getElementById('nonTeachingAttendanceFormWrap');
+  const saveBtn = document.getElementById('saveNonTeachingAttendanceBtn');
+  const hint = document.getElementById('nonTeachingAttendanceSaveHint');
+  if (!wrap || !saveBtn || !hint) return;
+  hint.hidden = true;
+  if (!isHeadTeacher()) { wrap.innerHTML = '<p class="empty">Only the Head Teacher can access non-teaching staff attendance.</p>'; saveBtn.disabled = true; return; }
+  const settings = DB.get(KEYS.settings, {});
+  if (!settings.currentTerm || !settings.currentYear) { wrap.innerHTML = '<p class="empty">Set the current Term and Academic Year in Setup first.</p>'; saveBtn.disabled = true; return; }
+  const input = document.getElementById('nonTeachingAttendanceDate');
+  const date = input.value || attendanceDateToday();
+  input.value = date;
+  const staff = DB.get(KEYS.staff, []).filter(isNonTeachingStaffRecord);
+  if (!staff.length) { wrap.innerHTML = '<p class="empty">No non-teaching staff have been added. Add a person in Staff and choose a non-teaching role such as Cashier, Cleaner or Other.</p>'; saveBtn.disabled = true; return; }
+  const dayType = attendanceDayType(settings.currentTerm, settings.currentYear, date);
+  if (dayType !== 'open') {
+    const rec = calendarRecord(settings.currentTerm, settings.currentYear, date) || {};
+    wrap.innerHTML = `<div class="attendance-non-school-day"><strong>${calendarLabel(dayType)}</strong><span>${escapeHtml(rec.note || 'No staff attendance is recorded for this date.')}</span></div>`;
+    saveBtn.disabled = true;
+    return;
+  }
+  const key = nonTeachingAttendanceKey(settings.currentTerm, settings.currentYear, date);
+  const record = DB.get(KEYS.teacherAttendance, {})[key] || {};
+  const entries = record.entries || record;
+  const summary = nonTeachingAttendanceSummary(settings.currentTerm, settings.currentYear).summary;
+  const timesOpen = calculateTimesOpen(settings.currentTerm, settings.currentYear);
+  let html = attendanceSummaryHeader('Average Non-teaching Staff Attendance Ratio', timesOpen, averageAttendanceRatio(summary, timesOpen, true));
+  html += '<div class="attendance-toolbar"><button type="button" id="nonTeachingAllPresent" class="btn-text">Mark All Present</button><button type="button" id="nonTeachingAllAbsent" class="btn-text">Mark All Absent</button><button type="button" id="nonTeachingUnmarkAll" class="btn-text">Unmark All</button></div>';
+  html += '<div class="table-scroll"><table class="grades-table attendance-table"><thead><tr><th class="name-col">Staff member</th><th>Role</th><th>Status</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Excused</th><th>Leave</th><th>Attendance Ratio</th></tr></thead><tbody>';
+  staff.forEach(person => {
+    const status = String(entries[person.id] || '').toUpperCase();
+    const row = summary[person.id] || {present:0,late:0,total:0,absent:0,excused:0,leave:0};
+    html += `<tr><td class="name-col">${escapeHtml(person.name || 'Unnamed staff')}</td><td>${escapeHtml(person.role)}</td><td><select class="non-teaching-attendance-status" data-staff="${escapeHtml(String(person.id))}" aria-label="Attendance for ${escapeHtml(person.name || 'staff member')}"><option value="" ${!status?'selected':''}>— Not marked —</option><option value="P" ${status==='P'?'selected':''}>Present</option><option value="A" ${status==='A'?'selected':''}>Absent</option><option value="L" ${status==='L'?'selected':''}>Late</option><option value="E" ${status==='E'?'selected':''}>Excused</option><option value="O" ${status==='O'?'selected':''}>On Leave</option></select></td><td>${row.present}</td><td>${row.late}</td><td><strong>${row.total}</strong></td><td>${row.absent}</td><td>${row.excused}</td><td>${row.leave}</td><td><strong>${formatAttendanceRatio(attendanceRatio(row, timesOpen, true))}</strong></td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  html += `<p class="hint">${nonTeachingAttendanceRecordsForTerm(settings.currentTerm, settings.currentYear).filter(item => attendanceDayType(settings.currentTerm, settings.currentYear, item.date) === 'open').length} open-school non-teaching attendance day(s) recorded for ${escapeHtml(settings.currentTerm)} ${escapeHtml(settings.currentYear)}. Teacher attendance remains separate.</p>`;
+  wrap.innerHTML = html;
+  for (const [id,value] of [['nonTeachingAllPresent','P'],['nonTeachingAllAbsent','A'],['nonTeachingUnmarkAll','']]) document.getElementById(id).onclick = () => { wrap.querySelectorAll('.non-teaching-attendance-status').forEach(select => select.value = value); refreshAttendanceDailyPills(wrap); refreshAttendanceSaveState('nonTeaching'); };
+  installAttendanceDailyPills(wrap);
+  bindAttendanceSaveState(wrap, 'nonTeaching');
+  refreshAttendanceSaveState('nonTeaching');
 }
 
 let editingSchoolCalendarDate = null;
@@ -8261,6 +8369,14 @@ function shiftTeacherAttendanceDate(days) {
   renderTeacherAttendanceForm();
 }
 
+function shiftNonTeachingAttendanceDate(days) {
+  const input = document.getElementById('nonTeachingAttendanceDate');
+  if (!input) return;
+  const current = parseDateOnly(input.value || attendanceDateToday()) || new Date();
+  input.value = dateOnlyString(addDaysDateOnly(current, days));
+  renderNonTeachingAttendanceForm();
+}
+
 function installAttendanceDateNavigator() {
   const input = document.getElementById('attendanceDate');
   if (!input || document.getElementById('attendanceDateNavigator')) return;
@@ -8288,12 +8404,31 @@ function installTeacherAttendanceDateNavigator() {
   next.addEventListener('click',()=>shiftTeacherAttendanceDate(1));
 }
 
+function installNonTeachingAttendanceDateNavigator() {
+  const input = document.getElementById('nonTeachingAttendanceDate');
+  if (!input || document.getElementById('nonTeachingAttendanceDateNavigator')) return;
+  const nav = document.createElement('div');
+  nav.id = 'nonTeachingAttendanceDateNavigator';
+  nav.className = 'attendance-date-navigator teacher-attendance-date-navigator';
+  const prev = document.createElement('button'), next = document.createElement('button');
+  prev.type = next.type = 'button';
+  prev.className = next.className = 'btn-text';
+  prev.textContent = '<'; next.textContent = '>';
+  prev.setAttribute('aria-label', 'Previous date'); next.setAttribute('aria-label', 'Next date');
+  input.parentNode.insertBefore(nav, input);
+  nav.append(prev, input, next);
+  prev.onclick = () => shiftNonTeachingAttendanceDate(-1);
+  next.onclick = () => shiftNonTeachingAttendanceDate(1);
+}
+
 installAttendanceDateNavigator();
 installTeacherAttendanceDateNavigator();
+installNonTeachingAttendanceDateNavigator();
 
 document.getElementById('attendanceClassSelect').addEventListener('change', renderAttendanceForm);
 document.getElementById('attendanceDate').addEventListener('change', renderAttendanceForm);
 document.getElementById('teacherAttendanceDate').addEventListener('change', renderTeacherAttendanceForm);
+document.getElementById('nonTeachingAttendanceDate').addEventListener('change', renderNonTeachingAttendanceForm);
 document.querySelectorAll('#attendanceModeBar .attendance-mode').forEach(btn => btn.addEventListener('click', () => setAttendanceMode(btn.dataset.mode)));
 
 document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
@@ -8340,6 +8475,31 @@ document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', ()
   auditAction('update', 'teacherAttendance', key, `${clearing ? 'Cleared' : 'Saved'} teacher attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderTeacherAttendanceForm();
   alert(clearing ? 'Teacher attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Teacher attendance saved on this device. Check Sync Center for cloud confirmation.');
+});
+
+document.getElementById('saveNonTeachingAttendanceBtn').addEventListener('click', () => {
+  if (window.canSaveLiveTeacherAttendance && !window.canSaveLiveTeacherAttendance()) return;
+  if (!requireHeadTeacher('record or edit non-teaching staff attendance')) return;
+  const settings = DB.get(KEYS.settings, {});
+  if (!settings.currentTerm || !settings.currentYear) { alert('Set the current Term and Academic Year in Setup first.'); return; }
+  const date = document.getElementById('nonTeachingAttendanceDate').value;
+  if (!date) { alert('Select a non-teaching staff attendance date.'); return; }
+  if (attendanceDayType(settings.currentTerm, settings.currentYear, date) !== 'open') { alert('Staff attendance cannot be recorded on weekends, holidays, midterm or strike days.'); return; }
+  const eligible = new Set(DB.get(KEYS.staff, []).filter(isNonTeachingStaffRecord).map(person => String(person.id)));
+  const entries = {};
+  document.querySelectorAll('#nonTeachingAttendanceFormWrap .non-teaching-attendance-status').forEach(select => {
+    if (select.value && eligible.has(select.dataset.staff)) entries[select.dataset.staff] = select.value;
+  });
+  const key = nonTeachingAttendanceKey(settings.currentTerm, settings.currentYear, date);
+  const all = DB.get(KEYS.teacherAttendance, {});
+  const clearing = !Object.keys(entries).length;
+  if (clearing && !attendanceRecordHasMarks(all[key], true)) { alert('Mark at least one non-teaching staff member before saving attendance for this date.'); return; }
+  if (clearing && !confirm('Clear all saved non-teaching staff attendance marks for this date? This day will no longer count as recorded.')) return;
+  all[key] = {register:'nonTeaching', term:settings.currentTerm, year:settings.currentYear, date, entries};
+  DB.set(KEYS.teacherAttendance, all);
+  auditAction('update', 'nonTeachingAttendance', key, `${clearing ? 'Cleared' : 'Saved'} non-teaching staff attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
+  renderNonTeachingAttendanceForm();
+  alert(clearing ? 'Non-teaching staff attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Non-teaching staff attendance saved on this device. Check Sync Center for cloud confirmation. Teacher attendance ratios are unchanged.');
 });
 
 /* ---------- Grades entry (Class Score /60 + Exam Score /100 per subject) ---------- */

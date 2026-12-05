@@ -504,6 +504,14 @@
           <option value="Teacher">Teacher</option>
           <option value="Head Teacher">Head Teacher</option>
           <option value="Assistant Head Teacher">Assistant Head Teacher</option>
+          <option value="Administrative Staff">Administrative Staff</option>
+          <option value="Accountant">Accountant</option>
+          <option value="Cashier">Cashier</option>
+          <option value="Librarian">Librarian</option>
+          <option value="Cook">Cook</option>
+          <option value="Cleaner">Cleaner</option>
+          <option value="Security">Security</option>
+          <option value="Driver">Driver</option>
           <option value="Other">Other</option>
         </select>
       </label>
@@ -712,6 +720,7 @@
     <div id="attendanceModeBar" class="attendance-mode-bar" role="tablist" aria-label="Attendance type">
       <button type="button" id="attendanceStudentOption" class="attendance-mode active" data-mode="students">Students</button>
       <button type="button" id="attendanceTeacherOption" class="attendance-mode hidden" data-mode="teachers">Teachers</button>
+      <button type="button" id="attendanceNonTeachingOption" class="attendance-mode hidden" data-mode="non-teaching">Non-teaching staff</button>
       <button type="button" id="attendanceCalendarOption" class="attendance-mode" data-mode="calendar">Calendar</button>
       <button type="button" id="attendanceSummaryOption" class="attendance-mode" data-mode="summary">Summary</button>
       <button type="button" id="attendanceAnalysisOption" class="attendance-mode" data-mode="analysis">Analytics</button>
@@ -744,6 +753,15 @@
       <button id="saveTeacherAttendanceBtn" class="btn-primary">Save Teacher Attendance</button>
       <p id="teacherAttendanceSaveHint" class="hint" role="status" aria-live="polite" hidden></p>
       <p class="hint">Head Teacher only. Record teacher attendance as Present, Absent, Late, Excused, On Leave, or On Strike. Holidays, Midterm and Strike days are excluded from attendance and Times Open. Teacher attendance is separate from student attendance.</p>
+    </div>
+    <div id="nonTeachingAttendancePanel" class="hidden">
+      <div class="row attendance-teacher-controls">
+        <label>Date<input type="date" id="nonTeachingAttendanceDate"></label>
+      </div>
+      <div id="nonTeachingAttendanceFormWrap"></div>
+      <button type="button" id="saveNonTeachingAttendanceBtn" class="btn-primary">Save Non-teaching Staff Attendance</button>
+      <p id="nonTeachingAttendanceSaveHint" class="hint" role="status" aria-live="polite" hidden></p>
+      <p class="hint">Head Teacher only. Add a non-teaching person in Staff first. This register uses the school calendar but has separate totals; it does not change the average teacher attendance ratio.</p>
     </div>
     <div id="schoolCalendarPanel" class="hidden">
       <div id="schoolCalendarWrap"></div>
@@ -1518,7 +1536,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.217</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.218</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

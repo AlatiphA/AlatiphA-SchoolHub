@@ -282,6 +282,22 @@ test('server preserves marks but rejects stale writes to a school strike date',a
  const before=structuredClone([...f.records]);await assert.rejects(f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:{},value:{entries:{p1:'P'}}},'teacher')),e=>e.code==='failed-precondition');assert.deepEqual([...f.records],before);
 });
 
+test('non-teaching attendance requires a Head Teacher, eligible staff and an open date',async()=>{
+ const f=fixture(),key='nonTeaching__Term 1__2026/2027__2026-12-02';
+ f.records.set('schools/s/staff/cashier',{name:'Cashier',role:'Cashier'});
+ f.records.set('schools/s/staff/teacherStaff',{name:'Teacher',role:'Teacher'});
+ const input={field:'teacherAttendance',key,base:{},value:{register:'nonTeaching',term:'Term 1',year:'2026/2027',date:'2026-12-02',entries:{cashier:'P'}}};
+ await f.handlers.saveSchoolRecord(f.req(input));
+ assert.equal(f.records.get('schools/s/teacherAttendance/'+encodeURIComponent(key)).entries.cashier,'P');
+ await assert.rejects(f.handlers.saveSchoolRecord(f.req({...input,key:'nonTeaching__Term 1__2026/2027__2026-12-03'},'teacher')),e=>e.code==='permission-denied');
+ for(const entries of [{teacherStaff:'P'},{missing:'P'},{cashier:'S'}]){
+  const other={...input,key:'nonTeaching__Term 1__2026/2027__2026-12-03',value:{...input.value,date:'2026-12-03',entries}};
+  await assert.rejects(f.handlers.saveSchoolRecord(f.req(other)),e=>['failed-precondition','invalid-argument'].includes(e.code));
+ }
+ const closed={...input,key:'nonTeaching__Term 1__2026/2027__2026-12-05',value:{...input.value,date:'2026-12-05'}};
+ await assert.rejects(f.handlers.saveSchoolRecord(f.req(closed)),e=>e.code==='failed-precondition');
+});
+
 test('queued record and profile writes reject a changed school inside the transaction',async()=>{const f=fixture();for(const [name,data]of [['saveSchoolRecord',{field:'grades',key:'c1__Term 1__2026/2027',base:{},value:{p1:{math:{e:75}}}}],['saveSchoolProfile',{changes:{schoolName:'New'},base:{schoolName:'Test'}}]]){await assert.rejects(f.handlers[name](f.req({...data,expectedSchoolId:'other'})),e=>e.code==='failed-precondition');}assert.equal(f.records.get('schools/s').profile.schoolName,'Test');});
 
 test('teacher qualifications accept only shared choices and reject arbitrary new text',async()=>{const f=personalFixture();for(const key of ['academicQualification','professionalQualification']){for(const value of require('./staff-qualifications').choices[key]){const old=f.records.get('schools/s/staff/t')[key]||'';await f.handlers.updateMyStaffProfile(f.req({staffRecordId:'t',base:{[key]:old},changes:{[key]:value}},'teacher'));assert.equal(f.records.get('schools/s/staff/t')[key],value);}const old=f.records.get('schools/s/staff/t')[key];await assert.rejects(f.handlers.updateMyStaffProfile(f.req({staffRecordId:'t',base:{[key]:old},changes:{[key]:'Unlisted qualification'}},'teacher')),e=>e.code==='invalid-argument');assert.equal(f.records.get('schools/s/staff/t')[key],old);}});

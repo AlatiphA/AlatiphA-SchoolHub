@@ -6,7 +6,7 @@
  const signature=()=>JSON.stringify(form());
  const clean=()=>!baseline||signature()===baseline;
  function capture(){baseline=signature();}
- for(const name of ['renderSchoolCalendar','renderSchoolCalendarTab','renderTeacherAttendanceForm','renderAttendanceForm']){const original=window[name];if(typeof original==='function')window[name]=function(...args){const result=original.apply(this,args);capture();return result;};}
+ for(const name of ['renderSchoolCalendar','renderSchoolCalendarTab','renderTeacherAttendanceForm','renderNonTeachingAttendanceForm','renderAttendanceForm']){const original=window[name];if(typeof original==='function')window[name]=function(...args){const result=original.apply(this,args);capture();return result;};}
  const ready=()=>FIREBASE_ENABLED&&currentUid&&currentSchoolId&&currentStatus==='active'&&sessionReady&&sessionDataReady&&!cloudHydrationInProgress&&!offlineAuthenticatedMode&&navigator.onLine!==false&&document.visibilityState==='visible'&&!!visibleView();
  function stop(){const s=active;active=null;s?.unsubscribe.forEach(fn=>fn());}
  function refresh(){if(!pending||!clean())return;pending=false;if(visibleView()==='school-calendar')renderSchoolCalendarTab();else{const mode=document.querySelector('#attendanceModeBar .attendance-mode.active')?.dataset.mode||'students';setAttendanceMode(mode);}capture();}

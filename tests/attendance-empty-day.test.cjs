@@ -52,3 +52,32 @@ test('teacher attendance uses the same blank-day and clear-day rules',()=>{
   selects[0].value='';data.teacher[key]={entries:{t1:'E'}};context.refreshAttendanceSaveState(true);
   assert.equal(button.textContent,'Clear Saved Teacher Attendance');
 });
+
+test('non-teaching marks stay in their own dates and do not alter teacher attendance',()=>{
+  const teacher='Term 1__2026/2027__2026-12-02';
+  const nonTeaching='nonTeaching__'+teacher;
+  const data={teacher:{[teacher]:{entries:{t1:'P'}},[nonTeaching]:{entries:{c1:'A'}}}};
+  const context={DB:{get:key=>data[key]},KEYS:{teacherAttendance:'teacher'}};
+  vm.createContext(context);vm.runInContext(recordsCode,context);
+  assert.equal(context.teacherAttendanceRecordsForTerm('Term 1','2026/2027').length,1);
+  assert.equal(context.nonTeachingAttendanceRecordsForTerm('Term 1','2026/2027').length,1);
+  assert.equal(context.teacherAttendanceRecordsForTerm('Term 1','2026/2027')[0].record.entries.c1,undefined);
+  assert.equal(context.nonTeachingAttendanceRecordsForTerm('Term 1','2026/2027')[0].record.entries.t1,undefined);
+});
+
+test('non-teaching attendance cannot save a blank day',()=>{
+  const key='nonTeaching__Term 1__2026/2027__2026-12-02';
+  const selects=[{value:''}];
+  const button={disabled:false,textContent:''},hint={hidden:true,textContent:''};
+  const nodes={nonTeachingAttendanceFormWrap:{querySelectorAll:()=>selects},saveNonTeachingAttendanceBtn:button,nonTeachingAttendanceSaveHint:hint,nonTeachingAttendanceDate:{value:'2026-12-02'}};
+  const data={settings:{currentTerm:'Term 1',currentYear:'2026/2027'},teacher:{}};
+  const context={DB:{get:name=>data[name]},KEYS:{settings:'settings',teacherAttendance:'teacher'},document:{getElementById:id=>nodes[id]},teacherAttendanceKey:()=>key.slice('nonTeaching__'.length),nonTeachingAttendanceKey:()=>key,String};
+  vm.createContext(context);vm.runInContext(recordsCode+buttonCode,context);
+  context.refreshAttendanceSaveState('nonTeaching');
+  assert.equal(button.disabled,true);
+  selects[0].value='P';context.refreshAttendanceSaveState('nonTeaching');
+  assert.equal(button.disabled,false);
+  assert.equal(button.textContent,'Save Non-teaching Staff Attendance');
+  selects[0].value='';data.teacher[key]={entries:{c1:'P'}};context.refreshAttendanceSaveState('nonTeaching');
+  assert.equal(button.textContent,'Clear Saved Non-teaching Staff Attendance');
+});
