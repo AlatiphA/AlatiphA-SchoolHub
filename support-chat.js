@@ -5,18 +5,18 @@
   const call = name => firebase.functions().httpsCallable(name);
   const bubble = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H8l-4 3V4Z"/><path d="M8 9h8M8 13h5"/></svg>';
   const sendIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2Z"/><path d="m11 13 5-5"/></svg>';
+  const attachIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.8 8.8a5 5 0 0 1-7.1-7.1l9.4-9.4a3.5 3.5 0 0 1 5 5l-9.4 9.4a2 2 0 0 1-2.8-2.8l8.7-8.7"/></svg>';
   const root = document.createElement('div');
   root.className = 'support-chat';
-  root.innerHTML = `<button type="button" class="support-chat-launch" aria-label="Open SchoolHub Support chat" aria-expanded="false" title="Chat with SchoolHub Support">${bubble}</button><section class="support-chat-panel" role="dialog" aria-label="SchoolHub Support chat" hidden><header><div><strong>SchoolHub Support</strong><small>Chat with the developer</small></div><button type="button" class="support-chat-close" aria-label="Close Support chat">×</button></header><p class="support-chat-status" role="status"></p><ol class="support-chat-messages" aria-label="Support messages"></ol><form class="support-chat-compose"><label for="supportChatText">Message</label><textarea id="supportChatText" maxlength="2000" rows="2" placeholder="Type a message…" required></textarea><button type="submit" aria-label="Send message" title="Send message">${sendIcon}<span>Send</span></button></form></section>`;
+  root.innerHTML = `<button type="button" class="support-chat-launch" aria-label="Open SchoolHub Support chat" aria-expanded="false" title="Chat with SchoolHub Support">${bubble}</button><section class="support-chat-panel" role="dialog" aria-label="SchoolHub Support chat" hidden><header><div><strong>SchoolHub Support</strong><small>Chat with the developer</small></div><button type="button" class="support-chat-close" aria-label="Close Support chat">×</button></header><p class="support-chat-status" role="status"></p><ol class="support-chat-messages" aria-label="Support messages"></ol><form class="support-chat-compose"><label for="supportChatText">Message</label><div class="support-chat-input-wrap"><textarea id="supportChatText" maxlength="2000" rows="1" placeholder="Type a message…" required></textarea><div class="support-chat-attachment"><label class="support-chat-attach-label" for="supportChatScreenshot" title="Attach screenshot" aria-label="Attach screenshot">${attachIcon}</label><input id="supportChatScreenshot" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Attach screenshot" aria-describedby="supportChatPrivacy"></div><button type="submit" aria-label="Send message" title="Send message">${sendIcon}</button></div><div class="support-chat-preview" hidden><img alt="Screenshot preview before sending"><button type="button" class="support-chat-remove">Remove screenshot</button></div><p class="support-chat-privacy" id="supportChatPrivacy">Before attaching, hide pupil names, IDs, passwords and other private details.</p></form></section>`;
   const launch = root.querySelector('.support-chat-launch'),panel = root.querySelector('.support-chat-panel');
   const badge = document.createElement('span'); badge.className='support-chat-unread'; badge.hidden=true; badge.setAttribute('aria-hidden','true'); launch.appendChild(badge);
   const status = root.querySelector('.support-chat-status'),list = root.querySelector('.support-chat-messages');
   const input = root.querySelector('textarea'),form = root.querySelector('form');
-  const attachment=document.createElement('div');
-  attachment.className='support-chat-attachment';
-  attachment.innerHTML='<label class="support-chat-attach-label" for="supportChatScreenshot">Attach screenshot</label><input id="supportChatScreenshot" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="supportChatPrivacy"><p id="supportChatPrivacy">Before attaching, hide pupil names, IDs, passwords and other private details.</p><div class="support-chat-preview" hidden><img alt="Screenshot preview before sending"><button type="button" class="support-chat-remove">Remove screenshot</button></div>';
-  form.insertBefore(attachment,form.querySelector('button[type="submit"]'));
-  const fileInput=attachment.querySelector('input'),preview=attachment.querySelector('.support-chat-preview');
+  const attachment=form.querySelector('.support-chat-attachment');
+  const fileInput=attachment.querySelector('input'),preview=form.querySelector('.support-chat-preview');
+  function sizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';input.style.overflowY=input.scrollHeight>120?'auto':'hidden';}
+  input.addEventListener('input',sizeInput);sizeInput();
   let imageData='',imageSelection=0;
   attachment.querySelector('.support-chat-remove').onclick=()=>{imageSelection++;imageData='';fileInput.value='';preview.hidden=true;preview.querySelector('img').removeAttribute('src');};
   async function prepareScreenshot(file){
@@ -90,7 +90,7 @@
     event.preventDefault();const message=input.value.trim();if(!message)return;
     if(fileInput.files?.length&&!imageData){status.textContent='Wait for the screenshot preview before sending.';return;}
     const button=form.querySelector('button');button.disabled=true;
-    try {const row=outbox.save(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid,message,imageData?{imageData}:{});input.value='';attachment.querySelector('.support-chat-remove').click();status.textContent='Saved on this device.';await sendSaved(row);}
+    try {const row=outbox.save(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid,message,imageData?{imageData}:{});input.value='';sizeInput();form.querySelector('.support-chat-remove').click();status.textContent='Saved on this device.';await sendSaved(row);}
     catch(error){status.textContent=error.message||'Could not save message on this device.';}
     finally{button.disabled=false;}
   };

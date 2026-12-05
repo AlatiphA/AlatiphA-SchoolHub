@@ -4,6 +4,7 @@
   if(!mount||!window.firebase?.functions)return;
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const call=name=>firebase.functions().httpsCallable(name);
+  const sendIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2Z"/><path d="m11 13 5-5"/></svg>';
   const launcher=document.createElement('button');
   launcher.type='button';
   launcher.className='owner-support-launcher';
@@ -35,7 +36,10 @@
   async function openThread(uid,name,email){
     stop();activeUid=uid;const current=++sequence;
     section.classList.add('show-thread');
-    conversation.innerHTML=`<div class="owner-support-thread-head"><button type="button" class="owner-button" data-support-back aria-label="Back to conversations">←</button><div><h3>${escape(name)}</h3><p class="owner-note">${escape(email)}</p></div></div><p role="status" data-thread-status>Opening…</p><ol class="owner-support-messages" aria-label="Support messages"></ol><form class="owner-support-compose"><label for="ownerSupportReply">Reply</label><textarea id="ownerSupportReply" maxlength="2000" rows="3" required placeholder="Type a message…"></textarea><button type="submit" class="owner-button owner-button-primary">Send reply</button></form>`;
+    conversation.innerHTML=`<div class="owner-support-thread-head"><button type="button" class="owner-button" data-support-back aria-label="Back to conversations">←</button><div><h3>${escape(name)}</h3><p class="owner-note">${escape(email)}</p></div></div><p role="status" data-thread-status>Opening…</p><ol class="owner-support-messages" aria-label="Support messages"></ol><form class="owner-support-compose"><label for="ownerSupportReply">Reply</label><div class="owner-support-input-wrap"><textarea id="ownerSupportReply" maxlength="2000" rows="1" required placeholder="Type a message…"></textarea><button type="submit" class="owner-button owner-button-primary" aria-label="Send reply" title="Send reply">${sendIcon}</button></div></form>`;
+    const replyInput=conversation.querySelector('textarea');
+    const sizeReply=()=>{replyInput.style.height='auto';replyInput.style.height=Math.min(replyInput.scrollHeight,120)+'px';replyInput.style.overflowY=replyInput.scrollHeight>120?'auto':'hidden';};
+    replyInput.addEventListener('input',sizeReply);sizeReply();
     conversation.querySelector('[data-support-back]').onclick=()=>{section.classList.remove('show-thread');stop();};
     const threadStatus=conversation.querySelector('[data-thread-status]');
     try{
@@ -46,7 +50,7 @@
       threadUnsubscribe=firebase.firestore().collection('supportThreads').doc(uid).onSnapshot(snap=>{if(current!==sequence||!visible())return;recipientReadAtMs=Number(snap.data()?.userReadAtMs||0);renderMessages(cloudRows);});
       unsubscribe=firebase.firestore().collection('supportThreads').doc(uid).collection('messages').orderBy('createdAt','desc').limit(100).onSnapshot({includeMetadataChanges:true},snap=>{if(current!==sequence||!visible())return;renderMessages(snap.docs.reverse().map(doc=>{const data=doc.data();return {...data,createdAt:data.createdAt?.toMillis?.()||0,createdAtMs:Number(data.createdAtMs||0)};}));threadStatus.textContent=snap.metadata.fromCache||snap.metadata.hasPendingWrites?'Showing cached or pending messages; cloud status not confirmed.':'Messages confirmed in cloud. Reading is shown per message.';},error=>{threadStatus.textContent=error.message||'Could not refresh messages.';});
     }catch(error){threadStatus.textContent=error.message||'Could not open conversation.';}
-    conversation.querySelector('form').onsubmit=async event=>{event.preventDefault();const input=conversation.querySelector('textarea'),button=conversation.querySelector('button[type="submit"]'),text=input.value.trim();if(!text)return;button.disabled=true;try{const row=outbox.save(firebase.auth().currentUser?.uid,'support',uid,text,{uid});input.value='';threadStatus.textContent='Saved on this device.';await sendSaved(row);}catch(error){threadStatus.textContent=error.message||'Could not save message on this device.';}finally{button.disabled=false;}};
+    conversation.querySelector('form').onsubmit=async event=>{event.preventDefault();const input=replyInput,button=conversation.querySelector('button[type="submit"]'),text=input.value.trim();if(!text)return;button.disabled=true;try{const row=outbox.save(firebase.auth().currentUser?.uid,'support',uid,text,{uid});input.value='';sizeReply();threadStatus.textContent='Saved on this device.';await sendSaved(row);}catch(error){threadStatus.textContent=error.message||'Could not save message on this device.';}finally{button.disabled=false;}};
   }
   async function loadThreads(){
     if(!available())return;if(visible())status.textContent='Loading Support conversations…';
