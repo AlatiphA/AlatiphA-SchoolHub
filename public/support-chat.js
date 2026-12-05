@@ -97,6 +97,18 @@
     catch(error){status.textContent=error.message||'Could not save message on this device.';}
     finally{button.disabled=false;}
   };
-  firebase.auth().onAuthStateChanged(user=>{stop();cloudRows=[];watchUnread(user?.uid);if(!panel.hidden)load();if(user)for(const row of outbox?.list(user.uid,'support',user.uid)||[])if(row.state==='saved')sendSaved(row);});
+  let chatUid = null;
+  firebase.auth().onAuthStateChanged(user=>{
+    const uid=user?.uid||null;
+    if(uid!==chatUid){
+      if(!panel.hidden)close(false);
+      list.replaceChildren();status.textContent='';input.value='';sizeInput();
+      form.querySelector('.support-chat-remove').click();
+      chatUid=uid;
+    }
+    stop();cloudRows=[];watchUnread(uid);
+    if(!panel.hidden)load();
+    if(user)for(const row of outbox?.list(uid,'support',uid)||[])if(row.state==='saved')sendSaved(row);
+  });
   document.body.appendChild(root);
 })();

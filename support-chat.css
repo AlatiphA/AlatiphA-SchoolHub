@@ -1,6 +1,11 @@
 .support-chat{position:fixed;right:16px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:9500;font-family:inherit;color:#1b2c23}
 .support-chat[hidden]{display:none!important}
-html.sessionRestoring .support-chat{display:none}
+html.sessionRestoring .support-chat,
+html.authing .support-chat,
+html.locked .support-chat,
+html.schoolChoice .support-chat,
+html.pendingApproval .support-chat,
+html.disabledAccess .support-chat{display:none}
 .support-chat *{box-sizing:border-box}
 .support-chat-launch{display:flex;align-items:center;gap:9px;min-height:52px;padding:10px 16px;border:1px solid #b7aa83;border-radius:28px;background:#1b2c23;color:#fff;font-family:inherit;font-size:15px;font-weight:600;box-shadow:0 6px 22px #0003;cursor:pointer}
 .support-chat-launch svg,.support-chat-compose svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
