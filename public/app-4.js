@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.202';
+const APP_VERSION = '40.1.204';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1951,26 +1951,33 @@ function renderPendingSyncData() {
   if (!el) return;
   if (!currentUid || !currentSchoolId || currentStatus !== 'active') {
     el.textContent = 'Sign in to view pending school data.';
+    renderPendingSyncItems([]);
     if (typeof window !== 'undefined') window.SchoolHubConflictReview?.refresh();
     return;
   }
   const names = {settings:'School setup',classes:'Classes',subjects:'Subjects',students:'Students',staff:'Staff',grades:'Grades',attendance:'Pupil attendance',teacherAttendance:'Teacher attendance',schoolCalendar:'School calendar',remarks:'Remarks'};
   const lines = [];
+  const pendingItems = [];
   for (const match of syncableFields()) {
     const ids = dirtyIdsFor(match.key);
     if (!ids.length) continue;
     lines.push((names[match.field] || match.field) + ': ' + ids.length + ' pending');
     const allowed = isHeadTeacher() ? null : classIdsForCloudSync();
     const classes = DB.get(KEYS.classes, []);
-    for (const id of ids.slice(0, 30)) {
+    for (const id of ids) {
+      let label = 'Record ' + id;
+      let restricted = false;
       if (['attendance','grades','remarks'].includes(match.field)) {
         const parts = id.split('__'), classId = parts[0];
-        if (allowed && !allowed.has(classId)) { lines.push('  A saved record needs renewed class access.'); continue; }
+        if (allowed && !allowed.has(classId)) { label = 'Saved record needs renewed class access'; restricted = true; }
         const cls = classes.find(c => String(c.id) === classId);
-        lines.push('  ' + (cls ? cls.name : classId) + ' · ' + parts.slice(1).join(' · '));
+        if (!restricted) label = (cls ? cls.name : classId) + ' · ' + parts.slice(1).join(' · ');
       } else if (match.field === 'teacherAttendance') {
-        lines.push(isHeadTeacher() ? '  ' + id.split('__').join(' · ') : '  A saved record needs Head Teacher access.');
-      } else lines.push('  Record: ' + id);
+        label = isHeadTeacher() ? id.split('__').join(' · ') : 'Saved record needs Head Teacher access';
+        restricted = !isHeadTeacher();
+      }
+      pendingItems.push({field:match.field,key:match.key,id,label:restricted ? label : (names[match.field] || match.field) + ' · ' + label,restricted});
+      if (pendingItems.length <= 30) lines.push('  ' + label);
     }
     if (ids.length > 30) lines.push('  …and ' + (ids.length - 30) + ' more.');
     const failure = syncErrors.get(match.key);
@@ -1985,7 +1992,72 @@ function renderPendingSyncData() {
   if (fees.count) lines.push('School fees: ' + fees.count + ' pending.' + (fees.error ? '\n  Last error: ' + fees.error : ''));
   if(fees.error)lines.push('Open Fees & Receipts to review rejected fee requests. A missing fee-edit reason can be corrected and resubmitted there. Fee requests are separate from the conflicting-edits list below.');
   el.textContent = lines.length ? lines.join('\n') + '\nSaved edits are retained. Pending uploads are not necessarily conflicts. Review each error in its own section; retrying does not overwrite conflicting cloud records.' : 'No pending school data edits on this device.';
+  renderPendingSyncItems(pendingItems, operations, fees);
   if (typeof window !== 'undefined') window.SchoolHubConflictReview?.refresh();
+}
+
+let syncPendingRenderVersion = 0;
+let syncCenterUploadRunning = false;
+async function renderPendingSyncItems(items, operations = 0, fees = {count:0,error:''}) {
+  const list = document.getElementById('syncPendingItems');
+  const summary = document.getElementById('syncPendingSummary');
+  if (!list || !summary || typeof document.createElement !== 'function') return;
+  const version = ++syncPendingRenderVersion;
+  const uid = currentUid, schoolId = currentSchoolId;
+  let jobs = [];
+  try { jobs = await window.SchoolHubSyncQueue?.all('jobs') || []; } catch (_) { /* The local dirty list remains authoritative. */ }
+  if (version !== syncPendingRenderVersion || uid !== currentUid || schoolId !== currentSchoolId) return;
+  const byRecord = new Map();
+  for (const job of jobs) if (job.uid === uid && job.schoolId === schoolId && job.rawKey) {
+    for (const id of Object.keys(job.sentValues || {})) byRecord.set(job.field + ':' + job.rawKey + ':' + id, job);
+  }
+  const total = items.length + operations + fees.count;
+  summary.textContent = total ? `${total} saved item${total === 1 ? '' : 's'} awaiting cloud confirmation.` : 'No pending school data edits on this device.';
+  list.replaceChildren();
+  for (const item of items.slice(0, 100)) {
+    const row = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = item.label;
+    const state = document.createElement('span');
+    const job = byRecord.get(item.field + ':' + item.key + ':' + item.id);
+    const error = job?.error;
+    const fieldError = syncErrors.get(item.key);
+    state.textContent = item.restricted ? 'Needs access review' : error ? 'Failed — ' + error : fieldError ? 'Area upload failed — see technical details' : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload';
+    state.className = 'sync-item-state' + (error || fieldError || item.restricted ? ' sync-item-error' : '');
+    row.append(title, state);
+    list.append(row);
+  }
+  if (items.length > 100) { const more = document.createElement('li'); more.textContent = `${items.length - 100} more saved records. See Technical details.`; list.append(more); }
+  let operationEntries = [], feeEntries = [];
+  try { if (operations && typeof operationsQueueRead === 'function') operationEntries = operationsQueueRead(); } catch (_) { /* Show recovery status below. */ }
+  try { if (fees.count) feeEntries = JSON.parse(localStorage.getItem('schoolhub_fee_queue_' + schoolId + '_' + uid) || '[]'); } catch (_) { /* Show recovery status below. */ }
+  for (const [label, count, entries, fallbackError] of [['School operations', operations, operationEntries, 'Saved operations need recovery.'], ['School fees', fees.count, feeEntries, fees.error]]) {
+    if (!count) continue;
+    if (!Array.isArray(entries) || entries.length !== count) entries = [];
+    if (!entries.length) entries = [{error:fallbackError || '',request:{}}];
+    for (const entry of entries.slice(0, 100)) {
+      const row = document.createElement('li');
+      const request = entry.request || {};
+      const shortId = String(request.requestId || '').slice(0, 12);
+      row.textContent = `${label}${request.action ? ' · ' + request.action : ''}${shortId ? ' · ' + shortId : ''} · ${entry.error ? 'Failed — ' + entry.error : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload'}`;
+      list.append(row);
+    }
+  }
+}
+
+function setSyncProgress(step, state, summary) {
+  const list = document.getElementById('syncProgressSteps');
+  const status = document.getElementById('syncProgressSummary');
+  if (status) status.textContent = summary;
+  if (!list?.children) return;
+  for (let index = 0; index < list.children.length; index++) {
+    const item = list.children[index];
+    const finished = state === 'done' || state === 'error';
+    const phase = finished ? index < step ? (state === 'error' && index === step - 1 ? 'error' : 'done') : state === 'error' && step === 0 && index === 0 ? 'error' : 'skipped'
+      : index < step ? 'done' : index === step ? state : 'waiting';
+    item.dataset.state = phase;
+    item.setAttribute('aria-current', phase === 'running' ? 'step' : 'false');
+  }
 }
 
 async function updateSyncCenter() {
@@ -2098,19 +2170,30 @@ async function runSyncCenterSync() {
   const current = () => isCurrentSession(token, uid, school);
   const verified = () => current() && sessionReady && sessionDataReady && currentStatus === 'active' && !offlineAuthenticatedMode;
   setSyncCenterActionsBusy(true);
+  const startingCount = pendingSyncCountForCurrentSchool();
+  setSyncProgress(0, 'running', 'Step 1 of ' + (dataOnly ? '2' : '4') + ': checking school access…');
   if (status) status.textContent = 'Checking your account and uploading saved data edits…';
   try {
     // A normal connected session needs only a membership check here. A full
     // cloud pull follows below for Sync Everything.
     await revalidateAndSyncAfterReconnect(true, {userInitiated:true,metadataOnly:true});
     if (!verified()) throw new Error('Account verification is incomplete. Saved edits remain on this device.');
+    setSyncProgress(1, 'running', 'Step 2 of ' + (dataOnly ? '2' : '4') + ': uploading ' + startingCount + ' saved item' + (startingCount === 1 ? '' : 's') + '…');
     // Reconnect may report a conflict and return. Explicitly await the retained
     // outbox; downloading images does not confirm that data edits were uploaded.
     const failures = [];
+    syncCenterUploadRunning = true;
+    renderPendingSyncData();
     try { await flushAllSchoolHubWrites(); } catch (error) { failures.push(error.message || String(error)); }
+    syncCenterUploadRunning = false;
     if (!verified()) return;
+    const remainingAfterUpload = pendingSyncCountForCurrentSchool();
+    renderPendingSyncData();
     if (dataOnly) {
       const pending = pendingSyncCountForCurrentSchool() > 0 || hasPendingSchoolHubSync();
+      setSyncProgress(2, pending || failures.length ? 'error' : 'done', pending || failures.length
+        ? `${Math.max(0, startingCount - remainingAfterUpload)} confirmed in cloud; ${remainingAfterUpload} still pending. Review item statuses below.`
+        : `${startingCount} saved item${startingCount === 1 ? '' : 's'} confirmed in cloud. Data sync complete.`);
       if (status) status.textContent = pending || failures.length
         ? 'Data sync incomplete. ' + (pending ? 'Saved data edits are still pending. See Pending school data above. ' : '') + failures.join(' · ')
         : 'Saved data synced. No pending data edits.';
@@ -2121,25 +2204,33 @@ async function runSyncCenterSync() {
       if (lastData) lastData.textContent = formatSyncTime(localStorage.getItem(LAST_SYNCED_KEY));
       return;
     }
+    setSyncProgress(2, 'running', `Step 3 of 4: ${Math.max(0, startingCount - remainingAfterUpload)} uploaded; refreshing school data…`);
     if (status) status.textContent = 'Refreshing school data…';
     try { await pullCloudData(); } catch (error) { failures.push('Cloud refresh: ' + (error.message || String(error))); }
     if (!verified()) return;
     renderCloudSyncStatus();
     renderClasses(); renderStudents(); renderSubjects(); renderStaff(); renderQuickAccessList(); renderHome();
     let result = {downloaded:0,repaired:0,failed:0};
+    setSyncProgress(3, 'running', 'Step 4 of 4: checking photos and signatures…');
     if (status) status.textContent = 'Checking photos and signatures…';
     try { result = await syncImagesFromCloud({ force: false }); } catch (error) { failures.push('Images: ' + (error.message || String(error))); }
     if (!verified()) return;
     renderImageSyncDiagnostics(result);
     const pending = pendingSyncCountForCurrentSchool() > 0 || hasPendingSchoolHubSync();
+    const remaining = pendingSyncCountForCurrentSchool();
+    setSyncProgress(4, pending || failures.length || result.failed ? 'error' : 'done', pending || failures.length || result.failed
+      ? `${Math.max(0, startingCount - remaining)} data item${startingCount - remaining === 1 ? '' : 's'} confirmed; ${remaining} pending; ${result.failed} image${result.failed === 1 ? '' : 's'} failed. Review details below.`
+      : `Sync complete. ${startingCount} saved data item${startingCount === 1 ? '' : 's'} confirmed; ${result.downloaded} image${result.downloaded === 1 ? '' : 's'} downloaded.`);
     if (status) status.textContent = pending || failures.length
       ? 'Sync incomplete. ' + (pending ? 'Saved data edits are still pending. See Pending school data above. ' : '') + failures.join(' · ') + ' Images: ' + result.downloaded + ' downloaded, ' + result.failed + ' failed.'
       : result.failed ? 'Data edits uploaded. Image sync incomplete: ' + result.failed + ' failed.'
       : 'Sync complete: no pending data edits. Images: ' + result.downloaded + ' downloaded, ' + (result.repaired || 0) + ' metadata repaired, 0 failed.';
     await updateSyncCenter(result);
   } catch (e) {
+    if (current()) setSyncProgress(0, 'error', 'Sync stopped: ' + (e && e.message ? e.message : String(e || 'Unknown error')));
     if (current() && status) status.textContent = 'Data sync incomplete: ' + (e && e.message ? e.message : String(e || 'Unknown error')) + ' Saved edits remain on this device.';
   } finally {
+    syncCenterUploadRunning = false;
     if (!current() && status) status.textContent = '';
     if (current()) renderPendingSyncData();
     setSyncCenterActionsBusy(false);
