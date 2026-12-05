@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.204';
+const APP_VERSION = '40.1.205';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1998,6 +1998,30 @@ function renderPendingSyncData() {
 
 let syncPendingRenderVersion = 0;
 let syncCenterUploadRunning = false;
+function syncItemAction(row, label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn-secondary sync-item-action';
+  button.textContent = label;
+  button.disabled = syncCenterUploadRunning;
+  button.onclick = action;
+  row.append(button);
+}
+function openSyncReviewForItem(item) {
+  const review = window.SchoolHubConflictReview;
+  const select = document.getElementById('syncReviewSelect');
+  if (!review || !select) return;
+  review.refresh();
+  const target = item.field === 'settings' ? '__profile__' : item.id;
+  const option = Array.from(select.options).find(option => {
+    try { const value = JSON.parse(option.value); return value.field === item.field && value.key === target && value.rawKey === item.key; }
+    catch (_) { return false; }
+  });
+  if (!option) { document.getElementById('syncReviewStatus').textContent = 'This record is not available for review with your current access.'; return; }
+  select.value = option.value;
+  document.getElementById('syncReviewHeading')?.scrollIntoView?.({block:'start',behavior:'smooth'});
+  review.open();
+}
 async function renderPendingSyncItems(items, operations = 0, fees = {count:0,error:''}) {
   const list = document.getElementById('syncPendingItems');
   const summary = document.getElementById('syncPendingSummary');
@@ -2012,7 +2036,7 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
     for (const id of Object.keys(job.sentValues || {})) byRecord.set(job.field + ':' + job.rawKey + ':' + id, job);
   }
   const total = items.length + operations + fees.count;
-  summary.textContent = total ? `${total} saved item${total === 1 ? '' : 's'} awaiting cloud confirmation.` : 'No pending school data edits on this device.';
+  summary.textContent = !uid || !schoolId ? 'Sign in to view pending school data.' : total ? `${total} saved item${total === 1 ? '' : 's'} awaiting cloud confirmation.` : 'No pending school data edits on this device.';
   list.replaceChildren();
   for (const item of items.slice(0, 100)) {
     const row = document.createElement('li');
@@ -2025,6 +2049,12 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
     state.textContent = item.restricted ? 'Needs access review' : error ? 'Failed — ' + error : fieldError ? 'Area upload failed — see technical details' : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload';
     state.className = 'sync-item-state' + (error || fieldError || item.restricted ? ' sync-item-error' : '');
     row.append(title, state);
+    if (item.restricted) {
+      const hint = document.createElement('small'); hint.textContent = 'Ask the Head Teacher to check your class assignment.'; row.append(hint);
+    } else if (error || fieldError) {
+      if (['settings','grades','attendance','teacherAttendance','remarks'].includes(item.field)) syncItemAction(row, 'Compare with cloud', () => openSyncReviewForItem(item));
+      else syncItemAction(row, 'Retry saved data', () => runSyncCenterSync({dataOnly:true}));
+    }
     list.append(row);
   }
   if (items.length > 100) { const more = document.createElement('li'); more.textContent = `${items.length - 100} more saved records. See Technical details.`; list.append(more); }
@@ -2040,6 +2070,7 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
       const request = entry.request || {};
       const shortId = String(request.requestId || '').slice(0, 12);
       row.textContent = `${label}${request.action ? ' · ' + request.action : ''}${shortId ? ' · ' + shortId : ''} · ${entry.error ? 'Failed — ' + entry.error : syncCenterUploadRunning ? 'Uploading · awaiting cloud confirmation' : 'Saved on this device · waiting to upload'}`;
+      if (entry.error) syncItemAction(row, label === 'School fees' ? 'Open Fees & Receipts' : 'Open Stores & Assets', () => { hideSyncCenter(); showView(label === 'School fees' ? 'fees' : 'operations'); });
       list.append(row);
     }
   }
