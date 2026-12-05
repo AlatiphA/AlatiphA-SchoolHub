@@ -18,7 +18,7 @@
   function sizeInput(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';input.style.overflowY=input.scrollHeight>120?'auto':'hidden';}
   input.addEventListener('input',sizeInput);sizeInput();
   let imageData='',imageSelection=0;
-  attachment.querySelector('.support-chat-remove').onclick=()=>{imageSelection++;imageData='';fileInput.value='';preview.hidden=true;preview.querySelector('img').removeAttribute('src');};
+  form.querySelector('.support-chat-remove').onclick=()=>{imageSelection++;imageData='';fileInput.value='';preview.hidden=true;preview.querySelector('img').removeAttribute('src');};
   async function prepareScreenshot(file){
     if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a PNG, JPEG or WebP screenshot under 12 MB.');
     const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read screenshot.'));reader.onload=()=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Could not open screenshot.'));img.src=reader.result;};reader.readAsDataURL(file);});
