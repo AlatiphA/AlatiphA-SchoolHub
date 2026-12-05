@@ -447,6 +447,8 @@
 #feesWrap button { margin: 10px 8px 10px 0; }
 #feesWrap td, #feesWrap th { padding: 12px; text-align: left; }
 #feeMessage { white-space: pre-wrap; }
+#app #view-fees #feeMessage:has(button){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+#app #view-fees #feeMessage button{width:auto;min-height:44px;margin:0;}
 @media print {
  body:has(#feeReceiptDialog) > :not(#feeReceiptDialog) { display: none !important; }
  #feeReceiptDialog { position: static !important; display: block !important; background: white !important; }

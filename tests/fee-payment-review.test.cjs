@@ -49,3 +49,15 @@ test('receipt preview shows the payment details and makes confirmation explicit'
  assert.equal(await review,null);
  assert.ok(dialog.removed);
 });
+
+test('receipt action appears only for a cloud-confirmed receipt number',()=>{
+ const message={children:[],replaceChildren(...children){this.children=children;}};
+ context.document={getElementById:id=>id==='feeMessage'?message:null,createElement:()=>({textContent:'',onclick:null})};
+ let viewed=null;context.showFeeReceipt=payment=>{viewed=payment;};
+ const offer=vm.runInContext('feeOfferConfirmedReceipt',context);
+ offer({amount:5000});assert.equal(message.children.length,0);
+ const payment={receipt:'FEE-000123',amount:5000};offer(payment);
+ assert.equal(message.children[0].textContent,'Confirmed in cloud. Receipt FEE-000123 is ready.');
+ assert.equal(message.children[1].textContent,'View receipt');
+ message.children[1].onclick();assert.equal(viewed,payment);
+});
