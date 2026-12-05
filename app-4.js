@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.205';
+const APP_VERSION = '40.1.206';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -2091,9 +2091,54 @@ function setSyncProgress(step, state, summary) {
   }
 }
 
+function syncHistoryKey(uid = currentUid, school = currentSchoolId) {
+  return uid && school ? 'schoolhub_sync_history_v1_' + school + '_' + uid : '';
+}
+function readSyncHistory(uid = currentUid, school = currentSchoolId) {
+  const key = syncHistoryKey(uid, school);
+  if (!key) return [];
+  try {
+    const rows = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(rows) ? rows.filter(row => row && Number.isFinite(row.at)).slice(0, 8) : [];
+  } catch (_) { return []; }
+}
+function renderSyncHistory() {
+  const summary = document.getElementById('syncHistorySummary');
+  const list = document.getElementById('syncHistoryList');
+  if (!summary || !list || typeof document.createElement !== 'function') return;
+  list.replaceChildren();
+  if (!currentUid || !currentSchoolId || currentStatus !== 'active') { summary.textContent = 'Sign in to view this device’s sync activity.'; return; }
+  const rows = readSyncHistory();
+  summary.textContent = rows.length ? `Latest attempt: ${rows[0].outcome} · ${new Date(rows[0].at).toLocaleString()}. Saved on this device only.` : 'No manual sync attempts recorded on this device yet.';
+  for (const row of rows) {
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = `${row.mode} · ${row.outcome}`;
+    const details = document.createElement('span');
+    details.textContent = `${new Date(row.at).toLocaleString()} · Pending data ${row.started} → ${row.pending}${row.mode !== 'Saved data' ? ` · Images downloaded ${row.downloaded}, published ${row.published || 0}, failed ${row.failed}` : ''}${row.outcome === 'Stopped' && row.stage ? ` · Stopped at ${row.stage}` : ''}`;
+    item.append(title, details);
+    list.append(item);
+  }
+}
+function recordSyncHistory(entry, uid = currentUid, school = currentSchoolId) {
+  const key = syncHistoryKey(uid, school);
+  if (!key || uid !== currentUid || school !== currentSchoolId) return;
+  const row = {
+    at: Date.now(),
+    mode: ['Everything','Saved data','Images','Image recovery'].includes(entry.mode) ? entry.mode : 'Everything',
+    outcome: ['Complete','Incomplete','Stopped'].includes(entry.outcome) ? entry.outcome : 'Stopped',
+    started: Math.max(0, Number(entry.started) || 0), pending: Math.max(0, Number(entry.pending) || 0),
+    downloaded: Math.max(0, Number(entry.downloaded) || 0), published: Math.max(0, Number(entry.published) || 0), failed: Math.max(0, Number(entry.failed) || 0),
+    stage: String(entry.stage || '').slice(0, 40)
+  };
+  try { localStorage.setItem(key, JSON.stringify([row, ...readSyncHistory(uid, school)].slice(0, 8))); } catch (_) { /* Sync is unaffected when device storage is full. */ }
+  renderSyncHistory();
+}
+
 async function updateSyncCenter() {
   const imageResult = arguments[0];
   if (typeof renderPendingSyncData === 'function') renderPendingSyncData();
+  renderSyncHistory();
   const cloudEl = document.getElementById('syncCloudImages');
   const localEl = document.getElementById('syncLocalImages');
   const lastEl = document.getElementById('syncLastImage');
@@ -2200,6 +2245,7 @@ async function runSyncCenterSync() {
   const token = sessionGeneration, uid = currentUid, school = currentSchoolId;
   const current = () => isCurrentSession(token, uid, school);
   const verified = () => current() && sessionReady && sessionDataReady && currentStatus === 'active' && !offlineAuthenticatedMode;
+  let historyOutcome = 'Stopped', historyStage = 'Account check', historyDownloaded = 0, historyFailed = 0;
   setSyncCenterActionsBusy(true);
   const startingCount = pendingSyncCountForCurrentSchool();
   setSyncProgress(0, 'running', 'Step 1 of ' + (dataOnly ? '2' : '4') + ': checking school access…');
@@ -2209,6 +2255,7 @@ async function runSyncCenterSync() {
     // cloud pull follows below for Sync Everything.
     await revalidateAndSyncAfterReconnect(true, {userInitiated:true,metadataOnly:true});
     if (!verified()) throw new Error('Account verification is incomplete. Saved edits remain on this device.');
+    historyStage = 'Data upload';
     setSyncProgress(1, 'running', 'Step 2 of ' + (dataOnly ? '2' : '4') + ': uploading ' + startingCount + ' saved item' + (startingCount === 1 ? '' : 's') + '…');
     // Reconnect may report a conflict and return. Explicitly await the retained
     // outbox; downloading images does not confirm that data edits were uploaded.
@@ -2222,6 +2269,7 @@ async function runSyncCenterSync() {
     renderPendingSyncData();
     if (dataOnly) {
       const pending = pendingSyncCountForCurrentSchool() > 0 || hasPendingSchoolHubSync();
+      historyOutcome = pending || failures.length ? 'Incomplete' : 'Complete';
       setSyncProgress(2, pending || failures.length ? 'error' : 'done', pending || failures.length
         ? `${Math.max(0, startingCount - remainingAfterUpload)} confirmed in cloud; ${remainingAfterUpload} still pending. Review item statuses below.`
         : `${startingCount} saved item${startingCount === 1 ? '' : 's'} confirmed in cloud. Data sync complete.`);
@@ -2235,6 +2283,7 @@ async function runSyncCenterSync() {
       if (lastData) lastData.textContent = formatSyncTime(localStorage.getItem(LAST_SYNCED_KEY));
       return;
     }
+    historyStage = 'School data refresh';
     setSyncProgress(2, 'running', `Step 3 of 4: ${Math.max(0, startingCount - remainingAfterUpload)} uploaded; refreshing school data…`);
     if (status) status.textContent = 'Refreshing school data…';
     try { await pullCloudData(); } catch (error) { failures.push('Cloud refresh: ' + (error.message || String(error))); }
@@ -2242,12 +2291,16 @@ async function runSyncCenterSync() {
     renderCloudSyncStatus();
     renderClasses(); renderStudents(); renderSubjects(); renderStaff(); renderQuickAccessList(); renderHome();
     let result = {downloaded:0,repaired:0,failed:0};
+    historyStage = 'Image sync';
     setSyncProgress(3, 'running', 'Step 4 of 4: checking photos and signatures…');
     if (status) status.textContent = 'Checking photos and signatures…';
     try { result = await syncImagesFromCloud({ force: false }); } catch (error) { failures.push('Images: ' + (error.message || String(error))); }
     if (!verified()) return;
+    historyDownloaded = result.downloaded || 0;
+    historyFailed = result.failed || 0;
     renderImageSyncDiagnostics(result);
     const pending = pendingSyncCountForCurrentSchool() > 0 || hasPendingSchoolHubSync();
+    historyOutcome = pending || failures.length || result.failed ? 'Incomplete' : 'Complete';
     const remaining = pendingSyncCountForCurrentSchool();
     setSyncProgress(4, pending || failures.length || result.failed ? 'error' : 'done', pending || failures.length || result.failed
       ? `${Math.max(0, startingCount - remaining)} data item${startingCount - remaining === 1 ? '' : 's'} confirmed; ${remaining} pending; ${result.failed} image${result.failed === 1 ? '' : 's'} failed. Review details below.`
@@ -2263,7 +2316,10 @@ async function runSyncCenterSync() {
   } finally {
     syncCenterUploadRunning = false;
     if (!current() && status) status.textContent = '';
-    if (current()) renderPendingSyncData();
+    if (current()) {
+      renderPendingSyncData();
+      recordSyncHistory({mode:dataOnly ? 'Saved data' : 'Everything',outcome:historyOutcome,stage:historyStage,started:startingCount,pending:pendingSyncCountForCurrentSchool(),downloaded:historyDownloaded,failed:historyFailed},uid,school);
+    }
     setSyncCenterActionsBusy(false);
   }
 }
@@ -2408,15 +2464,19 @@ if (syncCenterRecoverBtn) {
       if (status) status.textContent = 'Only the Head Teacher can recover local images to the cloud.';
       return;
     }
+    const generation = sessionGeneration, uid = currentUid, school = currentSchoolId, started = pendingSyncCountForCurrentSchool();
+    let outcome = 'Stopped', published = 0, failed = 0;
     setSyncCenterActionsBusy(true);
     if (status) status.textContent = 'Registering this browser’s local images in the cloud…';
     try {
       const result = await publishLocalImagesToCloud();
+      published = result.published || 0; failed = result.failed || 0; outcome = failed ? 'Incomplete' : 'Complete';
       if (status) status.textContent = `Recovery complete: ${result.published} published, ${result.skipped} already registered, ${result.failed} failed.`;
       await updateSyncCenter(result);
     } catch (e) {
       if (status) status.textContent = 'Image recovery failed: ' + (e.message || e);
     } finally {
+      if (isCurrentSession(generation, uid, school)) recordSyncHistory({mode:'Image recovery',outcome,stage:'Image recovery',started,pending:pendingSyncCountForCurrentSchool(),published,failed},uid,school);
       setSyncCenterActionsBusy(false);
     }
   });
@@ -2445,17 +2505,22 @@ if (syncCenterImagesBtn) {
   syncCenterImagesBtn.addEventListener('click', async () => {
     const status = document.getElementById('syncCenterActionStatus');
     if (syncCenterImagesBtn.disabled) return;
+    const generation = sessionGeneration, uid = currentUid, school = currentSchoolId, started = pendingSyncCountForCurrentSchool();
+    let outcome = 'Stopped', published = 0, downloaded = 0, failed = 0;
     setSyncCenterActionsBusy(true);
     if (status) status.textContent = 'Synchronizing images…';
     try {
       let recovery = { published: 0, skipped: 0, failed: 0 };
       if (isHeadTeacher()) recovery = await publishLocalImagesToCloud();
+      published = recovery.published || 0; failed = recovery.failed || 0;
       const result = await syncImagesFromCloud({ force: false });
+      downloaded = result.downloaded || 0; failed += result.failed || 0; outcome = failed ? 'Incomplete' : 'Complete';
       if (status) status.textContent = `${result.failed + (recovery.failed || 0) ? 'Image sync incomplete' : 'Sync complete (images only)'}: ${result.local}/${result.total} cloud images local, ${result.downloaded} downloaded, ${recovery.published || 0} local image${recovery.published === 1 ? '' : 's'} published, ${result.failed + (recovery.failed || 0)} failed`;
       await updateSyncCenter();
     } catch (err) {
       if (status) status.textContent = 'Image sync failed: ' + (err && err.message ? err.message : String(err));
     } finally {
+      if (isCurrentSession(generation, uid, school)) recordSyncHistory({mode:'Images',outcome,stage:'Image sync',started,pending:pendingSyncCountForCurrentSchool(),published,downloaded,failed},uid,school);
       setSyncCenterActionsBusy(false);
     }
   });
