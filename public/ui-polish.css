@@ -1514,3 +1514,24 @@
   .broadsheet-print-host .broadsheet-table thead{display:table-header-group}
   .broadsheet-print-host .broadsheet-table tr{break-inside:avoid}
 }
+/* Keep Setup's primary choices visible and its detailed grading reference optional. */
+#app #view-setup>.setup-intro{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
+#app #view-setup>.setup-panel{min-width:0;margin:0 0 16px;padding:18px;border:1px solid var(--rule);border-radius:16px;background:var(--surface-alt)}
+#app #view-setup .setup-panel-heading{margin-bottom:16px}
+#app #view-setup .setup-panel-heading h3{margin:0 0 4px;color:var(--paper);font-size:17px;line-height:1.3}
+#app #view-setup .setup-panel-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+#app #view-setup .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#app #view-setup .setup-fields>*{min-width:0}
+#app #view-setup .setup-fields>#logoPreviewWrap,#app #view-setup .setup-fields>#gradingChoiceSummary,#app #view-setup .setup-fields>.setup-help{grid-column:1/-1}
+#app #view-setup .setup-panel .row:last-child,#app #view-setup .setup-fields>label:nth-last-child(-n+2){margin-bottom:0}
+#app #view-setup .setup-fields .hint{margin:0 0 14px;font-size:13px}
+#app #view-setup .setup-help,#app #view-setup>.setup-reference{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.6}
+#app #view-setup .setup-help{margin:0 0 16px}
+#app #view-setup .setup-help summary,#app #view-setup>.setup-reference summary{color:var(--paper);font-weight:600;cursor:pointer}
+#app #view-setup .setup-help p,#app #view-setup>.setup-reference .hint{margin:12px 0 0;font-size:13px;line-height:1.6}
+#app #view-setup>.setup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
+#app #view-setup>.setup-actions #setupRecoveryPreview{flex-basis:100%}
+#app #view-setup>.setup-actions .hint{flex-basis:100%;margin:0;font-size:13px}
+#app #view-setup>.setup-reference{margin-bottom:18px}
+@media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
+@media(max-width:600px){#app #view-setup>.setup-panel{padding:14px}#app #view-setup .setup-fields{grid-template-columns:minmax(0,1fr)}#app #view-setup .setup-panel .row{flex-direction:column;align-items:stretch;gap:0}#app #view-setup .setup-panel .row label{margin-bottom:14px}#app #view-setup>.setup-actions{display:grid;grid-template-columns:1fr}#app #view-setup>.setup-actions button{width:100%}}
