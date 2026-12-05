@@ -1,4 +1,5 @@
 .support-chat{position:fixed;right:16px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:9500;font-family:inherit;color:#1b2c23}
+.support-chat[hidden]{display:none!important}
 html.sessionRestoring .support-chat{display:none}
 .support-chat *{box-sizing:border-box}
 .support-chat-launch{display:flex;align-items:center;gap:9px;min-height:52px;padding:10px 16px;border:1px solid #b7aa83;border-radius:28px;background:#1b2c23;color:#fff;font-family:inherit;font-size:15px;font-weight:600;box-shadow:0 6px 22px #0003;cursor:pointer}

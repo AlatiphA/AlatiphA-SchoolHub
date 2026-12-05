@@ -10,6 +10,8 @@
   root.className = 'support-chat';
   root.innerHTML = `<button type="button" class="support-chat-launch" aria-label="Open SchoolHub Support chat" aria-expanded="false" title="Chat with SchoolHub Support">${bubble}</button><section class="support-chat-panel" role="dialog" aria-label="SchoolHub Support chat" hidden><header><div><strong>SchoolHub Support</strong><small>Chat with the developer</small></div><button type="button" class="support-chat-close" aria-label="Close Support chat">×</button></header><p class="support-chat-status" role="status"></p><ol class="support-chat-messages" aria-label="Support messages"></ol><form class="support-chat-compose"><label for="supportChatText">Message</label><div class="support-chat-input-wrap"><textarea id="supportChatText" maxlength="2000" rows="1" placeholder="Type a message…" required></textarea><div class="support-chat-attachment"><label class="support-chat-attach-label" for="supportChatScreenshot" title="Attach screenshot" aria-label="Attach screenshot">${attachIcon}</label><input id="supportChatScreenshot" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Attach screenshot" aria-describedby="supportChatPrivacy"></div><button type="submit" aria-label="Send message" title="Send message">${sendIcon}</button></div><div class="support-chat-preview" hidden><img alt="Screenshot preview before sending"><button type="button" class="support-chat-remove">Remove screenshot</button></div><p class="support-chat-privacy" id="supportChatPrivacy">Before attaching, hide pupil names, IDs, passwords and other private details.</p></form></section>`;
   const launch = root.querySelector('.support-chat-launch'),panel = root.querySelector('.support-chat-panel');
+  const parentPortal = document.body.classList.contains('parent-portal-page');
+  if (parentPortal) root.hidden = true;
   const badge = document.createElement('span'); badge.className='support-chat-unread'; badge.hidden=true; badge.setAttribute('aria-hidden','true'); launch.appendChild(badge);
   const status = root.querySelector('.support-chat-status'),list = root.querySelector('.support-chat-messages');
   const input = root.querySelector('textarea'),form = root.querySelector('form');
@@ -84,7 +86,8 @@
     } catch(error) {if(current===token)status.textContent=error.message||'Could not open Support chat. Check your connection and try again.';}
   }
   function open() {panel.hidden=false;launch.setAttribute('aria-expanded','true');load();input.focus();}
-  function close() {stop();panel.hidden=true;launch.setAttribute('aria-expanded','false');launch.focus();}
+  function close(returnFocus = true) {stop();panel.hidden=true;launch.setAttribute('aria-expanded','false');if(returnFocus)launch.focus();}
+  if (parentPortal) window.SchoolHubParentSupport = allowed => {if(!allowed && !panel.hidden)close(false);root.hidden=!allowed;};
   launch.onclick=()=>panel.hidden?open():close();root.querySelector('.support-chat-close').onclick=close;
   form.onsubmit=async event=>{
     event.preventDefault();const message=input.value.trim();if(!message)return;

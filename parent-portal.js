@@ -133,7 +133,7 @@
     statusBox.dataset.state = state;
     statusBox.hidden = !message;
   }
-  function hideAll() { authBox.hidden = true; verifyBox.hidden = true; claimBox.hidden = true; dataBox.hidden = true; }
+  function hideAll() { authBox.hidden = true; verifyBox.hidden = true; claimBox.hidden = true; dataBox.hidden = true; window.SchoolHubParentSupport?.(false); }
   function money(cents) {
     return new Intl.NumberFormat('en-GH', { style: 'currency', currency: 'GHS', minimumFractionDigits: 2 }).format(Number(cents || 0) / 100);
   }
@@ -267,6 +267,7 @@
     }));
     document.querySelector('.parent-portal-intro > p:last-child').textContent = `${data.schoolName} · Attendance, reports, grades, fee statements and receipts`;
     dataBox.hidden = false;
+    window.SchoolHubParentSupport?.(true);
   }
 
   async function loadParentData(user) {
@@ -274,12 +275,15 @@
     setStatus('Loading your linked learner information…');
     try {
       const result = await callable('getParentPortalData')({});
+      if (firebase.auth().currentUser?.uid !== user.uid) return;
       renderParentData(result.data || {}, user);
       window.refreshParentChatUnread?.();
       setStatus('Information updated from the school.', 'success');
     } catch (error) {
+      if (firebase.auth().currentUser?.uid !== user.uid) return;
       setStatus(error.message || 'Could not load your learner information. Check your connection and retry.', 'error');
       dataBox.hidden = false;
+      window.SchoolHubParentSupport?.(true);
       document.getElementById('parentLearnerCards').innerHTML = '<div class="parent-card"><p>Your saved access remains with the school. Use Refresh to try again.</p></div>';
     }
   }
