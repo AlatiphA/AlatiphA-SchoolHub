@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.206';
+const APP_VERSION = '40.1.207';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -505,7 +505,26 @@ function updateOfflineModeBanner(message) {
       : pending ? pending + ' record change(s) saved on this device and waiting for cloud confirmation. Open Sync Center.'
       : offline ? 'Offline. No pending record changes. Open Sync Center.' : 'No pending record changes on this device. Open Sync Center.';
     const automatic=typeof window==='undefined'?null:window.SchoolHubAutomaticSync?.status?.({failed,writeFailed,hydrationFailed,reviewRequired,pending,offline,checking,waiting,quietRecovery,loading:!sessionReady||!sessionDataReady||cloudHydrationInProgress});
-    if(automatic){statusButton.textContent=automatic.label;statusButton.dataset.state=automatic.state;statusButton.title=automatic.detail+' Open Sync Center.';const detail=document.getElementById('automaticSyncDetail');if(detail&&detail.textContent!==automatic.label+': '+automatic.detail)detail.textContent=automatic.label+': '+automatic.detail;}
+    if(automatic){
+      statusButton.textContent=automatic.label;statusButton.dataset.state=automatic.state;statusButton.title=automatic.detail+' Open Sync Center.';
+      const detail=document.getElementById('automaticSyncDetail');
+      if(detail&&detail.textContent!==automatic.detail)detail.textContent=automatic.detail;
+      const state=document.getElementById('syncAutoState');
+      if(state){state.textContent=automatic.label;state.dataset.state=automatic.state;}
+      const next=document.getElementById('syncAutoNext');
+      const snapshot=window.SchoolHubAutomaticSync?.snapshot?.();
+      if(next&&snapshot){
+        const last=snapshot.lastChecked?'Last confirmed screen refresh: '+new Date(snapshot.lastChecked).toLocaleString()+'. ':'No screen refresh confirmed in this session. ';
+        const wait=Math.max(0,Math.ceil((snapshot.nextAt-Date.now())/1000));
+        const upcoming=!snapshot.online?'Screen refresh resumes after connection and account verification.'
+          :!snapshot.visible?'Screen refresh resumes when this tab is visible.'
+          :snapshot.editing?'Screen refresh pauses while you edit or keep a dialog open.'
+          :snapshot.busy?'Checking school data now…'
+          :snapshot.nextAt?'Next screen refresh in about '+wait+' second'+(wait===1?'':'s')+'.'
+          :'Waiting for the first screen refresh.';
+        next.textContent=last+upcoming+' Saved uploads are tracked separately under Pending school data.';
+      }
+    }
     statusButton.setAttribute('aria-label', statusButton.textContent + '. ' + statusButton.title);
   }
   banner.classList.toggle('hidden', quietRecovery || (!offline && !pending && !reconnecting && !prolonged && !failed));
@@ -2198,6 +2217,7 @@ async function showSyncCenter() {
   // Keep diagnostic dialogs mutually exclusive so About cannot reappear underneath.
   hideAboutDialog();
   dialog.classList.remove('hidden');
+  updateOfflineModeBanner();
   await updateSyncCenter();
 }
 

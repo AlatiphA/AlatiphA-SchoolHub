@@ -73,5 +73,7 @@
  document.addEventListener('focusin',capture,true);document.addEventListener('pointerdown',capture,true);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick();});
  window.addEventListener('online',tick);setInterval(tick,2000);tick();
- window.SchoolHubAutomaticSync={editing,tick,refreshCore,status,saved:view=>{if(currentVisibleViewName()===view){baseline=new WeakMap();capture();}}};
+ window.SchoolHubAutomaticSync={editing,tick,refreshCore,status,
+  snapshot:()=>{const sameAccount=account===JSON.stringify([sessionGeneration,currentUid,currentSchoolId]);return {lastChecked:sameAccount?lastChecked:0,nextAt:sameAccount?nextAt:0,busy:sameAccount&&busy,lastFailure:sameAccount&&lastFailure,editing:editing(),online:navigator.onLine!==false,visible:document.visibilityState==='visible'};},
+  saved:view=>{if(currentVisibleViewName()===view){baseline=new WeakMap();capture();}}};
 })();
