@@ -55,5 +55,5 @@
       return { sent: false, error };
     } finally { active.delete(row.id); }
   }
-  window.SchoolHubChatOutbox = { list, save, deliver };
+  window.SchoolHubChatOutbox = { list, save, deliver, discard: remove };
 })();

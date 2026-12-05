@@ -5,15 +5,16 @@ const {register}=require('../functions/support-chat');
 class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
 function fixture(){
   const records=new Map([['users/head',{schoolId:'school',role:'headteacher',status:'active',displayName:'Head'}],['users/teacher',{schoolId:'school',role:'teacher',status:'active'}],['users/parent',{schoolId:'school',role:'parent',status:'active',email:'parent@example.com'}],['users/disabled',{schoolId:'school',role:'teacher',status:'disabled'}]]);
+  const files=new Map();
   const accounts={head:{email:'head@example.com',emailVerified:true},teacher:{email:'teacher@example.com',emailVerified:true},parent:{email:'parent@example.com',emailVerified:true},disabled:{email:'disabled@example.com',emailVerified:true},owner:{email:'owner@example.com',emailVerified:true,customClaims:{schoolhubOwner:true}}};
   let serial=0;
   const snap=path=>({id:path.split('/').at(-1),exists:records.has(path),data:()=>records.get(path)});
-  const doc=path=>({path,get:async()=>snap(path),collection:name=>collection(`${path}/${name}`)});
+  const doc=path=>({id:path.split('/').at(-1),path,get:async()=>snap(path),collection:name=>collection(`${path}/${name}`)});
   const collection=path=>({doc:id=>doc(`${path}/${id||'m'+ ++serial}`),orderBy(){this.descending=true;return this;},limit(){return this;},async get(){const keys=[...records.keys()].filter(key=>key.startsWith(path+'/')&&key.split('/').length===path.split('/').length+1);return {docs:(this.descending?keys.reverse():keys).map(snap)};}});
   const db={collection,async runTransaction(fn){const writes=[];await fn({get:ref=>Promise.resolve(snap(ref.path)),set:(ref,value,opts)=>writes.push([ref.path,value,opts?.merge]),create:(ref,value)=>writes.push([ref.path,value,false])});for(const [path,value,merge] of writes)records.set(path,merge?{...(records.get(path)||{}),...value}:value);}};
-  const handlers=register({db,onCall:(_options,handler)=>handler,HttpsError,admin:{auth:()=>({getUser:async uid=>accounts[uid]}),firestore:{FieldValue:{serverTimestamp:()=>({toMillis:()=>Date.now()})}}}});
+  const handlers=register({db,onCall:(_options,handler)=>handler,HttpsError,admin:{auth:()=>({getUser:async uid=>accounts[uid]}),firestore:{FieldValue:{serverTimestamp:()=>({toMillis:()=>Date.now()})}},storage:()=>({bucket:()=>({file:path=>({save:async(bytes,options)=>{if(files.has(path)){const error=Error('Exists');error.code=412;throw error;}files.set(path,{bytes,metadata:options.metadata});},getMetadata:async()=>[{metadata:files.get(path)?.metadata?.metadata||{}}],download:async()=>[files.get(path).bytes]})})})}});
   const req=(uid,data={},token={})=>({auth:{uid,token:{email_verified:true,email:accounts[uid]?.email,schoolhubOwner:uid==='owner',...token}},data});
-  return {handlers,req,records};
+  return {handlers,req,records,files};
 }
 test('school user can message support and owner can reply in the same conversation',async()=>{
   const {handlers,req}=fixture();
@@ -62,4 +63,29 @@ test('support retries are idempotent and read state changes only when recipient 
   await assert.rejects(handlers.sendSupportChatMessage(req('head',{...payload,text:'Changed text'})),error=>error.code==='already-exists');
   await handlers.getSupportChat(req('owner',{uid:'head'}));
   assert.ok(records.get('supportThreads/head').ownerReadAtMs>=records.get(path).createdAtMs);
+});
+test('private Support screenshot can be viewed only by its user and owner',async()=>{
+  const {handlers,req,records,files}=fixture();
+  const bytes=Buffer.from([0xff,0xd8,0xff,0x01,0x02,0xff,0xd9]);
+  const payload={text:'See this error',clientMessageId:'screenshot_1',imageData:bytes.toString('base64')};
+  await handlers.sendSupportChatMessage(req('head',payload));
+  assert.equal(files.size,1);
+  assert.deepEqual([...files.keys()],['support-chat/head/head_screenshot_1.jpg']);
+  const messageId='head_screenshot_1';
+  assert.equal(records.get(`supportThreads/head/messages/${messageId}`).hasScreenshot,true);
+  const owner=await handlers.getSupportChat(req('owner',{uid:'head'}));
+  assert.equal(owner.messages[0].hasScreenshot,true);
+  assert.equal(owner.messages[0].imageData,undefined);
+  assert.equal((await handlers.getSupportChatScreenshot(req('owner',{uid:'head',messageId}))).imageData,payload.imageData);
+  assert.equal((await handlers.getSupportChatScreenshot(req('head',{messageId}))).imageData,payload.imageData);
+  await assert.rejects(handlers.getSupportChatScreenshot(req('teacher',{uid:'head',messageId})),error=>error.code==='not-found');
+  await handlers.sendSupportChatMessage(req('head',payload));
+  assert.equal(files.size,1);
+  assert.equal(records.get('supportThreads/head').ownerUnread,0);
+  await assert.rejects(handlers.sendSupportChatMessage(req('head',{...payload,imageData:Buffer.from([0xff,0xd8,0xff,0x09,0xff,0xd9]).toString('base64')})),error=>error.code==='already-exists');
+});
+test('Support screenshot rejects non-JPEG and oversized data',async()=>{
+  const {handlers,req}=fixture();
+  await assert.rejects(handlers.sendSupportChatMessage(req('head',{text:'Bad',imageData:Buffer.from('not a photo').toString('base64')})),error=>error.code==='invalid-argument');
+  await assert.rejects(handlers.sendSupportChatMessage(req('head',{text:'Huge',imageData:'A'.repeat(1400001)})),error=>error.code==='invalid-argument');
 });

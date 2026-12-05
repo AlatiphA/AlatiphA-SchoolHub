@@ -103,6 +103,14 @@ test('support chat is readable only by its user and owner; all client writes are
   await assertFails(setDoc(doc(owner,'supportThreads/head/messages/two'),{text:'Untrusted'}));
   await assertFails(getDocs(collection(owner,'supportThreads')));
 });
+test('Support screenshots cannot be read or uploaded through client Storage',async()=>{
+  const path='support-chat/head/head_screenshot_1.jpg',bytes=new Uint8Array([0xff,0xd8,0xff,0xd9]);
+  for(const uid of ['head','teacher','parent','owner','outsider']){
+    const storage=env.authenticatedContext(uid,{email_verified:true,schoolhubOwner:uid==='owner'}).storage();
+    await assertFails(uploadBytes(ref(storage,path),bytes,{contentType:'image/jpeg'}));
+    await assertFails(getBytes(ref(storage,path)));
+  }
+});
 test('record writes and year archives require the server even for heads',async()=>{
   for(const uid of ['head','teacher']){
     const db=env.authenticatedContext(uid).firestore();

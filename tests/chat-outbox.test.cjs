@@ -36,3 +36,9 @@ test('failed chat send remains on device for explicit retry',async()=>{
   assert.equal(retried.sent,true);
   assert.equal(outbox.list('parent','parent','learner').length,0);
 });
+test('an unsent screenshot can be discarded from device storage',()=>{
+  const {outbox}=fixture();
+  const row=outbox.save('user','support','user','Private screenshot',{imageData:'secret'});
+  outbox.discard(row.id);
+  assert.equal(outbox.list('user','support','user').length,0);
+});

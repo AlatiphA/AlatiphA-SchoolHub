@@ -12,6 +12,26 @@
   const badge = document.createElement('span'); badge.className='support-chat-unread'; badge.hidden=true; badge.setAttribute('aria-hidden','true'); launch.appendChild(badge);
   const status = root.querySelector('.support-chat-status'),list = root.querySelector('.support-chat-messages');
   const input = root.querySelector('textarea'),form = root.querySelector('form');
+  const attachment=document.createElement('div');
+  attachment.className='support-chat-attachment';
+  attachment.innerHTML='<label class="support-chat-attach-label" for="supportChatScreenshot">Attach screenshot</label><input id="supportChatScreenshot" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="supportChatPrivacy"><p id="supportChatPrivacy">Before attaching, hide pupil names, IDs, passwords and other private details.</p><div class="support-chat-preview" hidden><img alt="Screenshot preview before sending"><button type="button" class="support-chat-remove">Remove screenshot</button></div>';
+  form.insertBefore(attachment,form.querySelector('button[type="submit"]'));
+  const fileInput=attachment.querySelector('input'),preview=attachment.querySelector('.support-chat-preview');
+  let imageData='',imageSelection=0;
+  attachment.querySelector('.support-chat-remove').onclick=()=>{imageSelection++;imageData='';fileInput.value='';preview.hidden=true;preview.querySelector('img').removeAttribute('src');};
+  async function prepareScreenshot(file){
+    if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Choose a PNG, JPEG or WebP screenshot under 12 MB.');
+    const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Could not read screenshot.'));reader.onload=()=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Could not open screenshot.'));img.src=reader.result;};reader.readAsDataURL(file);});
+    const canvas=document.createElement('canvas');
+    for(const [max,quality] of [[1800,.86],[1600,.8],[1400,.75],[1200,.7]]){
+      const scale=Math.min(1,max/Math.max(source.width,source.height));canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale));
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
+      const url=canvas.toDataURL('image/jpeg',quality);
+      if(url.length<1200000)return url;
+    }
+    throw Error('Screenshot is too large after resizing. Crop it and try again.');
+  }
+  fileInput.onchange=async()=>{const file=fileInput.files?.[0],selection=++imageSelection;if(!file)return;imageData='';preview.hidden=true;status.textContent='Preparing screenshot preview…';try{const url=await prepareScreenshot(file);if(selection!==imageSelection)return;imageData=url.split(',')[1];preview.querySelector('img').src=url;preview.hidden=false;status.textContent='Review the screenshot and hide private details before sending.';}catch(error){if(selection!==imageSelection)return;fileInput.value='';imageData='';preview.hidden=true;status.textContent=error.message||'Could not prepare screenshot.';}};
   const outbox = window.SchoolHubChatOutbox;
   let unsubscribe = null, unreadListener = null, poll = null, token = 0, cloudRows = [], recipientReadAtMs = 0;
   function showUnread(count) { const n=Math.max(0,Number(count)||0);badge.hidden=!n;badge.textContent=n>99?'99+':String(n);launch.setAttribute('aria-label',n?`Open SchoolHub Support chat, ${n} unread message${n===1?'':'s'}`:'Open SchoolHub Support chat'); }
@@ -22,10 +42,22 @@
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
     const uid = firebase.auth().currentUser?.uid;
     const saved=outbox?.list(uid,'support',uid)||[];
-    list.innerHTML = (rows.length ? rows.map(row => `<li class="support-chat-message${row.senderUid===uid?' mine':''}"><strong>${escape(row.senderUid===uid?'You':row.senderName||'SchoolHub Support')}</strong><p>${escape(row.text)}</p><time>${escape(row.createdAt?new Date(row.createdAt).toLocaleString():'Just now')}${row.senderUid===uid?` · ${row.createdAtMs&&recipientReadAtMs>=row.createdAtMs?'Read':'Confirmed in cloud'}`:''}</time></li>`).join('') : '<li class="support-chat-greeting">Hi! How can we help you?</li>') + saved.map(row=>`<li class="support-chat-message mine chat-outbox-item"><strong>You</strong><p>${escape(row.text)}</p><small>${row.state==='failed'?'Failed—retry':row.state==='sending'?'Sending…':'Saved on this device'}</small>${row.state==='failed'?`<button type="button" data-chat-retry="${escape(row.id)}">Retry</button>`:''}</li>`).join('');
+    list.innerHTML = (rows.length ? rows.map(row => `<li class="support-chat-message${row.senderUid===uid?' mine':''}"><strong>${escape(row.senderUid===uid?'You':row.senderName||'SchoolHub Support')}</strong><p>${escape(row.text)}</p>${row.hasScreenshot?`<button type="button" class="support-chat-view-image" data-screenshot-id="${escape(row.id)}">View screenshot</button>`:''}<time>${escape(row.createdAt?new Date(row.createdAt).toLocaleString():'Just now')}${row.senderUid===uid?` · ${row.createdAtMs&&recipientReadAtMs>=row.createdAtMs?'Read':'Confirmed in cloud'}`:''}</time></li>`).join('') : '<li class="support-chat-greeting">Hi! How can we help you?</li>') + saved.map(row=>`<li class="support-chat-message mine chat-outbox-item"><strong>You</strong><p>${escape(row.text)}</p>${row.payload?.imageData?'<small>Screenshot attached · </small>':''}<small>${row.state==='failed'?'Failed—retry':row.state==='sending'?'Sending…':'Saved on this device'}</small>${row.state==='failed'?`<button type="button" data-chat-retry="${escape(row.id)}">Retry</button>`:''}${row.state!=='sending'?`<button type="button" data-chat-discard="${escape(row.id)}">Discard</button>`:''}</li>`).join('');
     if (atBottom) list.scrollTop = list.scrollHeight;
   }
-  list.addEventListener('click',event=>{const id=event.target.closest('[data-chat-retry]')?.dataset.chatRetry;const row=outbox?.list(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid).find(item=>item.id===id);if(row)sendSaved(row);});
+  list.addEventListener('click',async event=>{
+    const button=event.target.closest('button');if(!button)return;
+    const id=button.dataset.chatRetry;
+    if(id){const row=outbox?.list(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid).find(item=>item.id===id);if(row)sendSaved(row);return;}
+    const discardId=button.dataset.chatDiscard;
+    if(discardId){outbox?.discard(discardId);status.textContent='Unsent message discarded from this device.';return;}
+    const messageId=button.dataset.screenshotId;if(!messageId)return;
+    const item=button.closest('li'),shown=item.querySelector('img.support-chat-image');
+    if(shown){shown.hidden=!shown.hidden;button.textContent=shown.hidden?'View screenshot':'Hide screenshot';return;}
+    button.disabled=true;status.textContent='Loading private screenshot…';
+    try{const result=await call('getSupportChatScreenshot')({messageId});const img=document.createElement('img');img.className='support-chat-image';img.alt='Attached Support screenshot';img.src=`data:image/jpeg;base64,${result.data?.imageData||''}`;item.insertBefore(img,button.nextSibling);button.textContent='Hide screenshot';status.textContent='Screenshot loaded from private storage.';}
+    catch(error){status.textContent=error.message||'Could not open screenshot.';}finally{button.disabled=false;}
+  });
   window.addEventListener('schoolhub-chat-outbox-change',()=>display(cloudRows));
   async function sendSaved(row){const result=await outbox.deliver(row,call('sendSupportChatMessage'),{});if(result.sending)return;status.textContent=result.sent?'Message confirmed in cloud. Reading is not confirmed.':result.offline?'Saved on this device. Will retry when connected.':`Failed—retry. ${result.error?.message||'Check your connection.'}`;if(result.sent&&panel.hidden===false)load(true);}
   window.addEventListener('online',()=>{const uid=firebase.auth().currentUser?.uid;if(!uid)return;for(const row of outbox?.list(uid,'support',uid)||[])if(row.state==='saved')sendSaved(row);});
@@ -56,8 +88,9 @@
   launch.onclick=()=>panel.hidden?open():close();root.querySelector('.support-chat-close').onclick=close;
   form.onsubmit=async event=>{
     event.preventDefault();const message=input.value.trim();if(!message)return;
+    if(fileInput.files?.length&&!imageData){status.textContent='Wait for the screenshot preview before sending.';return;}
     const button=form.querySelector('button');button.disabled=true;
-    try {const row=outbox.save(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid,message);input.value='';status.textContent='Saved on this device.';await sendSaved(row);}
+    try {const row=outbox.save(firebase.auth().currentUser?.uid,'support',firebase.auth().currentUser?.uid,message,imageData?{imageData}:{});input.value='';attachment.querySelector('.support-chat-remove').click();status.textContent='Saved on this device.';await sendSaved(row);}
     catch(error){status.textContent=error.message||'Could not save message on this device.';}
     finally{button.disabled=false;}
   };
