@@ -129,7 +129,8 @@ function register({onCall,HttpsError,db,admin}){
    }
   let selected=null;const subjectCreates=[];
   if(d.action==='save'){
-   if(!Array.isArray(d.assignedClassIds)||!d.assignedClassIds.length||!Array.isArray(d.assignedSubjectIds))fail('invalid-argument','Assign at least one class.');
+   if(d.canCollectFees!==undefined&&typeof d.canCollectFees!=='boolean')fail('invalid-argument','Choose whether this teacher may collect fees.');
+   if(!Array.isArray(d.assignedClassIds)||!Array.isArray(d.assignedSubjectIds)||(!d.assignedClassIds.length&&(d.canCollectFees===undefined?u.canCollectFees!==true:d.canCollectFees!==true)))fail('invalid-argument','Assign at least one class or allow fee collection.');
    const formClassIds=d.formClassIds===undefined?(u.formClassIds||[]).filter(id=>d.assignedClassIds.includes(id)):d.formClassIds;
    if(!Array.isArray(formClassIds)||formClassIds.length>100||formClassIds.some(id=>typeof id!=='string'||!d.assignedClassIds.includes(id)))fail('invalid-argument','Form teacher classes must also be assigned classes.');
    const resolvedSubjectIds=[];
@@ -163,16 +164,16 @@ function register({onCall,HttpsError,db,admin}){
     if(staff.some(s=>nameKey(s.name)===nameKey(name))&&!d.confirmSimilarName)fail('failed-precondition','A similar Staff name exists. Review it before confirming a different person.');
     selected={id:crypto.randomUUID(),name,email:u.email||'',role:'Teacher',createdAt:new Date().toISOString()};
    }
-   next.formClassIds=[...new Set(formClassIds)];next.staffId=selected.id;next.assignedClassIds=[...new Set(d.assignedClassIds)];next.assignedSubjectIds=[...new Set(resolvedSubjectIds)];
+   next.formClassIds=[...new Set(formClassIds)];next.staffId=selected.id;next.assignedClassIds=[...new Set(d.assignedClassIds)];next.assignedSubjectIds=[...new Set(resolvedSubjectIds)];next.canCollectFees=d.canCollectFees===undefined?u.canCollectFees===true:d.canCollectFees===true;
    // Updating assignments must not silently reactivate a disabled account.
    next.status=u.status==='pending'?'active':u.status;
   }else if(d.action==='disable'){if(u.status!=='active')fail('failed-precondition','Only approved active teachers can be disabled.');next.status='disabled';}
-  else if(d.action==='reactivate'){if(u.status!=='disabled'||!(u.assignedClassIds||[]).length)fail('failed-precondition','Review assignments before reactivating.');next.status='active';}
+  else if(d.action==='reactivate'){if(u.status!=='disabled'||(!(u.assignedClassIds||[]).length&&u.canCollectFees!==true))fail('failed-precondition','Review assignments or fee collection access before reactivating.');next.status='active';}
   else if(['unlink','remove','reject'].includes(d.action)){
    if(d.action==='reject'&&u.status!=='pending')fail('failed-precondition','Only pending requests can be rejected.');
    if(d.action==='remove'&&u.status==='pending')fail('failed-precondition','Reject pending requests instead.');
    delete next.staffId;delete next.staffLinkedAt;
-   if(d.action!=='unlink'){delete next.schoolId;delete next.role;next.assignedClassIds=[];next.assignedSubjectIds=[];next.formClassIds=[];next.status=d.action==='remove'?'removed':'rejected';}
+   if(d.action!=='unlink'){delete next.schoolId;delete next.role;next.canCollectFees=false;next.assignedClassIds=[];next.assignedSubjectIds=[];next.formClassIds=[];next.status=d.action==='remove'?'removed':'rejected';}
   }else fail('invalid-argument','Unknown teacher action.');
   const retiringIdentities=['remove','reject'].includes(d.action)?await tx.get(school.collection('identityEmails').where('uid','==',id)):null;
   // All reads have completed; membership and both relationship ends commit together.
@@ -186,7 +187,7 @@ function register({onCall,HttpsError,db,admin}){
    if(linked.length===1)tx.set(school.collection('teacherLinks').doc(id),{staffId:linked[0].id});
   }
   tx.set(userRef,next);
-  tx.set(school.collection('activity').doc(crypto.randomUUID()),{action:d.action,entity:'teacher',entityId:id,uid:r.auth.uid,role:'headteacher',actorName:h.displayName||h.email||'Head Teacher',at:new Date().toISOString(),summary:'Teacher membership '+d.action});
+  tx.set(school.collection('activity').doc(crypto.randomUUID()),{action:d.action,entity:'teacher',entityId:id,uid:r.auth.uid,role:'headteacher',actorName:h.displayName||h.email||'Head Teacher',at:new Date().toISOString(),summary:'Teacher membership '+d.action,canCollectFees:next.canCollectFees===true});
   return {saved:true,staffId:next.staffId||null,status:next.status};
  }))};
 }

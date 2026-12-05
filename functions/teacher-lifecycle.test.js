@@ -97,6 +97,28 @@ test('teacher Home counts unique active peer accounts sharing an assigned class'
  assert.deepEqual(await f.handlers.getTeacherHomeSummary(f.req({},'teacher')),{teachers:2});
  await assert.rejects(f.handlers.manageTeacherLifecycle(f.req(save,'teacher')),e=>e.code==='permission-denied');
 });
+test('Head Teacher grants and revokes fee collection without changing teacher role',async()=>{
+ const f=fixture(),call=data=>f.handlers.manageTeacherLifecycle(f.req(data));
+ await call({...save,canCollectFees:true});
+ assert.equal(f.records.get('users/teacher').role,'teacher');
+ assert.equal(f.records.get('users/teacher').canCollectFees,true);
+ await call({...save,canCollectFees:false});
+ assert.equal(f.records.get('users/teacher').canCollectFees,false);
+ await assert.rejects(call({...save,canCollectFees:'yes'}),error=>error.code==='invalid-argument');
+ await call({...save,canCollectFees:true});await call({action:'remove',teacherUid:'teacher'});
+ assert.equal(f.records.get('users/teacher').canCollectFees,false);
+ assert.equal([...f.records].filter(([path,value])=>path.startsWith('schools/s/activity/')&&value.canCollectFees===true).length,2);
+});
+test('cashier-only account needs no class but cannot lose its only access on update',async()=>{
+ const f=fixture(),cashier={...save,assignedClassIds:[],assignedSubjectIds:[],canCollectFees:true};
+ await f.handlers.manageTeacherLifecycle(f.req(cashier));
+ assert.deepEqual(f.records.get('users/teacher').assignedClassIds,[]);
+ assert.equal(f.records.get('users/teacher').canCollectFees,true);
+ await assert.rejects(f.handlers.manageTeacherLifecycle(f.req({...cashier,canCollectFees:false})),error=>error.code==='invalid-argument');
+ await f.handlers.manageTeacherLifecycle(f.req({action:'disable',teacherUid:'teacher'}));
+ await f.handlers.manageTeacherLifecycle(f.req({action:'reactivate',teacherUid:'teacher'}));
+ assert.equal(f.records.get('users/teacher').status,'active');
+});
 
 test('removing a teacher retires owned verification reservations without touching other accounts',async()=>{const f=fixture();f.records.get('users/teacher').email='teacher@example.test';f.records.set('schools/s/identityEmails/current',{uid:'teacher',email:'teacher@example.test'});f.records.set('schools/s/identityEmails/pending',{uid:'teacher',email:'future@example.test',status:'email-change-reserved'});f.records.set('schools/s/identityEmails/other',{uid:'other',email:'other@example.test'});await f.handlers.manageTeacherLifecycle(f.req({action:'remove',teacherUid:'teacher'}));assert(!f.records.has('schools/s/identityEmails/current'));assert(!f.records.has('schools/s/identityEmails/pending'));assert(f.records.has('schools/s/identityEmails/other'));});
 test('unverified signup identities cannot join even when client claims verification',async()=>{const f=fixture();f.records.set('joinCodes/VERIFY1',{schoolId:'s'});const before=structuredClone([...f.records]);for(const token of [{email:'fake@example.test'},{email:'fake@example.test',email_verified:false}])await assert.rejects(f.handlers.joinSchoolWithCodeSafe({auth:{uid:'new',token},data:{code:'VERIFY1',emailVerified:true}}),e=>e.code==='failed-precondition');assert.deepEqual([...f.records],before);const result=await f.handlers.joinSchoolWithCodeSafe({auth:{uid:'new',token:{email:'real@example.test',email_verified:true}},data:{code:'VERIFY1'}});assert.equal(result.status,'pending');});

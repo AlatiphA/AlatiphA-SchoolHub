@@ -227,17 +227,18 @@ function feeRestoreDetails(host,state){
  host.querySelectorAll('details').forEach(d=>{const summary=d.querySelector('summary'),key=summary?.textContent.trim();if(key&&Object.prototype.hasOwnProperty.call(state.detailState,key))d.open=state.detailState[key];});
 }
 async function flushPendingSchoolFeeWrites(){
- if(!isHeadTeacher()||!sessionReady||!currentSchoolId||!currentUid||navigator.onLine===false||(typeof offlineAuthenticatedMode!=='undefined'&&offlineAuthenticatedMode))return false;
+ if(!canCollectSchoolFees()||!sessionReady||!currentSchoolId||!currentUid||navigator.onLine===false||(typeof offlineAuthenticatedMode!=='undefined'&&offlineAuthenticatedMode))return false;
  const key='schoolhub_fee_queue_'+currentSchoolId+'_'+currentUid,session=sessionGeneration,school=currentSchoolId,user=currentUid;
- const active=()=>isCurrentSession(session,user,school)&&isHeadTeacher()&&sessionReady;
+ const active=()=>isCurrentSession(session,user,school)&&canCollectSchoolFees()&&sessionReady;
  await feeFlush(key,active);
  return !feeQueueRead(key).some(item=>item&&!item.error);
 }
 if(typeof window!=='undefined')window.flushPendingSchoolFeeWrites=flushPendingSchoolFeeWrites;
-window.addEventListener('online',()=>{if(isHeadTeacher()&&sessionReady)renderSchoolFees({silent:true});});
+window.addEventListener('online',()=>{if(canCollectSchoolFees()&&sessionReady)renderSchoolFees({silent:true});});
 let feeViewGeneration=0;
 async function renderSchoolFees(options={}){
  const host=document.getElementById('feesWrap'),generation=++feeViewGeneration,school=currentSchoolId,user=currentUid,session=sessionGeneration;
+ if(host&&!isHeadTeacher()&&canCollectSchoolFees())return renderFeeCollectorFees(host,options,generation,school,user,session);
  const active=()=>generation===feeViewGeneration&&isCurrentSession(session,user,school)&&isHeadTeacher();
  if(!host)return;if(!isHeadTeacher()||!FIREBASE_ENABLED){host.textContent='Sign in as Head Teacher to manage fees.';return;}
  const silent=options.silent===true&&host.children.length>0;let viewState=silent?feeCaptureViewState(host):null;
@@ -586,7 +587,7 @@ function bindFeePrintButton(overlay,logoReady){
  button.onclick=async()=>{
   if(button.disabled)return;
   const label=button.textContent;button.disabled=true;button.textContent='Preparing printout…';
-  try{await logoReady;if(overlay.isConnected&&isCurrentSession(token,userId,schoolId)&&isHeadTeacher()){button.textContent='Opening print preview…';window.print();}}
+  try{await logoReady;if(overlay.isConnected&&isCurrentSession(token,userId,schoolId)&&canCollectSchoolFees()){button.textContent='Opening print preview…';window.print();}}
   finally{button.disabled=false;button.textContent=label;}
  };
 }
@@ -636,7 +637,7 @@ function feeReceiptCorrectionTrail(p,events=[]){
  return entries.sort((a,b)=>a.at.localeCompare(b.at));
 }
 function showFeeReceipt(p,events=[]){
- if(!isHeadTeacher())return;
+ if(!canCollectSchoolFees())return;
  document.getElementById('feeReceiptDialog')?.remove();
  document.getElementById('feePrintDialog')?.remove();
  const settings=DB.get(KEYS.settings,{});
@@ -646,12 +647,12 @@ function showFeeReceipt(p,events=[]){
  bindFeePrintButton(overlay,logoReady);overlay.querySelector('[data-close]').onclick=()=>overlay.remove();document.body.append(overlay);overlay.querySelector('[data-close]').focus();
 }
 
-new MutationObserver(()=>{if(!isHeadTeacher()||!sessionReady){document.getElementById('feeReceiptDialog')?.remove();document.getElementById('feePrintDialog')?.remove();const host=document.getElementById('feesWrap');if(host&&host.textContent)host.replaceChildren();}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{if(!canCollectSchoolFees()||!sessionReady){document.getElementById('feeReceiptDialog')?.remove();document.getElementById('feePrintDialog')?.remove();const host=document.getElementById('feesWrap');if(host&&host.textContent)host.replaceChildren();}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 
 let feeBackgroundBusy=false;
 setInterval(async()=>{
- if(feeBackgroundBusy||!sessionReady||!isHeadTeacher()||navigator.onLine===false)return;
- const school=currentSchoolId,user=currentUid,session=sessionGeneration,key='schoolhub_fee_queue_'+school+'_'+user,active=()=>isCurrentSession(session,user,school)&&isHeadTeacher();
+ if(feeBackgroundBusy||!sessionReady||!canCollectSchoolFees()||navigator.onLine===false)return;
+ const school=currentSchoolId,user=currentUid,session=sessionGeneration,key='schoolhub_fee_queue_'+school+'_'+user,active=()=>isCurrentSession(session,user,school)&&canCollectSchoolFees();
  try{const queued=feeQueueRead(key);if(!queued.length||queued[0].error)return;feeBackgroundBusy=true;const results=await feeFlush(key,active);if(active()){let data=await safetyCall('getSchoolFees',{});data=await feeMigrateLegacy(data,active);if(active()){localStorage.setItem('schoolhub_fee_cache_'+school+'_'+user,JSON.stringify(data));const confirmed=Object.values(results).reverse().find(result=>result?.payment?.receipt);if(confirmed&&!feeQueueRead(key).some(item=>item.request?.action==='recordPayment'&&!item.error))feeOfferConfirmedReceipt(confirmed.payment,data.events||[]);}}}
  catch(_){/* Pending entries remain on this device for the next attempt. */}finally{feeBackgroundBusy=false;}
 },30000);

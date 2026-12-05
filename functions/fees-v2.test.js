@@ -152,6 +152,20 @@ test('all v2 financial mutations require the active Head Teacher',async()=>{
   await assert.rejects(f.handlers.updateSchoolFees(f.req({action:'createCategory',requestId:rid(uid==='teacher'?1:2),name:'Nope'},uid)),e=>e.code==='permission-denied');
  }
 });
+test('assigned fee collector can receive production payments but cannot manage fees or void receipts',async()=>{
+ const f=fixture(),cat=await category(f);await item(f,{categoryId:cat});
+ f.records.set('users/collector',{schoolId:'s',role:'teacher',status:'active',canCollectFees:true});
+ const data=await f.handlers.getSchoolFees(f.req({},'collector'));
+ assert.equal(data.categories.length,0);assert.equal(data.items.length,0);assert.equal(data.charges.length,2);assert.equal(data.payments.length,0);
+ const payment=await f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(240),studentId:'p1',amount:5000,method:'Cash',payer:'Parent'},'collector'));
+ assert.equal(payment.payment.receivedBy,'collector');
+ assert.equal(f.records.get('schools/s/feeEvents/'+rid(240)).actorRole,'teacher');
+ const attempts=[{action:'createCategory',name:'Nope'},{action:'adjustCharge',chargeId:data.charges[0].id,revision:0,amount:-100,reason:'Nope'},{action:'voidPayment',paymentId:payment.payment.id,reason:'Nope'},{action:'migrateLegacy'},{action:'recordPayment',studentId:'p1',amount:100,method:'Cash',payer:'Parent',isTestData:true}];
+ for(let index=0;index<attempts.length;index++)await assert.rejects(f.handlers.updateSchoolFees(f.req({...attempts[index],requestId:rid(241+index)},'collector')),error=>error.code==='permission-denied');
+ f.records.get('users/collector').canCollectFees=false;
+ await assert.rejects(f.handlers.getSchoolFees(f.req({},'collector')),error=>error.code==='permission-denied');
+ await assert.rejects(f.handlers.updateSchoolFees(f.req({action:'recordPayment',requestId:rid(250),studentId:'p1',amount:100,method:'Cash',payer:'Parent'},'collector')),error=>error.code==='permission-denied');
+});
 test('existing fee applies only to selected uncharged learners and preserves paid, discounted and cancelled charges',async()=>{
  const f=fixture(),categoryId=await category(f),created=await item(f,{categoryId});
  f.records.set('schools/s/students/new',{name:'New learner',classId:'c1',isActive:true});

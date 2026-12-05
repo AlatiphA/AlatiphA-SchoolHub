@@ -449,6 +449,16 @@
 #feeMessage { white-space: pre-wrap; }
 #app #view-fees #feeMessage:has(button){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
 #app #view-fees #feeMessage button{width:auto;min-height:44px;margin:0;}
+.fee-collector{max-width:820px;margin:0 auto;}
+.fee-collector>h3{margin-top:0;}
+.fee-collector-list{display:grid;gap:8px;max-height:340px;overflow:auto;margin:12px 0 20px;}
+.fee-collector-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt);}
+.fee-collector-row span{min-width:0;overflow-wrap:anywhere;}
+.fee-collector-row button{width:auto;min-height:44px;margin:0;flex:0 0 auto;}
+#feeCollectorForm{padding:16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);}
+#feeCollectorForm:empty{display:none;}
+#feeCollectorForm h4:first-child{margin-top:0;}
+@media(max-width:520px){.fee-collector-row{align-items:stretch;flex-direction:column;}.fee-collector-row button{width:100%;}}
 @media print {
  body:has(#feeReceiptDialog) > :not(#feeReceiptDialog) { display: none !important; }
  #feeReceiptDialog { position: static !important; display: block !important; background: white !important; }

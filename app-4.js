@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.214';
+const APP_VERSION = '40.1.216';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -711,6 +711,9 @@ function isHeadTeacher() {
 function isTeacher() {
   return currentRole === 'teacher' && currentStatus === 'active';
 }
+function canCollectSchoolFees() {
+  return isHeadTeacher() || (isTeacher() && currentUserData?.canCollectFees === true);
+}
 
 function accessibleClassIds() {
   if (isHeadTeacher() || isActiveGuest()) return DB.get(KEYS.classes, []).map(c => c.id);
@@ -1276,9 +1279,10 @@ function showView(name) {
   // being resolved. Guest mode explicitly marks itself ready before calling
   // proceedToApp().
   if (FIREBASE_ENABLED && !sessionReady) return;
-  if (isTeacher() && ['setup', 'staff', 'classes', 'subjects', 'billing', 'fees', 'manage-teachers', 'communications', 'outgoing-mail'].indexOf(name) !== -1) {
+  if (isTeacher() && ['setup', 'staff', 'classes', 'subjects', 'billing', 'manage-teachers', 'communications', 'outgoing-mail'].indexOf(name) !== -1) {
     name = 'home';
   }
+  if (name === 'fees' && !canCollectSchoolFees()) name = 'home';
   if (name === 'parent-portal' && !(isHeadTeacher() || isTeacher())) name = 'home';
   if (name === 'school-chat' && !(isHeadTeacher() || isTeacher())) name = 'home';
   if (name !== 'school-chat') window.stopSchoolChatLive?.();
@@ -1483,7 +1487,7 @@ function renderQuickAccessList() {
   if (!Array.isArray(pinned)) pinned = [];
   const cards = QUICK_ACCESS_CARDS.slice()
     .sort((a,b)=>homeOrder.indexOf(a.view)-homeOrder.indexOf(b.view))
-    .filter(c => c.view !== 'billing' && (!c.headteacherOnly || currentRole === 'headteacher' || (c.view === 'staff' && isActiveGuest())))
+    .filter(c => c.view !== 'billing' && (!c.headteacherOnly || currentRole === 'headteacher' || (c.view === 'staff' && isActiveGuest()) || (c.view === 'fees' && canCollectSchoolFees())))
     .sort((a,b) => {
       const aPin = pinned.indexOf(a.view), bPin = pinned.indexOf(b.view);
       if (aPin >= 0 || bPin >= 0) return aPin < 0 ? 1 : bPin < 0 ? -1 : aPin - bPin;
@@ -13512,7 +13516,7 @@ async function performReconnectRecovery() {
       return;
     }
 
-    const accessChanged=currentRole!==data.role||JSON.stringify(currentAssignedClassIds)!==JSON.stringify(data.assignedClassIds||[])||JSON.stringify(currentAssignedSubjectIds)!==JSON.stringify(data.assignedSubjectIds||[])||JSON.stringify(currentUserData?.formClassIds||[])!==JSON.stringify(data.formClassIds||[]);
+    const accessChanged=currentRole!==data.role||currentUserData?.canCollectFees!==data.canCollectFees||JSON.stringify(currentAssignedClassIds)!==JSON.stringify(data.assignedClassIds||[])||JSON.stringify(currentAssignedSubjectIds)!==JSON.stringify(data.assignedSubjectIds||[])||JSON.stringify(currentUserData?.formClassIds||[])!==JSON.stringify(data.formClassIds||[]);
     currentRole = data.role;
     currentStatus = 'active';
     currentAssignedClassIds = Array.isArray(data.assignedClassIds) ? data.assignedClassIds : [];
@@ -13547,7 +13551,7 @@ async function performReconnectRecovery() {
       // This is an existing workspace, not a navigation or session restoration.
       // Keep the user's current view, open dialogs and scroll position intact.
       const view = currentVisibleViewName();
-      if (isTeacher() && ['setup','staff','classes','subjects','billing','fees','manage-teachers','communications'].includes(view)) {
+      if (isTeacher() && (['setup','staff','classes','subjects','billing','manage-teachers','communications'].includes(view) || (view==='fees'&&!canCollectSchoolFees()))) {
         showView('home'); // A changed role still removes access immediately.
       } else {
         if (view === 'grades' && (typeof preserveLiveGradeSheetAfterRecovery !== 'function' || !preserveLiveGradeSheetAfterRecovery())) renderGradesClassSelect();
@@ -14003,6 +14007,7 @@ function renderManageTeachers(options={}) {
           <div class="teacher-assignment-list">${classChecks}</div>
           <strong>Subjects</strong>
           <div class="teacher-assignment-list">${subjectChecks}</div><fieldset><legend>Class / Form teacher responsibilities</legend><p class="hint">Select classes whose complete reports and class remarks this teacher manages. Also tick these classes under class access. Score editing stays limited to teaching subjects.</p><div class="teacher-assignment-list">${formChecks}</div></fieldset>
+          <fieldset><legend>Fee collection</legend><label class="checkbox-row"><input type="checkbox" class="teacher-fee-collector" ${m.canCollectFees===true?'checked':''}> Allow this account to receive school fee payments and view confirmed receipts</label><p class="hint">Suitable for an Assistant Head or cashier. Fee setup, discounts, voids, daily close and cleanup stay with the Head Teacher.</p></fieldset>
           <div class="edit-actions">
             <button class="save-btn save-teacher-assignment" data-uid="${m.uid}" ${m.provisionedByHead&&m.status==='pending'?'disabled':''}>${actionLabel}</button>
             ${m.status !== 'pending' ? '<button class="cancel-btn cancel-teacher-edit" data-uid="' + m.uid + '" data-dismiss-ui>Cancel</button>' : ''}
@@ -14019,7 +14024,7 @@ function renderManageTeachers(options={}) {
             <div class="meta">Teacher${statusText}${linkedStaff ? ' · Staff: ' + escapeHtml(linkedStaff.name) : ' · No Staff record linked'}</div>
             <div class="meta">Account UID: ${escapeHtml(m.uid)}</div>
             ${duplicateIdentity ? `<div class="hint"><strong>Duplicate email warning:</strong> Another account in this school already uses ${escapeHtml(displayEmail)}.</div>` : ''}
-            <div class="teacher-assignment-summary">${classCount} class${classCount === 1 ? '' : 'es'} · ${subjectCount} subject${subjectCount === 1 ? '' : 's'} · ${formClasses.length} form class(es)</div>
+            <div class="teacher-assignment-summary">${classCount} class${classCount === 1 ? '' : 'es'} · ${subjectCount} subject${subjectCount === 1 ? '' : 's'} · ${formClasses.length} form class(es)${m.canCollectFees===true?' · Fee collection':''}</div>
           </div>
           <div class="teacher-summary-actions">
             ${rowActionIcon('edit', 'edit-teacher-btn', 'data-uid', m.uid, 'teacher account')}
@@ -14075,13 +14080,14 @@ function renderManageTeachers(options={}) {
         const assignedClassIds = Array.from(li.querySelectorAll('.assign-class-cb:checked')).map(cb => cb.value);
         const assignedSubjectIds = Array.from(li.querySelectorAll('.assign-subject-cb:checked')).map(cb => cb.value);
         const formClassIds = Array.from(li.querySelectorAll('.assign-form-cb:checked')).map(cb=>cb.value);
+        const canCollectFees=li.querySelector('.teacher-fee-collector')?.checked===true;
         if(formClassIds.some(id=>!assignedClassIds.includes(id))){alert('Also select each form teacher class under class access.');return;}
         const staffSelect = li.querySelector('.teacher-staff-select');
         const staffName = li.querySelector('.teacher-staff-name').value.trim();
         const selectedStaffId = staffSelect.value;
 
-        if (!assignedClassIds.length) {
-          alert('Assign at least one class before approving or activating a teacher.');
+        if (!assignedClassIds.length && !canCollectFees) {
+          alert('Assign at least one class or allow fee collection before approving this account.');
           return;
         }
         if (!selectedStaffId && !staffName) {
@@ -14094,7 +14100,7 @@ function renderManageTeachers(options={}) {
         if(similar&&!confirm('A Staff record has this name. Select the existing record if it is the same person. Create a record for a different person with this name?'))return;
         btn.disabled=true;
         let teacherSaved = false;
-        prepareTeacherApproval(assignedClassIds,assignedSubjectIds,selectedStaffId).then(prepared => safetyCall('manageTeacherLifecycle',{action:'save',teacherUid:member.uid,staffId:selectedStaffId,name:staffName,assignedClassIds,assignedSubjectIds,formClassIds,confirmSimilarName:similar,...prepared})).then(() => {
+        prepareTeacherApproval(assignedClassIds,assignedSubjectIds,selectedStaffId).then(prepared => safetyCall('manageTeacherLifecycle',{action:'save',teacherUid:member.uid,staffId:selectedStaffId,name:staffName,assignedClassIds,assignedSubjectIds,formClassIds,canCollectFees,confirmSimilarName:similar,...prepared})).then(() => {
           teacherSaved = true;
           return Promise.resolve();
         }).then(() => {

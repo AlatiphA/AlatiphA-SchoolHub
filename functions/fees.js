@@ -27,10 +27,11 @@ function register({onCall,HttpsError,db}){
  const legacyId=(term,year,studentId)=>key(term,year,studentId);
  const validTerm=t=>{const term=str(t,'Term',30);if(!['Term 1','Term 2','Term 3'].includes(term))fail('invalid-argument','Choose Term 1, Term 2 or Term 3.');return term;};
  const validYear=y=>{const year=str(y,'Academic year',30);if(!/^\d{4}\s*\/\s*\d{4}$/.test(year))fail('invalid-argument','Enter the academic year as YYYY/YYYY.');return year.replace(/\s/g,'');};
- async function schoolFor(tx,r){
+ async function schoolFor(tx,r,action=''){
   if(!r.auth)fail('unauthenticated','Sign in first.');
   const user=(await tx.get(db.collection('users').doc(r.auth.uid))).data();
-  if(!user||user.status!=='active'||user.role!=='headteacher'||!user.schoolId)fail('permission-denied','Only the active Head Teacher can manage fees.');
+  const collector=user?.role==='teacher'&&user.canCollectFees===true&&['read','recordPayment'].includes(action);
+  if(!user||user.status!=='active'||!user.schoolId||(user.role!=='headteacher'&&!collector))fail('permission-denied','Head Teacher or assigned fee collection access required.');
   if(r.data?.expectedSchoolId!==undefined&&r.data.expectedSchoolId!==user.schoolId)fail('failed-precondition','The school for this pending fee save has changed.');
   return {school:db.collection('schools').doc(user.schoolId),user};
  }
@@ -73,14 +74,21 @@ function register({onCall,HttpsError,db}){
   })),
 
   getSchoolFees:call(async r=>db.runTransaction(async tx=>{
-   const {school}=await schoolFor(tx,r),schoolData=(await tx.get(school)).data()||{};
+   const {school,user}=await schoolFor(tx,r,'read');
+   if(user.role!=='headteacher'){
+    const data=await getCollections(tx,school,['pupilCharges','feePayments','feeAccounts']);
+    const migratedIds=new Set(data.pupilCharges.map(charge=>charge.id));
+    return {schemaVersion:2,categories:[],items:[],charges:data.pupilCharges.filter(charge=>charge.isTestData!==true),payments:data.feePayments.filter(payment=>payment.isTestData!==true),events:[],accounts:[],dailyCloses:[],migration:{legacyRemaining:data.feeAccounts.filter(account=>!migratedIds.has(account.id)).length},arrears:[]};
+   }
+   const schoolData=(await tx.get(school)).data()||{};
    const data=await getCollections(tx,school,['feeCategories','feeItems','pupilCharges','feePayments','feeEvents','feeAccounts','feeDailyCloses']);
    const migratedIds=new Set(data.pupilCharges.map(x=>x.id)),legacyRemaining=data.feeAccounts.filter(x=>!migratedIds.has(x.id)).length;
    return {schemaVersion:2,categories:data.feeCategories,items:data.feeItems,charges:data.pupilCharges,payments:data.feePayments,events:data.feeEvents,accounts:data.feeAccounts,dailyCloses:data.feeDailyCloses,migration:{legacyRemaining},arrears:buildSummary(data.pupilCharges.filter(x=>x.isTestData!==true),schoolData.profile?.currentYear||'',schoolData.profile?.currentTerm||'')};
   })),
 
   updateSchoolFees:call(async r=>db.runTransaction(async tx=>{
-   const {school}=await schoolFor(tx,r),d=r.data||{},action=str(d.action,'Fee action',40),requestId=str(d.requestId,'Request identifier',80);
+   const d=r.data||{},{school,user}=await schoolFor(tx,r,typeof d.action==='string'?d.action:''),action=str(d.action,'Fee action',40),requestId=str(d.requestId,'Request identifier',80);
+   if(user.role!=='headteacher'&&d.isTestData===true)fail('permission-denied','Fee collectors can record production payments only.');
    if(!/^[a-zA-Z0-9-]{16,80}$/.test(requestId))fail('invalid-argument','Invalid request identifier.');
    const eventRef=col(school,'feeEvents').doc(requestId),oldEvent=await tx.get(eventRef),fingerprint=key(Object.fromEntries(Object.entries(d).filter(([name])=>name!=='expectedSchoolId')));
    if(oldEvent.exists){if(oldEvent.data().fingerprint!==fingerprint)fail('already-exists','This request identifier was already used for a different fee operation. Refresh before continuing.');return oldEvent.data().result;}
@@ -235,7 +243,7 @@ function register({onCall,HttpsError,db}){
     allocations.forEach((allocation,i)=>{const snap=accountSnaps[i];if(!snap.exists)fail('failed-precondition','Original fee record is missing.');const a=snap.data();if(Number(a.paid||0)<Number(allocation.amount||0))fail('failed-precondition','Original payment allocation is no longer present.');tx.set(col(school,'feeAccounts').doc(allocation.accountId),{...a,paid:Number(a.paid||0)-Number(allocation.amount||0),revision:Number(a.revision||0)+1});const mirrorSnap=mirrorSnaps[i];if(mirrorSnap.exists&&mirrorSnap.data().isLegacy){const mirror=mirrorSnap.data();if(Number(mirror.paid||0)<Number(allocation.amount||0))fail('failed-precondition','Migrated payment allocation is no longer present.');tx.set(col(school,'pupilCharges').doc(allocation.accountId),{...mirror,paid:Number(mirror.paid||0)-Number(allocation.amount||0),revision:Number(mirror.revision||0)+1});}});tx.set(paymentRef,{...payment,voided:true,voidReason:reason,voidedAt:stamp,voidedBy:actor});details={paymentId,accountId,studentId:payment.studentId||'',receipt:payment.receipt,reason,amount:payment.amount};
    }else fail('invalid-argument','Unknown fee operation.');
 
-   tx.set(eventRef,{action,...details,at:stamp,actor,fingerprint,result,isTestData:eventIsTest(details)});return result;
+   tx.set(eventRef,{action,...details,at:stamp,actor,actorRole:user.role,actorName:user.displayName||user.email||'',fingerprint,result,isTestData:eventIsTest(details)});return result;
   }))
  };
  return handlers;
