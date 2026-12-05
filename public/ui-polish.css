@@ -1432,14 +1432,27 @@
   align-items:center;
   justify-content:center;
   flex:0 0 auto;
+  box-sizing:border-box;
   width:44px;
   min-width:44px;
   height:44px;
   min-height:44px;
+  margin:0;
   padding:0;
+  font-size:14px;
   line-height:1;
   vertical-align:middle;
 }
+#app :is(.teacher-summary-actions,.staff-list-actions,.class-list-actions,.student-list-actions,.calendar-row-actions,.school-calendar-row-actions) {gap:8px;}
+@media(max-width:600px){#app :is(.teacher-summary-actions,.staff-list-actions,.class-list-actions,.student-list-actions,.calendar-row-actions,.school-calendar-row-actions){gap:6px;}}
+#app #subjectList .actions {gap:8px;}
+@media(max-width:520px){#app #subjectList .actions{gap:6px;}}
+#app :is(.staff-table-actions,.student-table-actions){white-space:nowrap;font-size:0;}
+#app :is(.staff-table-actions,.student-table-actions) button.row-icon-action + button.row-icon-action,
+#app #view-operations .operations-table td button.row-icon-action + button.row-icon-action{margin-left:8px;}
+#app .subject-order-actions{gap:8px;}
+#app .subject-order-actions button{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;}
+@media(max-width:600px){#app :is(.staff-table-actions,.student-table-actions) button.row-icon-action + button.row-icon-action,#app #view-operations .operations-table td button.row-icon-action + button.row-icon-action{margin-left:6px;}#app .subject-order-actions{gap:6px;}}
 #app button.row-icon-action svg{display:block;flex:none;}
 #app button.row-icon-action .row-icon-label{display:none;}
 #app.show-action-labels button.row-icon-action,

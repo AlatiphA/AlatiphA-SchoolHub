@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.209';
+const APP_VERSION = '40.1.210';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5547,7 +5547,7 @@ function renderStudentDetailsTableLegacy() {
       <div class="table-scroll" tabindex="0"><table class="grades-table student-details-table"><thead><tr>
       <th>Full Name</th><th>Student ID</th><th>Sex</th><th>DOB</th><th>Age</th><th>Disability</th><th>Parent/Guardian</th><th>Phone</th><th>Parent/Guardian Email</th><th>House No. / GhanaPost GPS</th><th>Class</th><th>Actions</th>
       </tr></thead><tbody>` +
-      (rows.length ? rows.map(st => `<tr><td>${escapeHtml(st.name||'—')}</td><td>${escapeHtml(st.admissionId||'—')}</td><td>${escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—')}</td><td>${escapeHtml(st.dob||'—')}</td><td>${escapeHtml(calculateStudentAge(st.dob)||'—')}</td><td>${escapeHtml(st.disability||'—')}</td><td>${escapeHtml(st.guardianName||'—')}</td><td>${escapeHtml(st.parentPhone||'—')}</td><td>${escapeHtml(st.parentEmail||'—')}</td><td>${escapeHtml(st.houseGps||'—')}</td><td>${escapeHtml(studentClassName(st)||'—')}</td><td>${rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student')} ${rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student')}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">No students to display.</td></tr>') +
+      (rows.length ? rows.map(st => `<tr><td>${escapeHtml(st.name||'—')}</td><td>${escapeHtml(st.admissionId||'—')}</td><td>${escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—')}</td><td>${escapeHtml(st.dob||'—')}</td><td>${escapeHtml(calculateStudentAge(st.dob)||'—')}</td><td>${escapeHtml(st.disability||'—')}</td><td>${escapeHtml(st.guardianName||'—')}</td><td>${escapeHtml(st.parentPhone||'—')}</td><td>${escapeHtml(st.parentEmail||'—')}</td><td>${escapeHtml(st.houseGps||'—')}</td><td>${escapeHtml(studentClassName(st)||'—')}</td><td class="student-table-actions">${rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student')}${rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student')}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">No students to display.</td></tr>') +
       '</tbody></table></div></div>';
   document.getElementById('toggleStudentTableBtn').onclick = () => { studentTableVisible=!studentTableVisible; renderStudentDetailsTable(); };
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
@@ -5573,7 +5573,7 @@ function renderStudentDetailsTable() {
     '</td><td>' + escapeHtml(calculateStudentAge(st.dob)||'—') + '</td><td>' + escapeHtml(st.disability||'—') +
     '</td><td>' + escapeHtml(st.guardianName||'—') + '</td><td>' + escapeHtml(st.parentPhone||'—') +
     '</td><td>' + escapeHtml(st.parentEmail||'—') + '</td><td>' + escapeHtml(st.houseGps||'—') + '</td><td>' + escapeHtml(studentClassName(st)||'—') +
-    '</td><td>' + rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student') + ' ' + rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student') + '</td></tr>').join('');
+    '</td><td class="student-table-actions">' + rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student') + rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student') + '</td></tr>').join('');
   const toolbar = '<div class="staff-data-toolbar"><strong>Student details table</strong><button type="button" id="toggleStudentTableBtn" aria-controls="studentDetailsTableWrap" aria-expanded="' +
     studentTableVisible + '">' + (studentTableVisible?'Hide table':'Show table') + '</button></div>';
   const table = studentTableVisible
