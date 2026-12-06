@@ -128,7 +128,7 @@ test('Support screenshots cannot be read or uploaded through client Storage',asy
 test('record writes and year archives require the server even for heads',async()=>{
   for(const uid of ['head','teacher']){
     const db=env.authenticatedContext(uid).firestore();
-    for(const path of ['grades/g','attendance/a','remarks/r','teacherAttendance/day','yearRollovers/year'])await assertFails(setDoc(doc(db,'schools/s/'+path),{classId:'c1',entries:{}}));
+    for(const path of ['grades/g','attendance/a','remarks/r','teacherAttendance/day','attendanceCorrectionHistory/a/events/event','yearRollovers/year'])await assertFails(setDoc(doc(db,'schools/s/'+path),{classId:'c1',entries:{}}));
   }
 });
 test('deletion marker and student delete are atomic and block stale recreation',async()=>{

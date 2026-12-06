@@ -46,7 +46,7 @@ async function stageWorkerField(match,alreadyLocked=false){
     const uid=currentUid,school=currentSchoolId,field=match.field,value=DB.get(match.key,fieldDefault(field)),bases=syncBaseValues.get(match.key)||{},order=syncableFields().findIndex(x=>x.field===field)*10000,jobs=[];
     if(['grades','attendance','teacherAttendance','remarks'].includes(field)){
       const records=dirtyKeyedRecords(match.key,value,isHeadTeacher()?null:classIdsForCloudSync());
-      if(field!=='teacherAttendance'||isHeadTeacher())for(const [id,record]of Object.entries(records))jobs.push(workerJob(match,id,{field,key:id,base:bases[id]||{},value:record,deletionVersion:recordDeletionVersion(field,id)},'call','saveSchoolRecord','',{[id]:record},order));
+      if(field!=='teacherAttendance'||isHeadTeacher())for(const [id,record]of Object.entries(records))jobs.push(workerJob(match,id,{field,key:id,base:bases[id]||{},value:record,deletionVersion:recordDeletionVersion(field,id),...(['attendance','teacherAttendance'].includes(field)?{correctionReason:attendanceCorrectionReason(match.key,id)}:{})},'call','saveSchoolRecord','',{[id]:record},order));
     }else if(field==='settings'&&isHeadTeacher()){
       discardUneditedSetupDefaults();const clean=stripImagesForCloud('settings',value),ids=dirtyIdsFor(match.key).filter(id=>Object.hasOwn(clean,id)&&id!=='teacherName');
       if(ids.length)jobs.push(workerJob(match,'__profile__',{changes:Object.fromEntries(ids.map(id=>[id,clean[id]])),base:Object.fromEntries(ids.map(id=>[id,bases[id]??null]))},'call','saveSchoolProfile','',Object.fromEntries(ids.map(id=>[id,value[id]])),order));

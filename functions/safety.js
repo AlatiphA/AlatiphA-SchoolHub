@@ -1,4 +1,5 @@
 'use strict';
+const crypto=require('node:crypto');
 // Server-side validation shared by callable handlers and regression tests.
 const equal = (a,b) => {
   if(a===b)return true;
@@ -155,7 +156,7 @@ function register({onCall,HttpsError,db,admin}) {
   return {staffRecordId:u.staffId,profile:ownProfile({...record,...update})};
  }));
  exports.saveSchoolRecord=callable(async request=>{
-  const {field,key,base,value,deletionVersion=null}=request.data||{};
+  const {field,key,base,value,deletionVersion=null,correctionReason}=request.data||{};
   if(!['grades','attendance','teacherAttendance','remarks'].includes(field)||typeof key!=='string'||!key||key.length>500||!object(value))fail('invalid-argument','Invalid record.');
   const classId=key.split('__')[0];
   return db.runTransaction(async tx=>{
@@ -235,11 +236,49 @@ function register({onCall,HttpsError,db,admin}) {
     }
     if(field==='teacherAttendance'&&Object.values(merged.entries||{}).includes('S')){const profile=(await tx.get(school)).data()?.profile||{};if(!['include','exclude'].includes(profile.teacherStrikeRatioPolicy))fail('failed-precondition','Set the individual strike attendance ratio policy first.');}
    }
+   const corrections=[];
+   if(field==='attendance'||field==='teacherAttendance'){
+    const oldEntries=object(remote.entries)?remote.entries:{},newEntries=object(merged.entries)?merged.entries:{};
+    for(const personId of new Set([...Object.keys(oldEntries),...Object.keys(newEntries)])){
+     if(deletedPupils.has(personId))continue;
+     const oldMark=String(oldEntries[personId]||'').trim(),newMark=String(newEntries[personId]||'').trim();
+     if(oldMark&&oldMark!==newMark)corrections.push({personId,oldMark,newMark});
+    }
+    if(corrections.length){
+     const reason=String(correctionReason||'').trim();
+     if(reason.length<3||reason.length>500||/[\u0000-\u001f]/.test(reason))fail('failed-precondition','Enter a reason for changing a saved attendance mark, then retry the pending save.');
+     const now=Date.now(),actor=String(u.displayName||u.email||request.auth.token?.name||request.auth.token?.email||request.auth.uid).slice(0,120);
+     const history=school.collection('attendanceCorrectionHistory').doc(encodeURIComponent(field+'__'+key));
+     for(const item of corrections)tx.create(history.collection('events').doc(crypto.randomUUID()),{
+      field,recordKey:key,personId:item.personId,oldMark:item.oldMark,newMark:item.newMark,reason,
+      changedByUid:request.auth.uid,changedBy:actor,atMs:now,at:admin.firestore.FieldValue.serverTimestamp()
+     });
+    }
+   }
    const document=(field==='grades'||field==='remarks')?{classId,entries:merged}:merged;
    if(field==='attendance')document.classId=classId;
    if(Buffer.byteLength(JSON.stringify(document))>750000)fail('resource-exhausted','Record too large.');
    tx.set(ref,{...document,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
-   return {saved:true};
+   return {saved:true,corrections:corrections.length};
+  });
+ });
+ exports.getAttendanceCorrectionHistory=callable(async request=>{
+  const {field,key}=request.data||{};
+  if(!['attendance','teacherAttendance'].includes(field)||typeof key!=='string'||!key||key.length>500)fail('invalid-argument','Choose an attendance register.');
+  return db.runTransaction(async tx=>{
+   const u=await member(tx,request),school=db.collection('schools').doc(u.schoolId);
+   const classId=key.split('__')[0];
+   if(u.role!=='headteacher'&&(field!=='attendance'||!(u.assignedClassIds||[]).includes(classId)))fail('permission-denied','Class access required.');
+   const ref=school.collection(field).doc(encodeURIComponent(key));
+   const record=await tx.get(ref);
+   if(!record.exists)return {events:[]};
+   if(field==='attendance'&&record.data()?.classId!==classId)fail('failed-precondition','Attendance class changed. Reopen the register.');
+   const history=school.collection('attendanceCorrectionHistory').doc(encodeURIComponent(field+'__'+key));
+   const snapshots=await tx.get(history.collection('events').orderBy('atMs','desc').limit(100));
+   return {events:snapshots.docs.map(doc=>{const item=doc.data()||{};return {
+    personId:String(item.personId||''),oldMark:String(item.oldMark||''),newMark:String(item.newMark||''),
+    reason:String(item.reason||''),changedBy:String(item.changedBy||''),atMs:Number(item.atMs||0)
+   };})};
   });
  });
  exports.deleteSubjectsWithGrades=callable(async request=>db.runTransaction(async tx=>{

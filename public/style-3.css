@@ -804,6 +804,15 @@ html.sessionRestoring #sessionRestoreGate{
 .attendance-cloud-badge.issue{background:#fde9e7;color:#852b25;border-color:#bf6c63;}
 .attendance-cloud-badge.unverified,.attendance-cloud-badge.none{background:var(--surface-alt);color:var(--ink);}
 .absence-followup-head{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:14px;margin:18px 0;}
+.attendance-correction-reason{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid var(--gold);border-radius:12px;background:color-mix(in srgb,var(--gold) 9%,var(--surface));font-weight:700;}
+.attendance-correction-reason.hidden{display:none;}
+.attendance-correction-reason textarea{width:100%;box-sizing:border-box;font-weight:400;}
+.attendance-correction-reason span{font-size:.85rem;color:var(--muted);}
+.attendance-history-open{margin:8px 0;}
+.attendance-history-panel{margin:14px 0;padding:15px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);}
+.attendance-history-panel h3{margin:0 0 10px;}
+.attendance-history-table{min-width:730px;}
+.attendance-history-table td{vertical-align:top;overflow-wrap:anywhere;}
 .absence-followup-head h3{margin:0 0 6px;}
 .absence-followup-head .hint{max-width:70ch;margin:0;}
 .absence-followup-head label{min-width:180px;}

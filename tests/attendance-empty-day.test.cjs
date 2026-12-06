@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const app=fs.readFileSync('app-4.js','utf8');
 const recordsCode=app.slice(app.indexOf('function attendanceRecordHasMarks('),app.indexOf('function attendanceSummary('))
   +app.slice(app.indexOf('function teacherAttendanceRecordsForTerm('),app.indexOf('function isTeacherStaffRecord('));
-const buttonCode=app.slice(app.indexOf('function refreshAttendanceSaveState('),app.indexOf('function renderAttendanceForm('));
+const buttonCode=app.slice(app.indexOf('function attendanceMarkCorrections('),app.indexOf('function renderAttendanceForm('));
 
 test('blank student and teacher days do not count as recorded attendance',()=>{
   const data={pupil:{'c1__Term 1__2026/2027__2026-12-01':{entries:{}},'c1__Term 1__2026/2027__2026-12-02':{entries:{s1:'P'}}},teacher:{'Term 1__2026/2027__2026-12-01':{entries:{}},'Term 1__2026/2027__2026-12-02':{entries:{t1:'E'}}}};
@@ -19,7 +19,7 @@ test('blank student and teacher days do not count as recorded attendance',()=>{
 
 test('save remains unavailable on a new blank day and becomes a clear action for a saved day',()=>{
   const key='c1__Term 1__2026/2027__2026-12-02';
-  const selects=[{value:''},{value:''}];
+  const selects=[{value:'',dataset:{student:'s1'}},{value:'',dataset:{student:'s2'}}];
   const wrap={querySelectorAll:()=>selects};
   const button={disabled:false,textContent:''},hint={hidden:true,textContent:''};
   const nodes={attendanceFormWrap:wrap,saveAttendanceBtn:button,attendanceSaveHint:hint,attendanceDate:{value:'2026-12-02'},attendanceClassSelect:{value:'c1'}};
@@ -39,7 +39,7 @@ test('save remains unavailable on a new blank day and becomes a clear action for
 
 test('teacher attendance uses the same blank-day and clear-day rules',()=>{
   const key='Term 1__2026/2027__2026-12-02';
-  const selects=[{value:''}];
+  const selects=[{value:'',dataset:{staff:'t1'}}];
   const button={disabled:false,textContent:''},hint={hidden:true,textContent:''};
   const nodes={teacherAttendanceFormWrap:{querySelectorAll:()=>selects},saveTeacherAttendanceBtn:button,teacherAttendanceSaveHint:hint,teacherAttendanceDate:{value:'2026-12-02'}};
   const data={settings:{currentTerm:'Term 1',currentYear:'2026/2027'},teacher:{}};
@@ -67,7 +67,7 @@ test('non-teaching marks stay in their own dates and do not alter teacher attend
 
 test('non-teaching attendance cannot save a blank day',()=>{
   const key='nonTeaching__Term 1__2026/2027__2026-12-02';
-  const selects=[{value:''}];
+  const selects=[{value:'',dataset:{staff:'c1'}}];
   const button={disabled:false,textContent:''},hint={hidden:true,textContent:''};
   const nodes={nonTeachingAttendanceFormWrap:{querySelectorAll:()=>selects},saveNonTeachingAttendanceBtn:button,nonTeachingAttendanceSaveHint:hint,nonTeachingAttendanceDate:{value:'2026-12-02'}};
   const data={settings:{currentTerm:'Term 1',currentYear:'2026/2027'},teacher:{}};

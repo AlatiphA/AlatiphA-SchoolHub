@@ -738,8 +738,10 @@
         </label>
       </div>
       <div id="attendanceFormWrap"></div>
+      <label id="studentAttendanceCorrectionBox" class="attendance-correction-reason hidden">Reason for changing saved marks <span id="studentAttendanceCorrectionCount"></span><textarea id="studentAttendanceCorrectionReason" maxlength="500" rows="2" placeholder="Explain why the saved attendance mark is changing."></textarea></label>
       <p id="liveAttendanceUpdateStatus" class="hint hidden" role="status" aria-live="polite"></p>
       <button id="saveAttendanceBtn" class="btn-primary">Save Student Attendance</button>
+      <button type="button" class="btn-secondary attendance-history-open" data-register="students">View correction history</button><div id="studentAttendanceHistory" class="attendance-history-panel hidden"></div>
       <p id="attendanceSaveHint" class="hint" role="status" aria-live="polite" hidden></p>
       <p class="hint">Record daily student attendance as Present, Absent, or Late. Late is counted as present in the term total. Holidays, Midterm and Strike days are excluded from attendance and Times Open. The attendance total is automatically reflected on report cards.</p>
     </div>
@@ -751,7 +753,9 @@
         </label>
       </div>
       <div id="teacherAttendanceFormWrap"></div>
+      <label id="teacherAttendanceCorrectionBox" class="attendance-correction-reason hidden">Reason for changing saved marks <span id="teacherAttendanceCorrectionCount"></span><textarea id="teacherAttendanceCorrectionReason" maxlength="500" rows="2" placeholder="Explain why the saved attendance mark is changing."></textarea></label>
       <button id="saveTeacherAttendanceBtn" class="btn-primary">Save Teacher Attendance</button>
+      <button type="button" class="btn-secondary attendance-history-open" data-register="teachers">View correction history</button><div id="teacherAttendanceHistory" class="attendance-history-panel hidden"></div>
       <p id="teacherAttendanceSaveHint" class="hint" role="status" aria-live="polite" hidden></p>
       <p class="hint">Head Teacher only. Record teacher attendance as Present, Absent, Late, Excused, On Leave, or On Strike. Holidays, Midterm and Strike days are excluded from attendance and Times Open. Teacher attendance is separate from student attendance.</p>
     </div>
@@ -760,7 +764,9 @@
         <label>Date<input type="date" id="nonTeachingAttendanceDate"></label>
       </div>
       <div id="nonTeachingAttendanceFormWrap"></div>
+      <label id="nonTeachingAttendanceCorrectionBox" class="attendance-correction-reason hidden">Reason for changing saved marks <span id="nonTeachingAttendanceCorrectionCount"></span><textarea id="nonTeachingAttendanceCorrectionReason" maxlength="500" rows="2" placeholder="Explain why the saved attendance mark is changing."></textarea></label>
       <button type="button" id="saveNonTeachingAttendanceBtn" class="btn-primary">Save Non-teaching Staff Attendance</button>
+      <button type="button" class="btn-secondary attendance-history-open" data-register="non-teaching">View correction history</button><div id="nonTeachingAttendanceHistory" class="attendance-history-panel hidden"></div>
       <p id="nonTeachingAttendanceSaveHint" class="hint" role="status" aria-live="polite" hidden></p>
       <p class="hint">Head Teacher only. Add a non-teaching person in Staff first. This register uses the school calendar but has separate totals; it does not change the average teacher attendance ratio.</p>
     </div>
@@ -1211,6 +1217,7 @@
       <section class="inline-doc-section">
         <h2>Attendance &amp; Calendar</h2>
         <details><summary>How do I record pupil attendance?</summary><div class="inline-doc-answer"><p>Open <strong>Attendance</strong>, choose the class and date, mark pupils and save. Date arrows let you move between days. A new date cannot be saved until at least one pupil is marked. <strong>Unmark All</strong> clears the current marks; on a previously saved date, choose Clear Saved Attendance and confirm to remove that day's marks.</p></div></details>
+        <details><summary>How can I review a changed attendance mark?</summary><div class="inline-doc-answer"><p>Changing or clearing a saved pupil, teacher, or non-teaching staff mark requires a reason. After the change is confirmed in the cloud, choose <strong>View correction history</strong> on that register and date to see the old mark, new mark, reason, staff account, and time. Corrections made before this feature was added are not available.</p></div></details>
         <details><summary>Does saving attendance also change class remarks?</summary><div class="inline-doc-answer"><p>No. Attendance registers are saved separately, and report-card attendance totals are calculated from them. Saving attendance does not change Remarks; a Head Teacher must assign class/form teacher responsibilities before a Teacher can save class remarks.</p></div></details>
         <details><summary>What can the Head Teacher record?</summary><div class="inline-doc-answer"><p>Head Teachers can record pupil attendance, teacher attendance, and Calendar exceptions such as holidays and midterms.</p></div></details>
 <details><summary>What does the School Calendar tab show?</summary><div class="inline-doc-answer"><p>It shows the selected term’s school days, holidays/closures and key dates, plus an agenda for the displayed month. Head Teachers can add, edit or remove key dates; Teachers can view them. Select an open weekday in the current term to go to that date’s attendance register.</p></div></details>
@@ -1542,7 +1549,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.222</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.223</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
@@ -1602,6 +1609,7 @@
 <script src="chat-outbox.js"></script>
 <script src="school-chat.js"></script>
 <script src="absence-followup.js"></script>
+<script src="attendance-corrections.js"></script>
 <script src="support-chat.js"></script>
 <script src="live-class-sync.js?v=v40-private-images-1"></script>
 <script src="live-student-sync.js?v=v40-private-images-1-student-live-3"></script>

@@ -11,7 +11,8 @@ function fixture(){
  ['schools/s/students/p1',{id:'p1',name:'Pupil',classId:'c1',isActive:true}],
  ['schools/s/staff/h',{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'}]
  ]);let failCommit=false;
- const ref=path=>({path,collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+id)});
+ let generatedId=0;
+ const ref=path=>({path,collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+(id||'generated-'+(++generatedId))),orderBy:()=>ref(path),limit:()=>ref(path)});
  const get=async r=>{
   if(r.path.split('/').length%2===1){const docs=[...records].filter(([k])=>k.startsWith(r.path+'/')&&k.split('/').length===r.path.split('/').length+1).map(([k,v])=>({id:k.split('/').at(-1),data:()=>structuredClone(v)}));return {docs};}
   return {exists:records.has(r.path),data:()=>structuredClone(records.get(r.path))};
@@ -76,6 +77,38 @@ test('attendance always retains its queryable class and deleted classes reject e
  assert.equal(f.records.get('schools/s/attendance/'+encodeURIComponent(key)).classId,'c1');
  f.records.delete('schools/s/classes/c1');
  await assert.rejects(f.handlers.saveSchoolRecord(f.req({field:'grades',key:'c1__Term 1__2026/2027',base:{},value:{}})),e=>e.code==='failed-precondition');
+});
+test('saved pupil mark changes require a reason and retain an immutable old/new audit event',async()=>{
+ const f=fixture(),key='c1__Term 1__2026/2027__2026-09-23',path='schools/s/attendance/'+encodeURIComponent(key);
+ const initial={classId:'c1',term:'Term 1',year:'2026/2027',date:'2026-09-23',entries:{p1:'P'}};
+ await f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:{},value:initial},'teacher'));
+ const changed={...initial,entries:{p1:'A'}};
+ await assert.rejects(f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:initial,value:changed},'teacher')),e=>e.code==='failed-precondition');
+ assert.equal(f.records.get(path).entries.p1,'P');
+ const result=await f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:initial,value:changed,correctionReason:'Parent confirmed absence'},'teacher'));
+ assert.equal(result.corrections,1);
+ assert.equal(f.records.get(path).entries.p1,'A');
+ const events=[...f.records].filter(([name])=>name.startsWith('schools/s/attendanceCorrectionHistory/')&&name.includes('/events/')).map(([,event])=>event);
+ assert.equal(events.length,1);
+ assert.deepEqual([events[0].personId,events[0].oldMark,events[0].newMark,events[0].reason,events[0].changedByUid],['p1','P','A','Parent confirmed absence','teacher']);
+ assert(Number.isFinite(events[0].atMs));
+ const history=await f.handlers.getAttendanceCorrectionHistory(f.req({field:'attendance',key},'teacher'));
+ assert.equal(history.events.length,1);
+ assert.equal(history.events[0].reason,'Parent confirmed absence');
+ await assert.rejects(f.handlers.getAttendanceCorrectionHistory(f.req({field:'attendance',key:'c2__Term 1__2026/2027__2026-09-23'},'teacher')),e=>e.code==='permission-denied');
+});
+test('teacher and non-teaching corrections stay separate and clearing a saved mark is recorded',async()=>{
+ const f=fixture();
+ for(const [key,extra] of [['Term 1__2026/2027__2026-09-23',{}],['nonTeaching__Term 1__2026/2027__2026-09-23',{register:'nonTeaching'}]]){
+  const initial={term:'Term 1',year:'2026/2027',date:'2026-09-23',entries:{h:'P'},...extra};
+  if(extra.register)f.records.set('schools/s/staff/h',{name:'Staff',role:'Cashier'});
+  await f.handlers.saveSchoolRecord(f.req({field:'teacherAttendance',key,base:{},value:initial}));
+  const cleared={...initial,entries:{}};
+  await f.handlers.saveSchoolRecord(f.req({field:'teacherAttendance',key,base:initial,value:cleared,correctionReason:'Correcting register entry'}));
+  const history=await f.handlers.getAttendanceCorrectionHistory(f.req({field:'teacherAttendance',key}));
+  assert.equal(history.events.length,1);
+  assert.equal(history.events[0].oldMark,'P');assert.equal(history.events[0].newMark,'');
+ }
 });
 test('legacy migration preserves newer and explicitly deleted records',async()=>{
  const f=fixture();f.records.get('schools/s').students=[{id:'p1',name:'Old'},{id:'gone',classId:'c1'},{id:'new',classId:'c1'}];

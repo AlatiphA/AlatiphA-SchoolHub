@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.222';
+const APP_VERSION = '40.1.223';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -39,6 +39,7 @@ const syncDirtyKeys = new Map();
 const syncPendingSince = new Map();
 const syncErrors = new Map();
 const syncBaseValues = new Map();
+const syncCorrectionReasons = new Map();
 const attendanceCloudProof = new Map();
 let attendanceCloudProofScope = '';
 const SYNC_JOURNAL_KEY = 'arc_sync_journal_v2';
@@ -57,7 +58,7 @@ function recoverSyncJournal() {
   localStorage.setItem(SYNC_OUTBOX_KEY, item.outbox);
   localStorage.setItem(item.key, item.payload);
   localStorage.removeItem(SYNC_JOURNAL_KEY);
-  syncDirtyKeys.clear(); syncPendingSince.clear(); syncBaseValues.clear(); loadPersistentSyncOutbox();
+  syncDirtyKeys.clear(); syncPendingSince.clear(); syncBaseValues.clear(); syncCorrectionReasons.clear(); loadPersistentSyncOutbox();
 }
 try { recoverSyncJournal(); } catch (error) {
   console.error('Pending save recovery is blocked; the saved journal has been retained.', error);
@@ -71,6 +72,9 @@ function loadPersistentSyncOutbox() {
     const stored = JSON.parse(localStorage.getItem(SYNC_OUTBOX_KEY) || '{}');
     const parsed = stored.version === 2 ? stored.dirty : stored;
     Object.entries(stored.bases || {}).forEach(([key, value]) => syncBaseValues.set(key, value));
+    Object.entries(stored.correctionReasons || {}).forEach(([key, value]) => {
+      if(value&&typeof value==='object'&&!Array.isArray(value))syncCorrectionReasons.set(key,value);
+    });
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
     Object.keys(parsed).forEach(rawKey => {
       const ids = Array.isArray(parsed[rawKey]) ? parsed[rawKey].map(String).filter(Boolean) : [];
@@ -96,10 +100,21 @@ function syncOutboxJson() {
     const recorded = Object.fromEntries([...ids].filter(id => Number.isFinite(times[id])).map(id => [id, times[id]]));
     if (Object.keys(recorded).length) since[key] = recorded;
   });
-  return JSON.stringify({version:2, dirty, bases:Object.fromEntries(syncBaseValues), since});
+  return JSON.stringify({version:2, dirty, bases:Object.fromEntries(syncBaseValues), since, correctionReasons:Object.fromEntries(syncCorrectionReasons)});
 }
 function persistSyncOutbox() {
   localStorage.setItem(SYNC_OUTBOX_KEY, syncOutboxJson());
+}
+
+function attendanceCorrectionReason(rawKey, id) {
+  return String(syncCorrectionReasons.get(rawKey)?.[String(id)] || '');
+}
+function setAttendanceCorrectionReason(rawKey, id, reason) {
+  const reasons=syncCorrectionReasons.get(rawKey)||{};
+  if(reason)reasons[String(id)]=reason;
+  else delete reasons[String(id)];
+  if(Object.keys(reasons).length)syncCorrectionReasons.set(rawKey,reasons);
+  else syncCorrectionReasons.delete(rawKey);
 }
 
 loadPersistentSyncOutbox();
@@ -205,7 +220,7 @@ function markSyncDirty(rawKey, oldValue, newValue, deferPersist) {
 function clearSyncDirty(rawKey, ids) {
   const dirty = syncDirtyKeys.get(rawKey);
   if (!dirty) return;
-  (ids || []).forEach(id => { dirty.delete(String(id)); const bases=syncBaseValues.get(rawKey); if(bases) delete bases[String(id)]; });
+  (ids || []).forEach(id => { dirty.delete(String(id)); const bases=syncBaseValues.get(rawKey); if(bases) delete bases[String(id)]; setAttendanceCorrectionReason(rawKey,id,''); });
   const times = syncPendingSince.get(rawKey);
   if (times) { (ids || []).forEach(id => delete times[String(id)]); if (!Object.keys(times).length) syncPendingSince.delete(rawKey); }
   if (!dirty.size) syncDirtyKeys.delete(rawKey);
@@ -7049,6 +7064,27 @@ function attendanceSummaryHeader(label, timesOpen, averageRatio) {
   return `<div class="attendance-summary-pills"><div class="attendance-summary-pill"><span>Times Open</span><strong>${timesOpen || 0} day${timesOpen === 1 ? '' : 's'}</strong></div><div class="attendance-summary-pill"><span>${label}</span><strong>${formatAttendanceRatio(averageRatio)}</strong></div><div class="attendance-summary-pill attendance-daily-pill"><span>Present + Late (day)</span><strong data-daily-present-late aria-live="polite">0</strong></div><div class="attendance-summary-pill attendance-daily-pill"><span>Absent (day)</span><strong data-daily-absent aria-live="polite">0</strong></div></div>`;
 }
 
+function attendanceMarkCorrections(previous, next) {
+  const oldEntries=previous?.entries || previous || {};
+  return Object.keys(oldEntries).filter(id => {
+    if (['classId','term','year','date','register','updatedAt'].includes(id)) return false;
+    const oldMark=String(oldEntries[id] || '').trim();
+    return oldMark && oldMark!==String(next[id] || '').trim();
+  });
+}
+
+function prepareAttendanceCorrection(rawKey, key, prior, next, inputId) {
+  if (!attendanceMarkCorrections(prior,next).length) return true;
+  const reason=String(document.getElementById(inputId)?.value || '').trim();
+  if (reason.length<3 || reason.length>500) {
+    alert('Enter a reason of 3 to 500 characters for changing saved attendance marks.');
+    document.getElementById(inputId)?.focus();
+    return false;
+  }
+  setAttendanceCorrectionReason(rawKey,key,reason);
+  return true;
+}
+
 function refreshAttendanceSaveState(teacher = false) {
   const nonTeaching = teacher === 'nonTeaching', staff = teacher === true || nonTeaching;
   const wrap = document.getElementById(nonTeaching ? 'nonTeachingAttendanceFormWrap' : staff ? 'teacherAttendanceFormWrap' : 'attendanceFormWrap');
@@ -7063,6 +7099,12 @@ function refreshAttendanceSaveState(teacher = false) {
     : attendanceKey(document.getElementById('attendanceClassSelect').value, settings.currentTerm, settings.currentYear, date);
   const prior = attendanceRecordHasMarks(DB.get(staff ? KEYS.teacherAttendance : KEYS.attendance, {})[key], staff);
   const marked = selects.filter(select => select.value).length;
+  const previous=DB.get(staff ? KEYS.teacherAttendance : KEYS.attendance, {})[key] || {};
+  const next=Object.fromEntries(selects.filter(select=>select.value).map(select=>[select.dataset[staff?'staff':'student'],select.value]));
+  const corrections=attendanceMarkCorrections(previous,next);
+  const prefix=nonTeaching?'nonTeaching':staff?'teacher':'student';
+  const box=document.getElementById(prefix+'AttendanceCorrectionBox');
+  if(box){box.classList.toggle('hidden',!corrections.length);const count=document.getElementById(prefix+'AttendanceCorrectionCount');if(count)count.textContent=`(${corrections.length} mark${corrections.length===1?'':'s'})`;}
   button.disabled = !marked && !prior;
   const label = nonTeaching ? 'Non-teaching Staff' : staff ? 'Teacher' : 'Student';
   button.textContent = !marked && prior ? `Clear Saved ${label} Attendance` : `Save ${label} Attendance`;
@@ -8527,11 +8569,14 @@ document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
   document.querySelectorAll('#attendanceFormWrap .attendance-status').forEach(select => { if (select.value) statuses[select.dataset.student] = select.value; });
   const key = attendanceKey(classId, settings.currentTerm, settings.currentYear, date);
   const all = DB.get(KEYS.attendance, {});
+  const prior=all[key] || {};
   const clearing = !Object.keys(statuses).length;
   if (clearing && !attendanceRecordHasMarks(all[key])) { alert('Mark at least one student before saving attendance for this date.'); return; }
   if (clearing && !confirm('Clear all saved student attendance marks for this date? This day will no longer count as recorded.')) return;
+  if (!prepareAttendanceCorrection(KEYS.attendance,key,prior,statuses,'studentAttendanceCorrectionReason')) return;
   all[key] = { classId, term: settings.currentTerm, year: settings.currentYear, date, entries: statuses };
   DB.set(KEYS.attendance, all);
+  document.getElementById('studentAttendanceCorrectionReason').value='';
   auditAction('update', 'studentAttendance', key, `${clearing ? 'Cleared' : 'Saved'} student attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderAttendanceForm();
   alert(clearing ? 'Student attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Student attendance saved on this device. Check Sync Center for cloud confirmation. Report-card attendance totals use the saved registers.');
@@ -8550,11 +8595,14 @@ document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', ()
   if(Object.values(entries).includes('S')&&!['include','exclude'].includes(settings.teacherStrikeRatioPolicy)){alert('Save the strike ratio policy before recording On Strike.');return;}
   const key = teacherAttendanceKey(settings.currentTerm, settings.currentYear, date);
   const all = DB.get(KEYS.teacherAttendance, {});
+  const prior=all[key] || {};
   const clearing = !Object.keys(entries).length;
   if (clearing && !attendanceRecordHasMarks(all[key], true)) { alert('Mark at least one teacher before saving attendance for this date.'); return; }
   if (clearing && !confirm('Clear all saved teacher attendance marks for this date? This day will no longer count as recorded.')) return;
+  if (!prepareAttendanceCorrection(KEYS.teacherAttendance,key,prior,entries,'teacherAttendanceCorrectionReason')) return;
   all[key] = { term: settings.currentTerm, year: settings.currentYear, date, entries };
   DB.set(KEYS.teacherAttendance, all);
+  document.getElementById('teacherAttendanceCorrectionReason').value='';
   auditAction('update', 'teacherAttendance', key, `${clearing ? 'Cleared' : 'Saved'} teacher attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderTeacherAttendanceForm();
   alert(clearing ? 'Teacher attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Teacher attendance saved on this device. Check Sync Center for cloud confirmation.');
@@ -8575,11 +8623,14 @@ document.getElementById('saveNonTeachingAttendanceBtn').addEventListener('click'
   });
   const key = nonTeachingAttendanceKey(settings.currentTerm, settings.currentYear, date);
   const all = DB.get(KEYS.teacherAttendance, {});
+  const prior=all[key] || {};
   const clearing = !Object.keys(entries).length;
   if (clearing && !attendanceRecordHasMarks(all[key], true)) { alert('Mark at least one non-teaching staff member before saving attendance for this date.'); return; }
   if (clearing && !confirm('Clear all saved non-teaching staff attendance marks for this date? This day will no longer count as recorded.')) return;
+  if (!prepareAttendanceCorrection(KEYS.teacherAttendance,key,prior,entries,'nonTeachingAttendanceCorrectionReason')) return;
   all[key] = {register:'nonTeaching', term:settings.currentTerm, year:settings.currentYear, date, entries};
   DB.set(KEYS.teacherAttendance, all);
+  document.getElementById('nonTeachingAttendanceCorrectionReason').value='';
   auditAction('update', 'nonTeachingAttendance', key, `${clearing ? 'Cleared' : 'Saved'} non-teaching staff attendance for ${date} · ${settings.currentTerm} ${settings.currentYear}`);
   renderNonTeachingAttendanceForm();
   alert(clearing ? 'Non-teaching staff attendance cleared on this device. Check Sync Center for cloud confirmation.' : 'Non-teaching staff attendance saved on this device. Check Sync Center for cloud confirmation. Teacher attendance ratios are unchanged.');
@@ -13464,7 +13515,7 @@ function performFieldPush(match) {
     const entries = dirtyKeyedRecords(match.key, value, isHeadTeacher() ? null : classIdsForCloudSync());
     pushedIds = Object.keys(entries);
     const bases = syncBaseValues.get(match.key) || {};
-    promise = Promise.all(pushedIds.map(key => safetyCall('saveSchoolRecord', {field,key,base:bases[key] || {},value:entries[key],deletionVersion:recordDeletionVersion(field,key)})));
+    promise = Promise.all(pushedIds.map(key => safetyCall('saveSchoolRecord', {field,key,base:bases[key] || {},value:entries[key],deletionVersion:recordDeletionVersion(field,key),...(['attendance','teacherAttendance'].includes(field)?{correctionReason:attendanceCorrectionReason(match.key,key)}:{})})));
   } else if (field === 'settings') {
     if (!isHeadTeacher()) return Promise.resolve();
     discardUneditedSetupDefaults();
