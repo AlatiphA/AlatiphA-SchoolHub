@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.221';
+const APP_VERSION = '40.1.222';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1207,7 +1207,7 @@ function ordinal(n) {
 /* ---------- persistent navigation state ---------- */
 const NAV_VIEW_KEY = 'arc_last_view';
 const NAV_ATTENDANCE_TAB_KEY = 'arc_last_attendance_tab';
-const VALID_ATTENDANCE_TABS = ['students','teachers','calendar','summary','analysis','reports'];
+const VALID_ATTENDANCE_TABS = ['students','teachers','non-teaching','calendar','summary','follow-up','analysis','reports'];
 
 function getSavedNavigation() {
   let view = localStorage.getItem(NAV_VIEW_KEY) || 'home';
@@ -6984,6 +6984,7 @@ function setAttendanceMode(mode) {
   const nonTeachingPanel = document.getElementById('nonTeachingAttendancePanel');
   const calendarPanel = document.getElementById('schoolCalendarPanel');
   const summaryPanel = document.getElementById('attendanceSummaryPanel');
+  const followUpPanel = document.getElementById('attendanceFollowUpPanel');
   const analysisPanel = document.getElementById('attendanceAnalysisPanel');
   const reportsPanel = document.getElementById('attendanceReportsPanel');
   if (studentPanel) studentPanel.classList.toggle('hidden', mode !== 'students');
@@ -6991,6 +6992,7 @@ function setAttendanceMode(mode) {
   if (nonTeachingPanel) nonTeachingPanel.classList.toggle('hidden', mode !== 'non-teaching');
   if (calendarPanel) calendarPanel.classList.toggle('hidden', mode !== 'calendar');
   if (summaryPanel) summaryPanel.classList.toggle('hidden', mode !== 'summary');
+  if (followUpPanel) followUpPanel.classList.toggle('hidden', mode !== 'follow-up');
   if (analysisPanel) analysisPanel.classList.toggle('hidden', mode !== 'analysis');
   if (reportsPanel) reportsPanel.classList.toggle('hidden', mode !== 'reports');
   if (mode === 'students') renderAttendanceClassSelect();
@@ -6998,6 +7000,7 @@ function setAttendanceMode(mode) {
   else if (mode === 'non-teaching') renderNonTeachingAttendanceForm();
   else if (mode === 'calendar') renderSchoolCalendar();
   else if (mode === 'summary') renderAttendanceSummary();
+  else if (mode === 'follow-up') window.renderAbsenceFollowUps?.();
   else if (mode === 'analysis') renderAttendanceAnalysis();
   else renderAttendanceReports();
 }

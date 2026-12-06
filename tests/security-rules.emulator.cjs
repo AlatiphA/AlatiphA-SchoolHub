@@ -103,6 +103,20 @@ test('support chat is readable only by its user and owner; all client writes are
   await assertFails(setDoc(doc(owner,'supportThreads/head/messages/two'),{text:'Untrusted'}));
   await assertFails(getDocs(collection(owner,'supportThreads')));
 });
+test('absence follow-up responses and audit events are accessible only through verified callables',async()=>{
+ const path='schools/s/absenceFollowUps/private-absence',eventPath=path+'/events/one';
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(doc(ctx.firestore(),path),{studentId:'p1',response:'Private family response'});
+  await setDoc(doc(ctx.firestore(),eventPath),{response:'Private family response'});
+ });
+ for(const uid of ['head','teacher','parent','outsider']){
+  const db=env.authenticatedContext(uid,{email_verified:true,email:'parent@example.com'}).firestore();
+  await assertFails(getDoc(doc(db,path)));
+  await assertFails(getDoc(doc(db,eventPath)));
+  await assertFails(setDoc(doc(db,path),{response:'forged'}));
+  await assertFails(setDoc(doc(db,eventPath),{response:'forged'}));
+ }
+});
 test('Support screenshots cannot be read or uploaded through client Storage',async()=>{
   const path='support-chat/head/head_screenshot_1.jpg',bytes=new Uint8Array([0xff,0xd8,0xff,0xd9]);
   for(const uid of ['head','teacher','parent','owner','outsider']){

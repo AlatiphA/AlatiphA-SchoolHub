@@ -803,6 +803,26 @@ html.sessionRestoring #sessionRestoreGate{
 .attendance-cloud-badge.device,.attendance-cloud-badge.checking{background:#fff2d6;color:#694800;border-color:#b7913e;}
 .attendance-cloud-badge.issue{background:#fde9e7;color:#852b25;border-color:#bf6c63;}
 .attendance-cloud-badge.unverified,.attendance-cloud-badge.none{background:var(--surface-alt);color:var(--ink);}
+.absence-followup-head{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:14px;margin:18px 0;}
+.absence-followup-head h3{margin:0 0 6px;}
+.absence-followup-head .hint{max-width:70ch;margin:0;}
+.absence-followup-head label{min-width:180px;}
+.absence-followup-list{display:grid;gap:14px;margin:12px 0 20px;}
+.absence-followup-list-state{color:var(--muted);}
+.absence-followup-row{padding:16px;border:1px solid var(--rule);border-radius:16px;background:var(--surface);}
+.absence-followup-row-head{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px;}
+.absence-followup-row-head h4,.absence-followup-row-head p{margin:0 0 4px;}
+.absence-followup-row-head p,.absence-followup-parents{color:var(--muted);}
+.absence-followup-state{display:inline-flex;padding:5px 10px;border-radius:999px;border:1px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--surface));color:var(--ink);font-size:.78rem;font-weight:700;}
+.absence-followup-state.closed{border-color:#5c9870;background:#e4f3e8;color:#185631;}
+.absence-followup-state.awaiting{border-color:#ae8a38;background:#fff0d2;color:#624300;}
+.absence-followup-row .absence-followup-chat{margin:0 8px 8px 0;white-space:normal;text-align:left;}
+.absence-followup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0;}
+.absence-followup-row label{display:grid;gap:5px;font-weight:700;}
+.absence-followup-row :is(select,textarea){width:100%;box-sizing:border-box;}
+.absence-followup-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px;}
+.absence-followup-message{color:var(--muted);font-size:.9rem;}
+@media(max-width:600px){.absence-followup-fields{grid-template-columns:1fr;}.absence-followup-row{padding:13px;}}
 .attendance-completion-badge.empty{background:var(--surface-alt);color:var(--ink);border:1px solid var(--rule);}
 .attendance-completion-badge{display:inline-flex;align-items:center;justify-content:center;padding:4px 9px;border-radius:999px;font-size:.75rem;font-weight:800;white-space:nowrap;}
 .attendance-completion-badge.complete{background:color-mix(in srgb,var(--gold) 18%,var(--surface));color:var(--gold);border:1px solid var(--gold);}

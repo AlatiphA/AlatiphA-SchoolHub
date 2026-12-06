@@ -178,6 +178,12 @@ service cloud.firestore {
       // Parent clients receive learner-specific, sanitized responses from the server.
       match /parentPortalAccess/{parentUid} { allow read, write: if false; }
       match /parentPortalInvites/{inviteHash} { allow read, write: if false; }
+      // Absence responses and their event history contain family details.
+      // Staff access goes through the callable that checks the current class and confirmed mark.
+      match /absenceFollowUps/{followUpId} {
+        allow read, write: if false;
+        match /events/{eventId} { allow read, write: if false; }
+      }
       // Chat messages are created only by authenticated server functions. A
       // listener can see one conversation while its parent link and the
       // teacher's CURRENT class assignment still authorize that learner.

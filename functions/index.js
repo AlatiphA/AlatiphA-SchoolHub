@@ -372,6 +372,8 @@ const parentPortal = require('./parent-portal');
 if(parentPortal)Object.assign(exports,parentPortal.register({onCall,HttpsError,db,admin}));
 const parentChat = require('./parent-chat');
 if(parentChat)Object.assign(exports,parentChat.register({onCall,HttpsError,db,admin}));
+const absenceFollowUp = require('./absence-followup');
+if(absenceFollowUp)Object.assign(exports,absenceFollowUp.register({onCall,HttpsError,db,admin}));
 const supportChat = require('./support-chat');
 if(supportChat)Object.assign(exports,supportChat.register({onCall,HttpsError,db,admin}));
 
