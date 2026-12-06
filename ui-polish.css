@@ -1320,6 +1320,14 @@
  #app #schoolCalendarWrap .calendar-row-actions button{width:auto;flex:0 0 auto;min-width:48px;min-height:44px;padding:7px 6px;white-space:nowrap;}
 }
 
+/* Keep the non-teaching Status control readable beside the Role column on phones. */
+@media screen and (max-width:900px){
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table{width:900px;min-width:900px;max-width:none;}
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table thead th:nth-child(2){width:120px;}
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table thead th:nth-child(3){width:160px;}
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table select{min-width:140px;}
+}
+
 /* School-service manual payments in Billing and Owner Administration. */
 .manual-billing{min-width:0;overflow-wrap:anywhere;}
 .manual-billing .billing-section{margin:18px 0;padding:16px;border:1px solid var(--rule);border-radius:12px;}
