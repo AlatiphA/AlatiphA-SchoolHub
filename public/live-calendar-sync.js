@@ -16,9 +16,14 @@
   snapshot.forEach(doc=>{const key=decodeURIComponent(doc.id);incoming[key]=doc.data();});
   const next=field==='schoolCalendar'?{...incoming}:{...local,...incoming};
   dirty.forEach(key=>{if(Object.hasOwn(local,key))next[key]=local[key];});
-  if(stableSyncJson(local)===stableSyncJson(next))return;
+  if(stableSyncJson(local)===stableSyncJson(next)){
+   if(field==='teacherAttendance'&&typeof rememberAttendanceCloudSnapshot==='function')rememberAttendanceCloudSnapshot(field,snapshot);
+   return;
+  }
   if(backupLocalSchoolData('before-live-'+field+'-update')===false)return;
-  DB.set(KEYS[field],next,{skipCloudSync:true});pending=true;refresh();
+  DB.set(KEYS[field],next,{skipCloudSync:true});pending=true;
+  if(field==='teacherAttendance'&&typeof rememberAttendanceCloudSnapshot==='function')rememberAttendanceCloudSnapshot(field,snapshot);
+  refresh();
  }
  function start(){
   if(!ready()){stop();return;}

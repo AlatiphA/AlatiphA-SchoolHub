@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync('app-4.js','utf8');
 const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 function fixture(saved=new Map(),clock={now:1000}){
- const c={SYNC_OUTBOX_KEY:'arc_sync_outbox_v1',syncDirtyKeys:new Map(),syncPendingSince:new Map(),syncBaseValues:new Map(),localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},Date:class extends Date{static now(){return clock.now;}},console,stableSyncJson:JSON.stringify,updateOfflineModeBanner(){}};
+ const c={SYNC_OUTBOX_KEY:'arc_sync_outbox_v1',KEYS:{attendance:'attendance',teacherAttendance:'teacherAttendance'},syncDirtyKeys:new Map(),syncPendingSince:new Map(),syncBaseValues:new Map(),localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)},Date:class extends Date{static now(){return clock.now;}},console,stableSyncJson:JSON.stringify,updateOfflineModeBanner(){},refreshAttendanceSummaryIfVisible(){}};
  vm.createContext(c);
  vm.runInContext(section('function loadPersistentSyncOutbox()','function hasPendingPrimarySync()'),c);
  vm.runInContext(section('function markSyncDirty(','const DB ='),c);

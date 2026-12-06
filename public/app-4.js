@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.220';
+const APP_VERSION = '40.1.221';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -39,6 +39,8 @@ const syncDirtyKeys = new Map();
 const syncPendingSince = new Map();
 const syncErrors = new Map();
 const syncBaseValues = new Map();
+const attendanceCloudProof = new Map();
+let attendanceCloudProofScope = '';
 const SYNC_JOURNAL_KEY = 'arc_sync_journal_v2';
 const SCHOOLHUB_BACKGROUND_SYNC_TAG = 'schoolhub-pending-sync-v1';
 const SCHOOLHUB_SW_UPDATE_READY_KEY = 'schoolhub_sw_update_ready_v1';
@@ -209,6 +211,7 @@ function clearSyncDirty(rawKey, ids) {
   if (!dirty.size) syncDirtyKeys.delete(rawKey);
   persistSyncOutbox();
   updateOfflineModeBanner();
+  if (rawKey === KEYS.attendance || rawKey === KEYS.teacherAttendance) refreshAttendanceSummaryIfVisible();
 }
 
 const DB = {
@@ -7713,6 +7716,60 @@ function attendanceSummaryPrintHtml() {
 }
 
 
+function attendanceCloudProofFor(field) {
+  const scope = JSON.stringify([sessionGeneration, currentUid, currentSchoolId]);
+  if (attendanceCloudProofScope !== scope) { attendanceCloudProof.clear(); attendanceCloudProofScope = scope; }
+  if (!attendanceCloudProof.has(field)) attendanceCloudProof.set(field, new Map());
+  return attendanceCloudProof.get(field);
+}
+
+function attendanceCloudFingerprint(record) {
+  const clean = {...(record || {})};
+  delete clean.updatedAt;
+  const normalize = value => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, normalize(value[key])]));
+    return value;
+  };
+  return stableSyncJson(normalize(clean));
+}
+
+function rememberAttendanceCloudRecord(field, key, record) {
+  if (!['attendance','teacherAttendance'].includes(field)) return;
+  attendanceCloudProofFor(field).set(String(key), attendanceCloudFingerprint(record));
+}
+
+function rememberAttendanceCloudSnapshot(field, snapshot) {
+  if (!['attendance','teacherAttendance'].includes(field) || snapshot?.metadata?.fromCache !== false || snapshot.metadata.hasPendingWrites) return;
+  const records = attendanceCloudProofFor(field), fresh = new Map();
+  snapshot.forEach(doc => {
+    const key = localKeyFromCloudId(doc.id), data = doc.data() || {};
+    fresh.set(key, attendanceCloudFingerprint({...data, entries:data.entries || {}}));
+  });
+  records.clear();
+  fresh.forEach((fingerprint, key) => records.set(key, fingerprint));
+  if (!cloudHydrationInProgress) refreshAttendanceSummaryIfVisible();
+}
+
+function attendanceCloudState(field, key, record, marked) {
+  if (!marked) return 'none';
+  if (dirtyIdsFor(KEYS[field]).includes(String(key))) return syncErrors.has(KEYS[field]) ? 'issue' : 'device';
+  if (attendanceCloudProofFor(field).get(String(key)) === attendanceCloudFingerprint(record)) return 'confirmed';
+  if (!FIREBASE_ENABLED || !currentSchoolId) return 'device';
+  if (cloudHydrationInProgress || !sessionDataReady) return 'checking';
+  return 'unverified';
+}
+
+function attendanceCloudBadge(state) {
+  const labels = {confirmed:'Confirmed in cloud',device:'Saved on device',issue:'Sync needs review',checking:'Checking cloud',unverified:'Cloud not verified',none:'No saved marks'};
+  return `<span class="attendance-cloud-badge ${state}">${labels[state] || labels.unverified}</span>`;
+}
+
+function refreshAttendanceSummaryIfVisible() {
+  const view = document.getElementById('view-attendance'), panel = document.getElementById('attendanceSummaryPanel');
+  if (view && panel && !view.classList.contains('hidden') && !panel.classList.contains('hidden')) renderAttendanceSummary();
+}
+
 function attendanceCompletionForDate(term, year, date) {
   const parsedDate = parseDateOnly(date);
   let dayType = attendanceDayType(term, year, date);
@@ -7726,22 +7783,25 @@ function attendanceCompletionForDate(term, year, date) {
   const result = {
     date,
     dayType,
-    student: { total: 0, full: 0, partial: 0, missing: 0, marked: 0, students: 0 },
-    teacher: { total: 0, full: 0, partial: 0, missing: 0, marked: 0, teachers: 0 }
+    student: { total: 0, full: 0, partial: 0, missing: 0, marked: 0, students: 0, rows: [] },
+    teacher: { total: 0, full: 0, partial: 0, missing: 0, marked: 0, teachers: 0, key: '' },
+    nonTeaching: { total: 0, full: 0, partial: 0, missing: 0, marked: 0, staff: 0, key: '' }
   };
   if (result.dayType !== 'open') return result;
 
   const attendance = DB.get(KEYS.attendance, {});
   const classes = getAccessibleClasses();
+  const accessibleStudents = getAccessibleStudents();
   classes.forEach(c => {
-    const students = getAccessibleStudents().filter(st => st.classId === c.id);
-    if (!students.length) return;
-    result.student.total++;
-    result.student.students += students.length;
+    const students = accessibleStudents.filter(st => st.classId === c.id);
     const key = attendanceKey(c.id, term, year, date);
     const record = attendance[key] || {};
     const entries = record.entries || record;
     const marked = students.filter(st => String(entries && entries[st.id] || '').trim() !== '').length;
+    result.student.rows.push({classInfo:c, pupils:students.length, marked, key, record});
+    if (!students.length) return;
+    result.student.total++;
+    result.student.students += students.length;
     result.student.marked += marked;
     if (marked === students.length) result.student.full++;
     else if (marked > 0) result.student.partial++;
@@ -7752,8 +7812,9 @@ function attendanceCompletionForDate(term, year, date) {
     const teachers = DB.get(KEYS.staff, []).filter(isTeacherStaffRecord);
     result.teacher.total = teachers.length ? 1 : 0;
     result.teacher.teachers = teachers.length;
+    result.teacher.key = teacherAttendanceKey(term, year, date);
     if (teachers.length) {
-      const key = teacherAttendanceKey(term, year, date);
+      const key = result.teacher.key;
       const record = DB.get(KEYS.teacherAttendance, {})[key] || {};
       const entries = record.entries || record;
       const marked = teachers.filter(st => String(entries && entries[st.id] || '').trim() !== '').length;
@@ -7761,6 +7822,19 @@ function attendanceCompletionForDate(term, year, date) {
       if (marked === teachers.length) result.teacher.full = 1;
       else if (marked > 0) result.teacher.partial = 1;
       else result.teacher.missing = 1;
+    }
+    const nonTeaching = DB.get(KEYS.staff, []).filter(isNonTeachingStaffRecord);
+    result.nonTeaching.total = nonTeaching.length ? 1 : 0;
+    result.nonTeaching.staff = nonTeaching.length;
+    result.nonTeaching.key = nonTeachingAttendanceKey(term, year, date);
+    if (nonTeaching.length) {
+      const record = DB.get(KEYS.teacherAttendance, {})[result.nonTeaching.key] || {};
+      const entries = record.entries || record;
+      const marked = nonTeaching.filter(st => String(entries && entries[st.id] || '').trim() !== '').length;
+      result.nonTeaching.marked = marked;
+      if (marked === nonTeaching.length) result.nonTeaching.full = 1;
+      else if (marked > 0) result.nonTeaching.partial = 1;
+      else result.nonTeaching.missing = 1;
     }
   }
   return result;
@@ -7770,7 +7844,8 @@ function attendanceCompletionTermSummary(term, year) {
   const result = {
     openDaysElapsed: calculateTimesOpen(term, year),
     student: { recordedDays: 0, fullyRecordedDays: 0, totalClassDays: 0, fullClassDays: 0, partialClassDays: 0, missingClassDays: 0 },
-    teacher: { recordedDays: 0, fullyRecordedDays: 0 }
+    teacher: { recordedDays: 0, fullyRecordedDays: 0 },
+    nonTeaching: { recordedDays: 0, fullyRecordedDays: 0 }
   };
   const dates = getTermDates(term, year);
   if (!dates) return result;
@@ -7798,6 +7873,10 @@ function attendanceCompletionTermSummary(term, year) {
       if (day.teacher.full) result.teacher.recordedDays++;
       if (day.teacher.full === day.teacher.total) result.teacher.fullyRecordedDays++;
     }
+    if (isHeadTeacher() && day.nonTeaching.total) {
+      if (day.nonTeaching.full) result.nonTeaching.recordedDays++;
+      if (day.nonTeaching.full === day.nonTeaching.total) result.nonTeaching.fullyRecordedDays++;
+    }
   }
   return result;
 }
@@ -7805,6 +7884,7 @@ function attendanceCompletionTermSummary(term, year) {
 function attendanceCompletionBadge(state) {
   if (state === 'complete') return '<span class="attendance-completion-badge complete">Complete</span>';
   if (state === 'partial') return '<span class="attendance-completion-badge partial">Partial</span>';
+  if (state === 'empty') return '<span class="attendance-completion-badge empty">No roster</span>';
   return '<span class="attendance-completion-badge missing">Not recorded</span>';
 }
 
@@ -8158,33 +8238,33 @@ function renderAttendanceSummary() {
   const holidays = calendar.filter(x => String(x.record.type || '').toLowerCase() === 'holiday').length;
   const midterms = calendar.filter(x => String(x.record.type || '').toLowerCase() === 'midterm').length;
   let html = `<div class="attendance-dashboard"><div class="attendance-dashboard-head"><div><h3>Attendance Dashboard</h3><p class="hint">${escapeHtml(term)} ${escapeHtml(year)} · completion monitoring</p></div><label>Monitoring Date<input type="date" id="attendanceSummaryDate" value="${escapeHtml(monitoringDate)}"></label></div>`;
-  html += `<div class="attendance-dashboard-cards"><div><span>Times Open</span><strong>${timesOpen} days</strong><small>school-open days elapsed</small></div><div><span>Student Attendance Days</span><strong>${completionTerm.student.fullyRecordedDays} / ${timesOpen}</strong><small>fully recorded school days</small></div><div><span>Class Completion</span><strong>${completionTerm.student.fullClassDays} / ${completionTerm.student.totalClassDays || 0}</strong><small>class-days fully recorded</small></div>${isHeadTeacher() ? `<div><span>Teacher Attendance Days</span><strong>${completionTerm.teacher.fullyRecordedDays} / ${timesOpen}</strong><small>fully recorded school days</small></div>` : ''}</div>`;
+  html += `<div class="attendance-dashboard-cards"><div><span>Times Open</span><strong>${timesOpen} days</strong><small>school-open days elapsed</small></div><div><span>Student Attendance Days</span><strong>${completionTerm.student.fullyRecordedDays} / ${timesOpen}</strong><small>fully recorded school days on this device</small></div><div><span>Class Completion</span><strong>${completionTerm.student.fullClassDays} / ${completionTerm.student.totalClassDays || 0}</strong><small>class-days fully recorded on this device</small></div>${isHeadTeacher() ? `<div><span>Teacher Attendance Days</span><strong>${completionTerm.teacher.fullyRecordedDays} / ${timesOpen}</strong><small>fully recorded days on this device</small></div><div><span>Non-teaching Attendance Days</span><strong>${completionTerm.nonTeaching.fullyRecordedDays} / ${timesOpen}</strong><small>fully recorded days on this device</small></div>` : ''}</div>`;
   if (completion.dayType !== 'open') {
     html += `<div class="attendance-dashboard-alert"><strong>${escapeHtml(calendarLabel(completion.dayType))}</strong><span>No attendance is expected on ${escapeHtml(monitoringDate)}. ${escapeHtml((calendarRecord(term, year, monitoringDate) || {}).note || '')}</span></div>`;
   } else {
     html += `<div class="attendance-completion-grid"><div><h4>Student Attendance Completion</h4><div class="completion-progress"><span style="width:${completion.student.total ? Math.round((completion.student.full / completion.student.total) * 100) : 0}%"></span></div><p><strong>${completion.student.full}</strong> complete · <strong>${completion.student.partial}</strong> partial · <strong>${completion.student.missing}</strong> not recorded of ${completion.student.total} class(es)</p></div>`;
-    if (isHeadTeacher()) html += `<div><h4>Teacher Attendance Completion</h4><div class="completion-progress"><span style="width:${completion.teacher.total ? Math.round((completion.teacher.full / completion.teacher.total) * 100) : 0}%"></span></div><p><strong>${completion.teacher.full}</strong> complete · <strong>${completion.teacher.partial}</strong> partial · <strong>${completion.teacher.missing}</strong> not recorded</p></div>`;
+    if (isHeadTeacher()) {
+      html += `<div><h4>Teacher Attendance Completion</h4><div class="completion-progress"><span style="width:${completion.teacher.full ? 100 : 0}%"></span></div><p><strong>${completion.teacher.marked} / ${completion.teacher.teachers}</strong> marked · ${attendanceCompletionBadge(!completion.teacher.total ? 'empty' : completion.teacher.full ? 'complete' : completion.teacher.partial ? 'partial' : 'missing')}</p></div>`;
+      html += `<div><h4>Non-teaching Staff Completion</h4><div class="completion-progress"><span style="width:${completion.nonTeaching.full ? 100 : 0}%"></span></div><p><strong>${completion.nonTeaching.marked} / ${completion.nonTeaching.staff}</strong> marked · ${attendanceCompletionBadge(!completion.nonTeaching.total ? 'empty' : completion.nonTeaching.full ? 'complete' : completion.nonTeaching.partial ? 'partial' : 'missing')}</p></div>`;
+    }
     html += '</div>';
-    html += '<h4 class="attendance-dashboard-section-title">Daily Class Completion</h4><div class="table-scroll"><table class="grades-table attendance-report-table attendance-completion-table"><thead><tr><th>Class</th><th>Pupils</th><th>Marked</th><th>Status</th></tr></thead><tbody>';
-    const attendanceAll = DB.get(KEYS.attendance, {});
-    const dashClasses = getAccessibleClasses();
-    if (!dashClasses.length) html += '<tr><td colspan="4" class="empty">No accessible classes.</td></tr>';
-    dashClasses.forEach(c => {
-      const pupils = getAccessibleStudents().filter(st => st.classId === c.id);
-      const rec = attendanceAll[attendanceKey(c.id, term, year)] || {};
-      const entries = rec.entries || rec;
-      const marked = pupils.filter(st => String(entries && entries[st.id] || '').trim() !== '').length;
-      const state = marked === pupils.length && pupils.length ? 'complete' : (marked > 0 ? 'partial' : 'missing');
-      html += `<tr><td>${escapeHtml(c.name)}</td><td>${pupils.length}</td><td>${marked} / ${pupils.length}</td><td>${attendanceCompletionBadge(state)}</td></tr>`;
+    html += '<p class="attendance-cloud-explainer">Completion counts marks saved on this device. Cloud confirmation is shown for each register below.</p>';
+    html += '<h4 class="attendance-dashboard-section-title">Daily Class Completion</h4><div class="table-scroll"><table class="grades-table attendance-report-table attendance-completion-table"><thead><tr><th>Class</th><th>Pupils</th><th>Marked</th><th>Completion</th><th>Cloud</th></tr></thead><tbody>';
+    if (!completion.student.rows.length) html += '<tr><td colspan="5" class="empty">No accessible classes.</td></tr>';
+    completion.student.rows.forEach(row => {
+      const state = !row.pupils ? 'empty' : row.marked === row.pupils ? 'complete' : row.marked ? 'partial' : 'missing';
+      const cloud = attendanceCloudState('attendance', row.key, row.record, row.marked);
+      html += `<tr><td>${escapeHtml(row.classInfo.name)}</td><td>${row.pupils}</td><td>${row.marked} / ${row.pupils}</td><td>${attendanceCompletionBadge(state)}</td><td>${attendanceCloudBadge(cloud)}</td></tr>`;
     });
     html += '</tbody></table></div>';
     if (isHeadTeacher()) {
-      const teachers = DB.get(KEYS.staff, []).filter(isTeacherStaffRecord);
-      const rec = DB.get(KEYS.teacherAttendance, {})[teacherAttendanceKey(term, year, monitoringDate)] || {};
-      const entries = rec.entries || rec;
-      const marked = teachers.filter(st => String(entries && entries[st.id] || '').trim() !== '').length;
-      const state = marked === teachers.length && teachers.length ? 'complete' : (marked > 0 ? 'partial' : 'missing');
-      html += `<h4 class="attendance-dashboard-section-title">Daily Teacher Completion</h4><div class="attendance-dashboard-inline"><span>${marked} / ${teachers.length} teachers marked</span>${attendanceCompletionBadge(state)}</div>`;
+      const staffRecords = DB.get(KEYS.teacherAttendance, {});
+      for (const [label, group, countLabel] of [['Teacher', completion.teacher, 'teachers'], ['Non-teaching Staff', completion.nonTeaching, 'staff members']]) {
+        const state = !group.total ? 'empty' : group.full ? 'complete' : group.partial ? 'partial' : 'missing';
+        const record = staffRecords[group.key] || {};
+        const cloud = attendanceCloudState('teacherAttendance', group.key, record, group.marked);
+        html += `<h4 class="attendance-dashboard-section-title">Daily ${label} Completion</h4><div class="attendance-dashboard-inline"><span>${group.marked} / ${group[label === 'Teacher' ? 'teachers' : 'staff']} ${countLabel} marked</span>${attendanceCompletionBadge(state)}${attendanceCloudBadge(cloud)}</div>`;
+      }
     }
   }
   html += '</div>';
@@ -13191,6 +13271,7 @@ function pullCloudData(sessionToken, { background = false } = {}) {
         if (all || classIds.has(classId)) attendance[key] = Object.assign({}, data, { entries: data.entries || {} });
       });
       mergeCloudCollection('attendance', attendance, all);
+      rememberAttendanceCloudSnapshot('attendance', attendanceSnap);
 
       const teacherAttendance = {};
       teacherAttendanceSnap.forEach(d => {
@@ -13199,6 +13280,7 @@ function pullCloudData(sessionToken, { background = false } = {}) {
         teacherAttendance[key] = Object.assign({}, data, { entries: data.entries || {} });
       });
       if (all) mergeCloudCollection('teacherAttendance', teacherAttendance, true);
+      if (all) rememberAttendanceCloudSnapshot('teacherAttendance', teacherAttendanceSnap);
 
       const schoolCalendar = {};
       schoolCalendarSnap.forEach(d => {
@@ -13263,6 +13345,7 @@ function pullCloudData(sessionToken, { background = false } = {}) {
         scheduleCloudPush(KEYS.subjects);
       }
       updateOfflineModeBanner();
+      refreshAttendanceSummaryIfVisible();
       if (typeof startLiveClassSync === 'function') startLiveClassSync();
       if (typeof startLiveStudentSync === 'function') startLiveStudentSync();
     }
@@ -13350,7 +13433,7 @@ function pushFieldToCloud(match) {
     if (token === sessionGeneration) { syncErrors.delete(match.key); updateOfflineModeBanner(); if (typeof renderPendingSyncData === 'function') renderPendingSyncData(); }
     return result;
   }, error => {
-    if (token === sessionGeneration) { syncErrors.set(match.key, {message:String(error.message || 'Data upload failed.'),code:String(error.code || '')}); updateOfflineModeBanner(); if (typeof renderPendingSyncData === 'function') renderPendingSyncData(); }
+    if (token === sessionGeneration) { syncErrors.set(match.key, {message:String(error.message || 'Data upload failed.'),code:String(error.code || '')}); updateOfflineModeBanner(); if (match.field === 'attendance' || match.field === 'teacherAttendance') refreshAttendanceSummaryIfVisible(); if (typeof renderPendingSyncData === 'function') renderPendingSyncData(); }
     throw error;
   });
   fieldPushes.set(match.key, pending);
@@ -13460,6 +13543,7 @@ function performFieldPush(match) {
     if (!isCurrentSession(token, uidAtPush, schoolAtPush)) return;
     const latest = DB.get(match.key, fieldDefault(field));
     const unchanged = pushedIds.filter(id => stableSyncJson(recordValue(latest, id)) === sent.get(id));
+    if (field === 'attendance' || field === 'teacherAttendance') unchanged.forEach(id => rememberAttendanceCloudRecord(field, id, recordValue(latest, id)));
     const bases = syncBaseValues.get(match.key) || {};
     pushedIds.filter(id => !unchanged.includes(id)).forEach(id => { bases[id] = JSON.parse(sent.get(id)); });
     syncBaseValues.set(match.key, bases);

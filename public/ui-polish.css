@@ -1289,10 +1289,11 @@
 }
 
 @media screen and (max-width:900px){
- #app #view-attendance .attendance-report-table.attendance-completion-table{width:calc(var(--attendance-frozen-width) + 216px);min-width:calc(var(--attendance-frozen-width) + 216px);}
+ #app #view-attendance .attendance-report-table.attendance-completion-table{width:calc(var(--attendance-frozen-width) + 346px);min-width:calc(var(--attendance-frozen-width) + 346px);}
  #app #view-attendance .attendance-completion-table thead th:nth-child(2){width:56px;}
  #app #view-attendance .attendance-completion-table thead th:nth-child(3){width:60px;}
  #app #view-attendance .attendance-completion-table thead th:nth-child(4){width:100px;}
+ #app #view-attendance .attendance-completion-table thead th:nth-child(5){width:130px;}
  #app #view-attendance .attendance-completion-table .attendance-completion-badge{white-space:nowrap;}
  #app #schoolCalendarWrap .attendance-table :is(th,td):nth-child(4){text-align:left;}
 }
@@ -1304,7 +1305,7 @@
 }
 @media screen and (max-width:900px){
  #app #view-attendance #schoolCalendarWrap .attendance-table thead th:nth-child(4){width:auto;}
- #app #view-attendance .attendance-completion-table thead th:nth-child(4){width:auto;}
+ #app #view-attendance .attendance-completion-table thead th:nth-child(4){width:100px;}
 }
 
 /* Balance narrow-screen attendance columns and keep calendar actions on one row. */

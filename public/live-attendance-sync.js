@@ -31,6 +31,8 @@
       if(backupLocalSchoolData('before-live-attendance-update')===false){notice('Attendance update received; local recovery backup could not be saved.');return;}
       DB.set(KEYS.attendance,{...all,[s.recordKey]:{...snapshot.data(),classId:s.classId,entries}},{skipCloudSync:true});
     }
+    if(typeof rememberAttendanceCloudRecord==='function')rememberAttendanceCloudRecord('attendance',s.recordKey,{...snapshot.data(),classId:s.classId,entries});
+    if(typeof refreshAttendanceSummaryIfVisible==='function')refreshAttendanceSummaryIfVisible();
     let kept=false;
     for(const e of inputs()){
       const key=cellKey(e),before=baseline.get(key),next=value(entries,e),current=String(e.value);

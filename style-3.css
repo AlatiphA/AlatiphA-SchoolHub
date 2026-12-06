@@ -796,6 +796,14 @@ html.sessionRestoring #sessionRestoreGate{
 .attendance-dashboard-alert span{color:var(--muted);}
 .attendance-dashboard-section-title{margin:1.2rem 0 .55rem;font-size:1rem;}
 .attendance-dashboard-inline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);}
+.attendance-dashboard-inline{flex-wrap:wrap;}
+.attendance-cloud-explainer{margin:.5rem 0;color:var(--muted);line-height:1.45;}
+.attendance-cloud-badge{display:inline-flex;align-items:center;justify-content:center;padding:4px 9px;border:1px solid var(--rule);border-radius:999px;font-size:.75rem;font-weight:700;line-height:1.3;text-align:center;white-space:normal;}
+.attendance-cloud-badge.confirmed{background:#e6f3e8;color:#195a32;border-color:#6eaa7d;}
+.attendance-cloud-badge.device,.attendance-cloud-badge.checking{background:#fff2d6;color:#694800;border-color:#b7913e;}
+.attendance-cloud-badge.issue{background:#fde9e7;color:#852b25;border-color:#bf6c63;}
+.attendance-cloud-badge.unverified,.attendance-cloud-badge.none{background:var(--surface-alt);color:var(--ink);}
+.attendance-completion-badge.empty{background:var(--surface-alt);color:var(--ink);border:1px solid var(--rule);}
 .attendance-completion-badge{display:inline-flex;align-items:center;justify-content:center;padding:4px 9px;border-radius:999px;font-size:.75rem;font-weight:800;white-space:nowrap;}
 .attendance-completion-badge.complete{background:color-mix(in srgb,var(--gold) 18%,var(--surface));color:var(--gold);border:1px solid var(--gold);}
 .attendance-completion-badge.partial{background:color-mix(in srgb,inherit 8%,var(--surface));color:inherit;border:1px solid var(--rule);}
