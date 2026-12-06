@@ -1322,10 +1322,9 @@
 
 /* Keep the non-teaching Status control readable beside the Role column on phones. */
 @media screen and (max-width:900px){
- #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table{width:900px;min-width:900px;max-width:none;}
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table{width:calc(var(--attendance-frozen-width) + 688px);min-width:calc(var(--attendance-frozen-width) + 688px);max-width:none;}
  #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table thead th:nth-child(2){width:120px;}
- #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table thead th:nth-child(3){width:160px;}
- #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table select{min-width:140px;}
+ #app #view-attendance #nonTeachingAttendanceFormWrap .attendance-table thead th:nth-child(3){width:120px;}
 }
 
 /* School-service manual payments in Billing and Owner Administration. */
