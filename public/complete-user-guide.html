@@ -6,12 +6,16 @@
 <title>AlatiphA SchoolHub Complete User Guide</title>
 <meta name="description" content="SchoolHub school-user guide, reviewed 5 December 2026. Covers Parent Portal, Communications, fee collection permissions, School Calendar, Head Teacher and Teacher workflows, attendance, reports, sync, backups and recovery.">
 <style>
+/* The guide follows SchoolHub's arc_theme preference, including System mode. */
+:root{color-scheme:dark;--guide-bg:#16241c;--guide-text:#f4f1e6;--guide-link:#edca73;--guide-muted:#b5c7bb;--guide-field:#20352a;--guide-border:#6e7259}
+:root[data-theme="light"]{color-scheme:light;--guide-bg:#fff;--guide-text:#203329;--guide-link:#765512;--guide-muted:#53675c;--guide-field:#fff;--guide-border:#cfc8b5}
+@media(prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--guide-bg:#fff;--guide-text:#203329;--guide-link:#765512;--guide-muted:#53675c;--guide-field:#fff;--guide-border:#cfc8b5}}
 html { scroll-behavior: smooth; }
 .embedded-guide .guide-app-link { display:none; }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.schoolhub-post a{color:#765512}
+.schoolhub-post a{color:var(--guide-link)}
 .schoolhub-post a:focus-visible{outline:2px solid #956433;outline-offset:3px}
-body { margin:0; padding:0; background:#fff; color:#203329; }
+body { margin:0; padding:0; background:var(--guide-bg); color:var(--guide-text); }
 .schoolhub-post {
   font-family: Arial, sans-serif;
   line-height: 1.75;
@@ -67,8 +71,8 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
 .schoolhub-post .toc li { margin: 7px 0; }
 .schoolhub-post .toc a { text-decoration: none; }
 .schoolhub-post .toc-search{display:grid;gap:6px;margin:14px 0 10px;font-size:14px;font-weight:700}
-.schoolhub-post .toc-search input{box-sizing:border-box;width:100%;min-width:0;padding:10px 12px;border:1px solid #cfc8b5;border-radius:8px;font:inherit;font-weight:400}
-.schoolhub-post .toc-status{margin:5px 0;color:#5d6d63;font-size:13px}
+.schoolhub-post .toc-search input{box-sizing:border-box;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--guide-border);border-radius:8px;background:var(--guide-field);color:var(--guide-text);font:inherit;font-weight:400}
+.schoolhub-post .toc-status{margin:5px 0;color:var(--guide-muted);font-size:13px}
 .schoolhub-post .toc [hidden]{display:none!important}
 .schoolhub-post [id]{scroll-margin-top:18px}
 .schoolhub-post .table-wrap {
@@ -90,7 +94,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
   vertical-align: top;
 }
 .schoolhub-post th { background: rgba(149, 100, 51, 0.10); }
-.schoolhub-post .chapter-number { color: #956433; font-weight: 700; }
+.schoolhub-post .chapter-number { color: var(--guide-link); font-weight: 700; }
 .schoolhub-post .feature-list li { margin-bottom: 8px; }
 .schoolhub-post .mini-steps li { margin-bottom: 7px; }
 .schoolhub-post .footer-note {
@@ -105,6 +109,7 @@ body { margin:0; padding:0; background:#fff; color:#203329; }
   opacity: .8;
   margin-top: -8px;
 }
+@media print{:root,:root[data-theme="light"],:root[data-theme="dark"]{color-scheme:light;--guide-bg:#fff;--guide-text:#111;--guide-link:#604410;--guide-muted:#444;--guide-field:#fff;--guide-border:#bbb}.schoolhub-post{max-width:none}}
 @media (max-width: 700px) {
   .schoolhub-post { box-sizing:border-box; width:100%; min-width:0; padding:14px; }
   .schoolhub-post .table-wrap { box-sizing:border-box; width:100%; min-width:0; max-width:100%; }
@@ -828,6 +833,17 @@ Developed by Abdul-Latif Ahmed<br>
 
 <script>
 (function(){
+  const root=document.documentElement;
+  function applyGuideTheme(){
+    let value='system';
+    try{value=localStorage.getItem('arc_theme')||'system'}catch(_){}
+    try{if(window.parent!==window)value=window.parent.document.documentElement.getAttribute('data-theme')||'system'}catch(_){}
+    if(value==='light'||value==='dark')root.setAttribute('data-theme',value);
+    else root.removeAttribute('data-theme');
+  }
+  applyGuideTheme();
+  window.addEventListener('storage',event=>{if(event.key==='arc_theme')applyGuideTheme()});
+  try{if(window.parent!==window)new MutationObserver(applyGuideTheme).observe(window.parent.document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(_){}
   const toc=document.querySelector('.schoolhub-post .toc');
   const search=document.getElementById('guideTocSearch');
   const status=document.getElementById('guideTocStatus');

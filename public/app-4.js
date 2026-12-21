@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.228';
+const APP_VERSION = '40.1.229';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -7442,7 +7442,7 @@ function schoolCalendarInitialMonth(term, year) {
 function schoolCalendarTabDates(term, year) {
   const settings = DB.get(KEYS.settings, {});
   const item = settings.termDates && settings.termDates[termYearKey(term, year)];
-  if (item && item.start && item.end && parseDateOnly(item.start) && parseDateOnly(item.end)) {
+  if (item && item.start && item.end && parseDateOnly(item.start) && parseDateOnly(item.end) && item.start <= item.end) {
     return { start: dateOnlyString(parseDateOnly(item.start)), end: dateOnlyString(parseDateOnly(item.end)) };
   }
   return String(settings.currentTerm || 'Term 1') === String(term) && String(settings.currentYear || '') === String(year)
@@ -7469,6 +7469,13 @@ function schoolCalendarTabDateLabel(value) {
   return date ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set';
 }
 
+function schoolCalendarTermStatus(termDates, todayKey) {
+  if (!termDates || !termDates.start || !termDates.end || termDates.start > termDates.end) return 'dates-missing';
+  if (todayKey < termDates.start) return 'before-term';
+  if (todayKey > termDates.end) return 'closed-term';
+  return 'active-term';
+}
+
 function renderSchoolCalendarTab() {
   const wrap = document.getElementById('schoolCalendarTabWrap');
   if (!wrap) return;
@@ -7487,6 +7494,8 @@ function renderSchoolCalendarTab() {
   const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
   const monthStartKey = dateOnlyString(monthStart), monthEndKey = dateOnlyString(monthEnd);
   const termDates = schoolCalendarTabDates(term, year);
+  const todayKey = attendanceDateToday();
+  const termStatus = schoolCalendarTermStatus(termDates, todayKey);
   const records = schoolCalendarRecordsForTerm(term, year);
   const byDate = new Map(records.map(item => [item.date, item.record || {}]));
   const isCurrentPeriod = String(settings.currentTerm || 'Term 1') === String(term) && String(settings.currentYear || '') === String(year);
@@ -7519,13 +7528,12 @@ function renderSchoolCalendarTab() {
   html += '<div class="school-calendar-grid" role="grid" aria-label="School calendar for ' + escapeHtml(monthStart.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '">';
   weekdays.forEach(day => { html += '<div class="school-calendar-weekday" role="columnheader">' + day + '</div>'; });
   for (let blank = 0; blank < offset; blank++) html += '<div class="school-calendar-empty" role="gridcell"></div>';
-  const todayKey = attendanceDateToday();
   for (let day = 1; day <= daysInMonth; day++) {
     const date = new Date(month.getFullYear(), month.getMonth(), day), key = dateOnlyString(date);
     const record = byDate.get(key) || {}, type = String(record.type || '').toLowerCase();
     const inTerm = !termDates || (key >= termDates.start && key <= termDates.end);
     const closed = type === 'holiday' || type === 'midterm' || type === 'strike';
-    const clickable = isWeekdayDate(date) && inTerm && !closed && isCurrentPeriod;
+    const clickable = isWeekdayDate(date) && inTerm && !closed && isCurrentPeriod && termStatus === 'active-term';
     const classes = ['school-calendar-day'];
     if (!isWeekdayDate(date)) classes.push('is-weekend');
     if (!inTerm) classes.push('is-outside-term');
@@ -7541,7 +7549,16 @@ function renderSchoolCalendarTab() {
   }
   const trailing = (7 - ((offset + daysInMonth) % 7)) % 7;
   for (let blank = 0; blank < trailing; blank++) html += '<div class="school-calendar-empty" role="gridcell"></div>';
-  html += '</div><p class="hint school-calendar-help">Select an open weekday in the current term to go straight to its attendance register.</p>';
+  const calendarHelp = termStatus === 'closed-term'
+    ? 'This term has closed. You can review previous dates, but attendance entry is unavailable until the next term becomes active.'
+    : termStatus === 'before-term'
+      ? 'This term has not opened yet. Review its dates now; attendance entry becomes available when the term begins.'
+      : termStatus === 'dates-missing'
+        ? 'Set valid Term opens and Term closes dates in Setup before entering attendance. You can still review calendar events.'
+        : isCurrentPeriod
+          ? 'Select an open weekday in the current term to go straight to its attendance register.'
+          : 'You are viewing another term. Calendar dates remain available for review; select the active term to enter attendance.';
+  html += '</div><p class="hint school-calendar-help" role="status">' + escapeHtml(calendarHelp) + '</p>';
 
   const agenda = records.filter(item => item.date >= monthStartKey && item.date <= monthEndKey);
   const termItems = [];

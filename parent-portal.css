@@ -59,6 +59,10 @@ body.parent-portal-page{color-scheme:light;margin:0;min-height:100vh;background:
 .parent-portal-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:24px;color:var(--pp-muted);font-size:.9rem}
 .parent-manager-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
 .parent-manager-grid .parent-card{margin:0}
+.parent-manager-grid,.parent-manager-grid .parent-card,.parent-managed-link>div{min-width:0}
+.parent-managed-link :is(strong,p){overflow-wrap:anywhere;word-break:normal}
+.parent-managed-link p{line-height:1.6}
+.parent-managed-link :is(button){max-width:100%;margin:3px 3px 3px 0}
 .parent-code-panel{margin-top:14px;padding:14px;background:var(--pp-paper);border:1px solid var(--pp-line);border-radius:12px;overflow-wrap:anywhere}
 .parent-code-panel code{display:block;padding:10px;background:#fff;border:1px solid var(--pp-line);border-radius:8px;user-select:all;word-break:break-all}
 .parent-managed-link{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--pp-line)}
@@ -76,4 +80,5 @@ body.parent-portal-page{color-scheme:light;margin:0;min-height:100vh;background:
 #app #parentPortalManager .parent-code-panel code{background:var(--surface);color:var(--paper);border-color:var(--rule)}
 #app #parentPortalManager .parent-code-panel a{color:var(--gold)}
 @media(max-width:700px){.parent-manager-grid{grid-template-columns:1fr}.parent-kpis{grid-template-columns:1fr}.parent-portal-shell{width:min(100% - 20px,960px)}.parent-account-bar{align-items:stretch}.parent-account-bar>*{flex:1 1 auto}.parent-account-bar #parentSignedInEmail{flex-basis:100%}.parent-learner-heading{display:block}}
+@media(max-width:600px){.parent-manager-grid{align-items:start}.parent-managed-link{grid-template-columns:minmax(0,1fr)}.parent-managed-link>div{max-width:100%}}
 @media print{body.parent-portal-page{background:#fff}.parent-portal-shell{width:100%;padding:0}.parent-portal-header,.parent-portal-intro,.parent-status,.parent-account-bar,.parent-portal-footer{display:none!important}.parent-learner-list{display:block}.parent-learner-card{box-shadow:none;break-inside:avoid;margin:0 0 14px}.parent-table-wrap{overflow:visible}.parent-table{min-width:0}body.parent-print-statement .parent-learner-card:not(.parent-print-target){display:none}body.parent-print-statement .parent-print-target>.parent-kpis,body.parent-print-statement .parent-print-target>.parent-section-title,body.parent-print-statement .parent-print-target>.parent-table-wrap,body.parent-print-statement .parent-print-target>.parent-empty,body.parent-print-statement .parent-print-target>.parent-report-note,body.parent-print-statement .parent-print-target>.parent-finance~*{display:none!important}body.parent-print-statement .parent-finance{border:0;margin:0}body.parent-print-statement .parent-finance>summary,body.parent-print-statement .parent-print-statement{display:none!important}body.parent-print-statement .parent-statement-content{padding:0}body.parent-print-statement .parent-receipt>div{display:block}}
