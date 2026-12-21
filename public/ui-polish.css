@@ -29,7 +29,8 @@
   #app input[type='file']::file-selector-button{background:var(--surface-alt);color:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:6px 10px;margin-right:10px;}
   #app :is(input,select,textarea):focus,.about-box :is(input,select,textarea):focus{outline:2px solid var(--gold);outline-offset:2px;border-color:var(--rule);}
   :is(#app,.topbar,.about-box,.lock-box,.tour-box) :is(button,a):focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
-  #app .btn-primary,.about-box .btn-primary,#schoolChoiceGate .btn-primary,#lockOverlay .btn-primary{background:var(--paper);color:var(--ink);border-radius:10px;min-height:44px;padding:11px 16px;box-shadow:none;}
+  #app .btn-primary,.about-box .btn-primary,#schoolChoiceGate .btn-primary,#lockOverlay .btn-primary{background:var(--gold);color:var(--on-accent);border-color:var(--gold);border-radius:10px;min-height:44px;padding:11px 16px;box-shadow:none;font-weight:700;}
+  #app .btn-secondary,.about-box .btn-secondary,#schoolChoiceGate .btn-secondary,#lockOverlay .btn-secondary{background:var(--surface-alt);color:var(--gold);border:1px solid var(--gold);border-radius:10px;min-height:44px;padding:10px 15px;font-weight:700;}
   #app .btn-primary:disabled{opacity:.5;cursor:not-allowed;}
   #app .btn-text{color:var(--muted);}
   #app .subsection-title{color:var(--paper);font-size:16px;}
@@ -1520,6 +1521,7 @@
 #app .subject-order-actions button{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;}
 @media(max-width:600px){#app :is(.staff-table-actions,.student-table-actions) button.row-icon-action + button.row-icon-action,#app #view-operations .operations-table td button.row-icon-action + button.row-icon-action{margin-left:6px;}#app .subject-order-actions{gap:6px;}}
 #app button.row-icon-action svg{display:block;flex:none;}
+#app button.row-icon-action:not([aria-label^="Delete "]):not([aria-label^="Remove "]):not([aria-label^="Disable "]){background:var(--surface);color:var(--gold);border-color:var(--rule)}
 #app button.row-icon-action .row-icon-label{display:none;}
 #app.show-action-labels button.row-icon-action,
 #app.show-action-labels #view-operations .operations-table td button.row-icon-action,

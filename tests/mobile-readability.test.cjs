@@ -30,3 +30,12 @@ test('small text colours meet 4.5:1 against their light and dark card surfaces',
     }
   }
 });
+
+test('primary and pressed button labels meet 4.5:1 in both themes', () => {
+  for (const colors of [palette(':root{'), palette(':root[data-theme="light"]{')]) {
+    for (const background of ['gold', 'gold-dim']) {
+      assert.ok(contrast(colors['on-accent'], colors[background]) >= 4.5,
+        `button text on ${background} contrast is ${contrast(colors['on-accent'], colors[background]).toFixed(2)}:1`);
+    }
+  }
+});

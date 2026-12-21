@@ -14,7 +14,7 @@ for (const token of [
   '--border:var(--rule);',
   '--accent:var(--gold);',
   '--surface2:var(--surface-alt);',
-  '--on-accent:#16241C;'
+  '--on-accent:#0B130E;'
 ]) assert(css.includes(token), `missing theme token ${token}`);
 
 assert(css.includes('.bulk-selection-toolbar{'));

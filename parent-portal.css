@@ -1,4 +1,4 @@
-:root{--pp-ink:#1b2d24;--pp-muted:#617168;--pp-gold:#98731d;--pp-paper:#f7f5ea;--pp-line:#ddd7c4;--pp-white:#fff}
+:root{--pp-ink:#1b2d24;--pp-muted:#617168;--pp-gold:#896817;--pp-paper:#f7f5ea;--pp-line:#ddd7c4;--pp-white:#fff}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body.parent-portal-page{color-scheme:light;margin:0;min-height:100vh;background:#f0efe6;color:var(--pp-ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -18,9 +18,10 @@ body.parent-portal-page{color-scheme:light;margin:0;min-height:100vh;background:
 .parent-form label,.parent-card>label{display:grid;gap:6px;font-weight:650}
 .parent-portal-page input{width:100%;min-height:48px;border:1px solid var(--pp-line);border-radius:12px;padding:10px 13px;background:#fff;color:var(--pp-ink);font:inherit}
 .parent-primary,.parent-secondary,.parent-link-button{min-height:44px;border:1px solid var(--pp-line);border-radius:12px;padding:9px 15px;font:inherit;font-weight:700;cursor:pointer}
-.parent-primary{background:var(--pp-ink);color:#fff;border-color:var(--pp-ink)}
-.parent-secondary{background:var(--pp-paper);color:var(--pp-ink)}
+.parent-primary{background:var(--pp-gold);color:#fff;border-color:var(--pp-gold)}
+.parent-secondary{background:var(--pp-paper);color:var(--pp-gold);border-color:var(--pp-gold)}
 .parent-link-button{background:transparent;color:var(--pp-gold);border-color:transparent}
+.parent-portal-page :is(button,a):focus-visible{outline:3px solid var(--pp-gold);outline-offset:2px}
 .parent-auth-actions{display:flex;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
 .parent-status{padding:12px 15px;margin:12px 0;background:var(--pp-paper);border:1px solid var(--pp-line);border-radius:12px;color:var(--pp-muted)}
 .parent-status[data-state="error"]{color:#8e2f25;background:#fff5f2;border-color:#e7c2b9}
@@ -75,8 +76,8 @@ body.parent-portal-page{color-scheme:light;margin:0;min-height:100vh;background:
 #app #parentPortalManager .parent-muted,#app #parentPortalManager .parent-managed-link p{color:var(--muted)}
 #app #parentPortalManager :is(input,select){background:var(--surface-alt);color:var(--paper);border-color:var(--rule)}
 #app #parentPortalManager :is(input,select)::placeholder{color:var(--muted)}
-#app #parentPortalManager .parent-primary{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-#app #parentPortalManager .parent-secondary{background:var(--surface-alt);color:var(--paper);border-color:var(--rule)}
+#app #parentPortalManager .parent-primary{background:var(--gold);color:var(--on-accent);border-color:var(--gold)}
+#app #parentPortalManager .parent-secondary{background:var(--surface-alt);color:var(--gold);border-color:var(--gold)}
 #app #parentPortalManager .parent-code-panel code{background:var(--surface);color:var(--paper);border-color:var(--rule)}
 #app #parentPortalManager .parent-code-panel a{color:var(--gold)}
 @media(max-width:700px){.parent-manager-grid{grid-template-columns:1fr}.parent-kpis{grid-template-columns:1fr}.parent-portal-shell{width:min(100% - 20px,960px)}.parent-account-bar{align-items:stretch}.parent-account-bar>*{flex:1 1 auto}.parent-account-bar #parentSignedInEmail{flex-basis:100%}.parent-learner-heading{display:block}}

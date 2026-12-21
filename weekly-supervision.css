@@ -15,7 +15,7 @@ body.supervision-open{overflow:hidden}.supervision-overlay{position:fixed;inset:
 @media(max-width:560px){.supervision-grid,.supervision-subject{grid-template-columns:1fr}.supervision-box{padding:16px}.supervision-detail{flex-direction:column;gap:4px}.supervision-detail strong{text-align:left}}
 
 :is(#supervisionWrap,.supervision-box) button{min-height:44px;padding:9px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--surface-alt);color:var(--paper);font:inherit;cursor:pointer}
-:is(#supervisionWrap,.supervision-box) button.btn-primary{background:var(--gold);color:var(--bg);font-weight:600}
+:is(#supervisionWrap,.supervision-box) button.btn-primary{background:var(--gold);color:var(--on-accent);border-color:var(--gold);font-weight:700}
 :is(#supervisionWrap,.supervision-box) button:disabled{opacity:.65;cursor:wait}
 :is(#supervisionWrap,.supervision-box) :is(button,input,select,textarea):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #supervisionWrap .supervision-tools input{font:inherit;padding:10px;border:1px solid var(--rule);border-radius:8px;background:var(--surface-alt);color:var(--paper)}

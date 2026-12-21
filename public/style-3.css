@@ -21,7 +21,7 @@
   --border:var(--rule);
   --accent:var(--gold);
   --surface2:var(--surface-alt);
-  --on-accent:#16241C;
+  --on-accent:#0B130E;
 }
 
 /* Light theme — same gold/red-ink identity, on a parchment background */
@@ -34,6 +34,7 @@
   --muted:#5C6F63;
   --gold:#896817;
   --gold-dim:#7C5E16;
+  --on-accent:#FFFFFF;
   --red:#9C3A28;
   --rule:#D8D2BE;
   --stripe:rgba(27,43,34,0.035);
@@ -50,6 +51,7 @@
     --muted:#5C6F63;
     --gold:#896817;
     --gold-dim:#7C5E16;
+    --on-accent:#FFFFFF;
     --red:#9C3A28;
     --rule:#D8D2BE;
     --stripe:rgba(27,43,34,0.035);
@@ -1278,7 +1280,7 @@ html.authing #authGate{flex-direction:column;justify-content:flex-start;padding:
 #authForgotBtn:hover,#authToggleModeBtn:hover{text-decoration:underline;}
 #authConfirmField{margin-top:20px;}
 .auth-password-hint{text-align:left;color:var(--muted);font-size:12px;margin:8px 0 0;}
-#authGate #authSubmitBtn{width:100%;min-height:48px;margin:24px 0 0;border-radius:12px;background:var(--paper);color:var(--ink);font-size:16px;}
+#authGate #authSubmitBtn{width:100%;min-height:48px;margin:24px 0 0;border-radius:12px;background:var(--gold);color:var(--on-accent);font-size:16px;}
 .auth-switch{color:var(--muted);font-size:14px;line-height:1.6;margin:24px 0 12px;}
 #authToggleModeBtn{font-size:14px;font-weight:600;margin-left:4px;}
 #authGate #authGuestBtn{color:var(--muted);font-size:13px;margin:0;padding:8px;min-height:36px;}

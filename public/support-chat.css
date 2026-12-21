@@ -69,9 +69,9 @@ html.disabledAccess .support-chat{display:none}
 .support-chat-input-wrap textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none;padding:11px 3px 10px 0;border:0;outline:0;border-radius:0;background:transparent;line-height:1.4;overflow-y:hidden}
 .support-chat-attachment{flex:none;min-width:44px}
 .support-chat-compose .support-chat-attachment label{position:static;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;clip:auto;overflow:visible}
-.support-chat-attach-label{border:1px solid var(--chat-line,#d8ceb0);border-radius:50%;background:var(--chat-soft,#f7f5ea);color:var(--chat-ink,#1b2c23);cursor:pointer}
+.support-chat-attach-label{border:1px solid var(--chat-line,#d8ceb0);border-radius:50%;background:var(--chat-soft,#f7f5ea);color:var(--gold,var(--pp-gold,#896817));cursor:pointer}
 .support-chat-attach-label svg{width:20px;height:20px}
-.support-chat-input-wrap>button[type=submit]{display:grid;place-items:center;width:44px;min-width:44px;height:44px;margin:0;padding:0;border-radius:50%;font-size:0}
+.support-chat-input-wrap>button[type=submit]{display:grid;place-items:center;width:44px;min-width:44px;height:44px;margin:0;padding:0;border-radius:50%;font-size:0;background:var(--gold,var(--pp-gold,#896817));color:var(--on-accent,#fff)}
 .support-chat-input-wrap>button[type=submit] svg{width:20px;height:20px}
 .support-chat-attachment:focus-within .support-chat-attach-label{outline:3px solid var(--gold,var(--pp-gold,#98731d));outline-offset:2px}
 .support-chat-attachment input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
@@ -87,7 +87,7 @@ html.disabledAccess .support-chat{display:none}
 .owner-support-input-wrap{display:flex;align-items:center;gap:4px;min-width:0;padding:3px 4px 3px 10px;border:1px solid var(--rule,#d8ceb0);border-radius:13px;background:var(--surface,#fff)}
 .owner-support-input-wrap:focus-within{outline:2px solid var(--gold,#98731d);outline-offset:1px}
 .owner-support-floating .owner-support-input-wrap textarea{flex:1;min-width:0;min-height:44px;max-height:120px;width:auto;margin:0;padding:11px 3px 10px 0;border:0;outline:0;border-radius:0;background:transparent;resize:none;line-height:1.4;overflow-y:hidden}
-.owner-support-floating .owner-support-input-wrap button[type=submit]{display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%}
+.owner-support-floating .owner-support-input-wrap button[type=submit]{display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;background:var(--gold);color:var(--on-accent)}
 .owner-support-input-wrap svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .owner-support-filters{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:4px 0 8px}.owner-support-filters label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:600}.owner-support-filters input,.owner-support-filters select,.owner-support-compose select{box-sizing:border-box;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--rule,#d8ceb0);border-radius:9px;background:var(--surface,#fff);color:var(--paper,#1b2c23);font:inherit}.owner-support-filters input{min-width:0}.owner-support-filters select{min-width:130px}.owner-support-compose select{margin-bottom:4px}.owner-support-compose small{display:block;margin-bottom:10px;color:var(--muted,#526659);font-size:12px}
 @media(max-width:520px){.owner-support-filters{grid-template-columns:1fr 130px;gap:6px}.owner-support-filters label{font-size:12px}}
