@@ -9,7 +9,7 @@ function fixture(){
   ['users/head',{schoolId:'s',role:'headteacher',status:'active',email:'head@example.com'}],
   ['users/teacher',{schoolId:'s',role:'teacher',status:'active',assignedClassIds:['c1']}],
   ['users/parent',{schoolId:'s',role:'parent',status:'active',email:'parent@example.com'}],
-  ['schools/s',{profile:{currentTerm:'Term 1',currentYear:'2026/2027'}}],
+  ['schools/s',{profile:{currentTerm:'Term 1',currentYear:'2026/2027',termDates:{'Term 1__2026/2027':{start:'2026-09-01',end:'2026-12-18'}}}}],
   ['schools/s/students/p1',{name:'Pupil One',classId:'c1',isActive:true}],
   ['schools/s/students/p2',{name:'Pupil Two',classId:'c2',isActive:true}],
   ['schools/s/parentPortalAccess/parent',{studentIds:['p1']}],
@@ -54,6 +54,17 @@ test('permission and current absence checks prevent another class or changed mar
  await assert.rejects(handlers.saveAbsenceFollowUp(req('head',{studentId:'p1',date:'2026-12-07',status:'needed',contactMethod:'none',response:''})),error=>error.code==='failed-precondition');
  assert.equal((await handlers.listAbsenceFollowUps(req('head',{date:'2026-12-07'}))).rows.length,0);
  await assert.rejects(handlers.listAbsenceFollowUps(req('parent',{date:'2026-12-07'})),error=>error.code==='permission-denied');
+});
+test('follow-up listing and saving reject out-of-term and closed dates',async()=>{
+ const {handlers,records,req}=fixture();
+ for(const date of ['2026-08-31','2026-12-21']){
+  await assert.rejects(handlers.listAbsenceFollowUps(req('head',{date})),error=>error.code==='failed-precondition');
+  await assert.rejects(handlers.saveAbsenceFollowUp(req('head',{studentId:'p1',date,status:'needed',contactMethod:'none',response:''})),error=>error.code==='failed-precondition');
+ }
+ const date='2026-12-07';
+ records.set(`schools/s/schoolCalendar/${encodeURIComponent('Term 1__2026/2027__'+date)}`,{type:'strike'});
+ await assert.rejects(handlers.listAbsenceFollowUps(req('head',{date})),error=>error.code==='failed-precondition');
+ await assert.rejects(handlers.saveAbsenceFollowUp(req('head',{studentId:'p1',date,status:'needed',contactMethod:'none',response:''})),error=>error.code==='failed-precondition');
 });
 test('attendance includes a follow-up mode and script after the main app',()=>{
  const html=fs.readFileSync('index.html','utf8');

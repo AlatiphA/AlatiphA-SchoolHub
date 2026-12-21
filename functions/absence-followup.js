@@ -1,14 +1,12 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const {validDate,activeAttendanceDate} = require('./attendance-date');
 
 function register({ onCall, HttpsError, db, admin }) {
   const call = handler => onCall({ region:'us-central1', invoker:'public', timeoutSeconds:90 }, handler);
   const fail = (code, message) => { throw new HttpsError(code, message); };
   const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
-  const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    && !Number.isNaN(Date.parse(`${value}T12:00:00Z`))
-    && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
   const followUpId = (studentId, term, year, date) => crypto.createHash('sha256').update([studentId,term,year,date].join('\u0000')).digest('hex');
   async function member(req) {
     if (!req.auth) fail('unauthenticated', 'Sign in to review absences.');
@@ -36,6 +34,9 @@ function register({ onCall, HttpsError, db, admin }) {
     const school = db.collection('schools').doc(user.schoolId);
     const [schoolSnap, studentSnap] = await Promise.all([school.get(), school.collection('students').get()]);
     const {term,year} = currentPeriod(schoolSnap);
+    const calendar = (await school.collection('schoolCalendar').doc(encodeURIComponent(`${term}__${year}__${date}`)).get()).data();
+    if (!activeAttendanceDate(schoolSnap.data()?.profile||{},term,year,date,calendar).allowed)
+      fail('failed-precondition', 'Choose an open school day within the active term.');
     const students = studentSnap.docs.filter(doc => doc.data()?.isActive !== false && validId(doc.data()?.classId)
       && permitted(user, doc.data().classId));
     const classIds = [...new Set(students.map(doc => doc.data().classId))];
@@ -84,6 +85,10 @@ function register({ onCall, HttpsError, db, admin }) {
     const school = db.collection('schools').doc(user.schoolId), studentRef = school.collection('students').doc(studentId);
     const [schoolSnap, studentSnap] = await Promise.all([school.get(),studentRef.get()]);
     const {term,year} = currentPeriod(schoolSnap), student = studentSnap.data() || {};
+    const calendarRef = school.collection('schoolCalendar').doc(encodeURIComponent(`${term}__${year}__${date}`));
+    const calendarSnap = await calendarRef.get();
+    if (!activeAttendanceDate(schoolSnap.data()?.profile||{},term,year,date,calendarSnap.data()).allowed)
+      fail('failed-precondition', 'Choose an open school day within the active term.');
     if (!studentSnap.exists || student.isActive === false || !validId(student.classId) || !permitted(user,student.classId))
       fail('permission-denied', 'This learner is no longer in your assigned class.');
     const markRef = attendanceRef(school,student.classId,term,year,date);
@@ -91,9 +96,10 @@ function register({ onCall, HttpsError, db, admin }) {
     const eventRef = recordRef.collection('events').doc();
     const now = Date.now(), actor = String(user.displayName || user.email || req.auth.uid).slice(0,120);
     await db.runTransaction(async tx => {
-      const [freshSchool,freshStudent,markSnap] = await Promise.all([tx.get(school),tx.get(studentRef),tx.get(markRef)]);
+      const [freshSchool,freshStudent,markSnap,freshCalendar] = await Promise.all([tx.get(school),tx.get(studentRef),tx.get(markRef),tx.get(calendarRef)]);
       const period = currentPeriod(freshSchool), currentStudent = freshStudent.data() || {};
-      if (period.term!==term || period.year!==year || !freshStudent.exists || currentStudent.isActive===false
+      if (!activeAttendanceDate(freshSchool.data()?.profile||{},term,year,date,freshCalendar.data()).allowed
+        || period.term!==term || period.year!==year || !freshStudent.exists || currentStudent.isActive===false
         || currentStudent.classId!==student.classId || String(markSnap.data()?.entries?.[studentId] || '').trim().toUpperCase()!=='A')
         fail('failed-precondition', 'The confirmed absence, class, or term changed. Refresh before saving.');
       const value = {studentId,classId:student.classId,term,year,date,status,contactMethod,response,updatedAtMs:now,

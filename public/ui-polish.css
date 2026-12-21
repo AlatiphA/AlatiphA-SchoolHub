@@ -184,13 +184,15 @@
    were switched to flex-direction: column, creating large blank spaces. */
 @media(max-width:600px){
   #app #studentAttendancePanel .attendance-student-controls>label,
-  #app #teacherAttendancePanel .attendance-teacher-controls>label{
+  #app #teacherAttendancePanel .attendance-teacher-controls>label,
+  #app #nonTeachingAttendancePanel .attendance-teacher-controls>label{
     flex:0 0 auto;
     min-height:0;
     margin-bottom:0;
   }
   #app #studentAttendancePanel .attendance-student-controls,
-  #app #teacherAttendancePanel .attendance-teacher-controls{
+  #app #teacherAttendancePanel .attendance-teacher-controls,
+  #app #nonTeachingAttendancePanel .attendance-teacher-controls{
     gap:12px;
     margin-bottom:14px;
   }

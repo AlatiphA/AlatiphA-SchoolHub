@@ -288,14 +288,14 @@ service cloud.firestore {
       match /attendance/{attendanceId} {
         allow read: if isHeadTeacher(schoolId) || hasClass(schoolId, resource.data.classId);
         allow create, update: if false;
-        allow delete: if isHeadTeacher(schoolId);
+        allow delete: if false;
 
       }
 
       match /teacherAttendance/{attendanceId} {
         allow read: if isHeadTeacher(schoolId) || canMarkStaffAttendance(schoolId);
         allow create, update: if false;
-        allow delete: if isHeadTeacher(schoolId);
+        allow delete: if false;
 
       }
       // Only the server may append or disclose attendance correction events.

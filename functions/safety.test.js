@@ -6,7 +6,7 @@ function fixture(){
  ['users/head',{schoolId:'s',role:'headteacher',status:'active'}],
  ['users/teacher',{schoolId:'s',role:'teacher',status:'active',assignedClassIds:['c1'],assignedSubjectIds:['math']}],
  ['users/disabled',{schoolId:'s',role:'teacher',status:'disabled'}],
- ['schools/s',{profile:{schoolName:'Test',currentYear:'2026/2027',currentTerm:'Term 3'}}],
+ ['schools/s',{profile:{schoolName:'Test',currentYear:'2026/2027',currentTerm:'Term 1',termDates:{'Term 1__2026/2027':{start:'2026-09-01',end:'2026-12-18'}}}}],
  ['schools/s/classes/c1',{name:'Class 1'}],['schools/s/classes/c2',{name:'Class 2'}],
  ['schools/s/students/p1',{id:'p1',name:'Pupil',classId:'c1',isActive:true}],
  ['schools/s/staff/h',{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'}]
@@ -123,6 +123,27 @@ test('teacher and non-teaching corrections stay separate and clearing a saved ma
   assert.equal(history.events[0].oldMark,'P');assert.equal(history.events[0].newMark,'');
  }
 });
+test('cloud rejects out-of-term attendance writes and corrections in every register',async()=>{
+ const f=fixture();f.records.set('schools/s/staff/cashier',{role:'Cashier'});
+ for(const [field,prefix,extra,person] of [
+  ['attendance','c1__',{},'p1'],
+  ['teacherAttendance','',{},'h'],
+  ['teacherAttendance','nonTeaching__',{register:'nonTeaching'},'cashier']
+ ]){
+  for(const date of ['2026-08-31','2026-12-21']){
+   const key=prefix+`Term 1__2026/2027__${date}`;
+   const value={...extra,term:'Term 1',year:'2026/2027',date,entries:{[person]:'P'}};
+   await assert.rejects(f.handlers.saveSchoolRecord(f.req({field,key,base:{},value})),error=>error.code==='failed-precondition');
+   assert.equal(f.records.has(`schools/s/${field}/${encodeURIComponent(key)}`),false);
+  }
+ }
+ const date='2026-09-08',key=`c1__Term 1__2026/2027__${date}`;
+ const initial={term:'Term 1',year:'2026/2027',date,entries:{p1:'P'}};
+ await f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:{},value:initial}));
+ f.records.get('schools/s').profile.termDates['Term 1__2026/2027'].start='2026-09-09';
+ await assert.rejects(f.handlers.saveSchoolRecord(f.req({field:'attendance',key,base:initial,value:{...initial,entries:{p1:'A'}},correctionReason:'Reviewing absence'})),error=>error.code==='failed-precondition');
+ assert.equal(f.records.get(`schools/s/attendance/${encodeURIComponent(key)}`).entries.p1,'P');
+});
 test('legacy migration preserves newer and explicitly deleted records',async()=>{
  const f=fixture();f.records.get('schools/s').students=[{id:'p1',name:'Old'},{id:'gone',classId:'c1'},{id:'new',classId:'c1'}];
  f.records.get('schools/s').grades={'c1__Term 1__2026/2027':{p1:{math:{e:55}}}};
@@ -194,18 +215,18 @@ test('object key order does not produce false conflicts when deleting grade cont
 });
 
 for(const field of ['grades','remarks','attendance'])test(`confirmed pupil deletion resolves stale ${field} cleanup without changing surviving pupils`,async()=>{
- const f=fixture(),key='c1__Term 1__2026/2027',path='schools/s/'+field+'/'+encodeURIComponent(key);
- const old={p1:{math:{e:70}},p2:{math:{e:50}}};
- const latest={p1:{math:{e:90}},p2:{math:{e:85}}};
+ const f=fixture(),key='c1__Term 1__2026/2027'+(field==='attendance'?'__2026-09-23':''),path='schools/s/'+field+'/'+encodeURIComponent(key);
+ const old=field==='attendance'?{p1:'P',p2:'A'}:{p1:{math:{e:70}},p2:{math:{e:50}}};
+ const latest=field==='attendance'?{p1:'A',p2:'L'}:{p1:{math:{e:90}},p2:{math:{e:85}}};
  const wrap=x=>field==='attendance'?{entries:x}:x;
  f.records.set(path,{classId:'c1',entries:latest});
  f.records.delete('schools/s/students/p1');
  f.records.set('schools/s/deletedRecords/students__p1',{collection:'students',id:'p1'});
  const input={field,key,base:wrap(old),value:wrap({p2:old.p2})};
  await f.handlers.saveSchoolRecord(f.req(input));
- assert.deepEqual(f.records.get(path).entries,{p2:{math:{e:85}}});
+ assert.deepEqual(f.records.get(path).entries,{p2:latest.p2});
  await f.handlers.saveSchoolRecord(f.req(input));
- assert.deepEqual(f.records.get(path).entries,{p2:{math:{e:85}}});
+ assert.deepEqual(f.records.get(path).entries,{p2:latest.p2});
 });
 
 test('deletion cleanup does not hide surviving-pupil conflicts or delete a restored pupil',async()=>{

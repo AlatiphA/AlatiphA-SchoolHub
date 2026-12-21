@@ -24,11 +24,16 @@
     const root = host();
     if (!root || !visible() || !currentSchoolId) return;
     const previous = root.querySelector('#absenceFollowUpDate')?.value;
-    const date = previous || document.getElementById('attendanceSummaryDate')?.value || attendanceDateToday();
+    const date = attendanceNearestOpenDate(
+      DB.get(KEYS.settings, {}).currentTerm,
+      DB.get(KEYS.settings, {}).currentYear,
+      previous || document.getElementById('attendanceSummaryDate')?.value || attendanceDateToday()
+    );
     const token = ++sequence, school = currentSchoolId, generation = sessionGeneration;
-    root.innerHTML = `<div class="absence-followup-head"><div><h3>Absence follow-up</h3><p class="hint">Only absences confirmed in the cloud appear here. Open Parent Chat to contact a linked parent, then save their response or your next step.</p></div><label>Date<input id="absenceFollowUpDate" type="date" value="${escape(date)}"></label></div><p class="absence-followup-list-state" role="status">Checking confirmed absences…</p><div class="absence-followup-list"></div>`;
+    root.innerHTML = `<div class="absence-followup-head"><div><h3>Absence follow-up</h3><p class="hint">Only absences confirmed in the cloud appear here. Open Parent Chat to contact a linked parent, then save their response or your next step.</p></div><label>Date<input id="absenceFollowUpDate" type="date" value="${escape(date)}"></label></div><p class="absence-followup-list-state" role="status">${date ? 'Checking confirmed absences…' : 'No open school day is configured within this term. Check Setup and the school calendar.'}</p><div class="absence-followup-list"></div>`;
     const dateInput = root.querySelector('#absenceFollowUpDate');
-    dateInput.addEventListener('change', renderAbsenceFollowUps);
+    installAttendanceDateNavigator('absenceFollowUpDate', renderAbsenceFollowUps);
+    if (!date) return;
     try {
       const result = await callable('listAbsenceFollowUps')({expectedSchoolId:school,date});
       if (token!==sequence || school!==currentSchoolId || generation!==sessionGeneration || !visible()) return;

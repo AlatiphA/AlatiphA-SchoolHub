@@ -9,6 +9,7 @@ const equal = (a,b) => {
   return keys.length===Object.keys(b).length && keys.every(key=>Object.hasOwn(b,key) && equal(a[key],b[key]));
 };
 const StaffQualifications=require('./staff-qualifications');
+const {activeAttendanceDate}=require('./attendance-date');
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const badKey = k => ['__proto__','prototype','constructor'].includes(k);
 function mergeEdit(base, desired, remote, validate, path=[]) {
@@ -222,25 +223,32 @@ function register({onCall,HttpsError,db,admin}) {
    if(['attendance','teacherAttendance'].includes(field)){
     const nonTeaching=field==='teacherAttendance'&&key.startsWith('nonTeaching__');
     const parts=key.split('__'),offset=field==='attendance'||nonTeaching?1:0,term=parts[offset],year=parts[offset+1],date=parts[offset+2];
+    if(parts.length!==(field==='attendance'||nonTeaching?4:3)
+      || !/^Term [123]$/.test(term||'') || !/^\d{4}\/\d{4}$/.test(year||'')
+      || value.term!==undefined&&value.term!==term || value.year!==undefined&&value.year!==year
+      || value.date!==undefined&&value.date!==date
+      || field==='attendance'&&value.classId!==undefined&&value.classId!==classId)
+      fail('invalid-argument','Attendance date or period does not match the record.');
     if(nonTeaching){
-     if(parts.length!==4||!/^Term [123]$/.test(term)||!/^\d{4}\/\d{4}$/.test(year)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||value.register!=='nonTeaching')fail('invalid-argument','Invalid non-teaching attendance record.');
+     if(parts.length!==4||!/^Term [123]$/.test(term)||!/^\d{4}\/\d{4}$/.test(year)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||value.register!=='nonTeaching')fail('invalid-argument','Invalid Support Staff attendance record.');
      for(const [staffId,status] of Object.entries(value.entries||{})){
-      if(badKey(staffId)||staffId.includes('/')||!['P','A','L','E','O'].includes(status))fail('invalid-argument','Invalid non-teaching attendance mark.');
+      if(badKey(staffId)||staffId.includes('/')||!['P','A','L','E','O'].includes(status))fail('invalid-argument','Invalid Support Staff attendance mark.');
       const person=(await tx.get(school.collection('staff').doc(staffId))).data();
       const role=String(person?.role||'').toLowerCase().replace(/\s+/g,'');
-      if(!role||role.includes('teacher'))fail('failed-precondition','This person is no longer non-teaching staff. Refresh the register.');
+      if(!role||role.includes('teacher'))fail('failed-precondition','This person is no longer Support Staff. Refresh the register.');
      }
     }
-    if(/^\d{4}-\d{2}-\d{2}$/.test(date||'')){
-     const calendar=(await tx.get(school.collection('schoolCalendar').doc(encodeURIComponent(term+'__'+year+'__'+date)))).data();
-     const weekday=new Date(date+'T12:00:00Z').getUTCDay();
-     const closed=[0,6].includes(weekday)||['holiday','midterm','strike'].includes(calendar?.type);
-     // Only confirmed deleted-pupil cleanup may touch a closed-day record.
+    {
+     const [schoolSnap,calendarSnap]=await Promise.all([
+      tx.get(school),tx.get(school.collection('schoolCalendar').doc(encodeURIComponent(term+'__'+year+'__'+date)))
+     ]);
+     const day=activeAttendanceDate(schoolSnap.data()?.profile||{},term,year,date,calendarSnap.data());
+     // Only confirmed deleted-pupil cleanup may touch a locked record.
      // Its merged result must equal the latest cloud data minus those pupils,
      // preserving every surviving mark and all other metadata, even on retries.
      const deletionCleanupOnly=field==='attendance' && deletedPupils.size>0
        && equal(clean(merged),clean(withoutDeletedPupils(remote)));
-     if(closed && !deletionCleanupOnly)fail('failed-precondition','This date is closed for attendance. Existing records are preserved.');
+     if(!day.allowed && !deletionCleanupOnly)fail('failed-precondition','Choose an open school day within the active term. Existing records are preserved.');
     }
     if(field==='teacherAttendance'&&Object.values(merged.entries||{}).includes('S')){const profile=(await tx.get(school)).data()?.profile||{};if(!['include','exclude'].includes(profile.teacherStrikeRatioPolicy))fail('failed-precondition','Set the individual strike attendance ratio policy first.');}
    }

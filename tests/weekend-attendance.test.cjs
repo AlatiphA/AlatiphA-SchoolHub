@@ -3,7 +3,7 @@ const src=fs.readFileSync('app-4.js','utf8');
 function fn(name){const start=src.indexOf('function '+name+'(');const end=src.indexOf('\nfunction ',start+1);return src.slice(start,end);}
 function fixture(){
  const records=['2026-09-25','2026-09-26','2026-09-27','2026-09-28'].map((date,i)=>({date,record:{entries:{p:['P','A','L','L'][i],t:['P','E','O','A'][i]}}}));
- const ctx={parseDateOnly:s=>new Date(s+'T12:00:00'),calendarRecord:()=>null,KEYS:{staff:'staff'},DB:{get:()=>[{id:'t'}]},isTeacherStaffRecord:()=>true,getAccessibleStudents:()=>[{id:'p',classId:'c'}],attendanceRecordsForTerm:()=>records,teacherAttendanceRecordsForTerm:()=>records};
+ const ctx={parseDateOnly:s=>new Date(s+'T12:00:00'),dateOnlyString:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),getTermDates:()=>({start:'2026-09-01',end:'2026-12-18'}),calendarRecord:()=>null,KEYS:{staff:'staff'},DB:{get:()=>[{id:'t'}]},isTeacherStaffRecord:()=>true,getAccessibleStudents:()=>[{id:'p',classId:'c'}],attendanceRecordsForTerm:()=>records,teacherAttendanceRecordsForTerm:()=>records};
  vm.createContext(ctx);for(const name of ['isWeekdayDate','attendanceDayType','attendanceSummary','teacherAttendanceSummary','reportPupilAttendance'])vm.runInContext(fn(name),ctx);return ctx;
 }
 test('weekends remain closed even when a calendar record says open',()=>{

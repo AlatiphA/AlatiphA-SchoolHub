@@ -77,7 +77,7 @@ test('non-teaching attendance cannot save a blank day',()=>{
   assert.equal(button.disabled,true);
   selects[0].value='P';context.refreshAttendanceSaveState('nonTeaching');
   assert.equal(button.disabled,false);
-  assert.equal(button.textContent,'Save Non-teaching Staff Attendance');
+  assert.equal(button.textContent,'Save Support Staff Attendance');
   selects[0].value='';data.teacher[key]={entries:{c1:'P'}};context.refreshAttendanceSaveState('nonTeaching');
-  assert.equal(button.textContent,'Clear Saved Non-teaching Staff Attendance');
+  assert.equal(button.textContent,'Clear Saved Support Staff Attendance');
 });
