@@ -26,7 +26,7 @@ test('each school uses its selected weights, grades, remarks and keeps older ter
       gradeKey: (classId, term, year) => `${classId}__${term}__${year}`
     };
     vm.createContext(context);
-    vm.runInContext(bands + scaling + results, context);
+    vm.runInContext(bands + scaling + app.slice(app.indexOf('function hasReportScore('),app.indexOf('function reportReadinessFor(')) + results, context);
     const current = context.computeClassResults('class', 'Term 2', '2026/2027')[0];
     const past = context.computeClassResults('class', 'Term 1', '2026/2027')[0];
     assert.equal(current.entries[0].total, expected);

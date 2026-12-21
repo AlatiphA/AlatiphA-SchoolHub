@@ -8,7 +8,7 @@ function fixture({ theme = 'premium', failDraw = false, failOutput = false, enou
   const context = vm.createContext({
     window: { jspdf: { jsPDF: class { addPage() {} output() { if (failOutput) throw Error('serialization failed'); return {}; } } } },
     DB: { get: () => ({}) }, KEYS: { settings: 'settings', grades: 'grades' },
-    gradeKey: () => 'grade', reportReadinessFor: () => ({ missing: [] }),
+    gradeKey: () => 'grade', reportReadinessFor: result => ({ status: result.entries?.length ? 'ready' : 'no-scores', missing: [] }),
     gradingWeights: () => ({ class: 50, exam: 50 }),
     getReportTheme: () => ({ id: theme }),
     reportSubjectsForClass: () => [],
@@ -38,10 +38,25 @@ test('premium and batch reports are paid; Black & White singles request the serv
   await bw.context.generateSinglePDF(bw.student);
   assert.deepEqual(bw.deductions, []);
   assert.deepEqual(bw.requests, [{n:1, reportType:'bw-single'}]);
-  await bw.context.generateBatchPDF([bw.student, bw.student, { entries: [] }], {}, 3, {name:'JHS 1'}, {});
+  await bw.context.generateBatchPDF([bw.student, bw.student, { entries: [], student:{id:'blocked',name:'No Scores'} }], {}, 3, {name:'JHS 1'}, {});
   assert.deepEqual(bw.deductions, [2]);
   assert.equal(bw.downloads.length, 2);
   assert.equal(bw.downloads[1], 'JHS_1_report_cards.pdf');
+});
+test('batch bills ready and approved partial learners, and excludes learners with no scores', async () => {
+  const f=fixture();
+  const partial={entries:[],student:{id:'partial',name:'Partially Assessed'}};
+  const blocked={entries:[],student:{id:'blocked',name:'No Scores'}};
+  f.context.reportReadinessFor=result=>({status:result.student.id==='partial'?'incomplete':result.student.id==='blocked'?'no-scores':'ready',missing:['Exam']});
+  f.context.confirmParentReportCompleteness=results=>{assert.equal(results.length,2);return true;};
+  await f.context.generateBatchPDF([f.student,partial,blocked],{},3,{name:'Class 1'},{});
+  assert.deepEqual(f.deductions,[2]);
+  assert.equal(f.downloads.length,1);
+  const allBlocked=fixture();
+  allBlocked.context.reportReadinessFor=()=>({status:'no-scores',missing:[]});
+  await allBlocked.context.generateBatchPDF([blocked],{},1,{name:'Class 1'},{});
+  assert.deepEqual(allBlocked.deductions,[]);
+  assert.deepEqual(allBlocked.downloads,[]);
 });
 for (const option of ['failDraw', 'failOutput']) test(`${option} does not deduct or download`, async () => {
   const f = fixture({ [option]: true });

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.227';
+const APP_VERSION = '40.1.228';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -971,25 +971,33 @@ function canPrintClassReports(classId){
   return isHeadTeacher()||isActiveGuest()||(isTeacher()&&currentStatus==='active'&&canAccessClass(classId)&&Array.isArray(currentUserData?.formClassIds)&&currentUserData.formClassIds.includes(classId));
 }
 function reportSubjectsForClass(classId, term, year){return subjectsForClass(classId, term, year, true);}
+function hasReportScore(value, max) {
+  return (typeof value === 'number' || typeof value === 'string') && String(value).trim() !== ''
+    && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= max;
+}
 function reportReadinessFor(result, subjects = [], scores = null, simple = false) {
  const entries = Array.isArray(result?.entries) ? result.entries : [];
  const selected = Array.isArray(subjects) ? subjects : [];
+ const enteredComponents = selected.reduce((count, subject) => {
+   const saved = scores?.[subject.id] || {};
+   return count + (simple ? Number(hasReportScore(saved.e, 100)) : Number(hasReportScore(saved.c, 60)) + Number(hasReportScore(saved.e, 100)));
+ }, 0);
  const included = entries.map(entry => String(entry.subject?.name || 'Unnamed subject'));
  const enteredIds = new Set(entries.map(entry => String(entry.subject?.id || '')));
  const missing = selected.filter(subject => !enteredIds.has(String(subject.id))).map(subject => {
    const saved = scores?.[subject.id];
    const parts = simple ? ['Exam'] : ['Class', 'Exam'];
-   const missingParts = parts.filter(part => saved?.[part === 'Class' ? 'c' : 'e'] === undefined);
+   const missingParts = parts.filter(part => !hasReportScore(saved?.[part === 'Class' ? 'c' : 'e'], part === 'Class' ? 60 : 100));
    return `${String(subject.name || 'Unnamed subject')} (${missingParts.length ? missingParts.join(' and ') : 'result unavailable'})`;
  });
  const expected = Math.max(Number(result?.subjectCount) || 0, selected.length, entries.length);
  const unavailable = Math.max(0, expected - entries.length - missing.length);
  if (unavailable) missing.push(`${unavailable} selected subject${unavailable === 1 ? '' : 's'} unavailable in this class`);
- const status = !entries.length ? 'no-scores' : missing.length ? 'incomplete' : 'ready';
- return { status, included, missing, expected };
+ const status = !enteredComponents && !(scores == null && entries.length) ? 'no-scores' : missing.length ? 'incomplete' : 'ready';
+ return { status, included, missing, expected, enteredComponents };
 }
 function confirmParentReportCompleteness(results, subjects = [], classGrades = {}, simple = false){
- const incomplete=results.map(result => ({ result, readiness: reportReadinessFor(result, subjects, classGrades?.[result.student?.id], simple) })).filter(item=>item.readiness.status !== 'ready');
+ const incomplete=results.map(result => ({ result, readiness: reportReadinessFor(result, subjects, classGrades?.[result.student?.id], simple) })).filter(item=>item.readiness.status === 'incomplete');
  if(!incomplete.length)return true;
  const preview = incomplete.slice(0, 8).map(({result, readiness}) => `${result.student?.name || 'Learner'}: missing ${readiness.missing.join(', ') || 'all selected scores'}; PDF includes ${readiness.included.join(', ') || 'no subjects'}.`);
  return confirm(`${incomplete.length} learner(s) have incomplete subject results.\n\n${preview.join('\n')}${incomplete.length > preview.length ? `\n… and ${incomplete.length - preview.length} more. Review the readiness list in Reports.` : ''}\n\nCheck that teachers have saved and synced their scores. Generate the incomplete report${results.length === 1 ? '' : 's'} anyway?`);
@@ -9335,12 +9343,19 @@ function computeClassResults(classId, term, year) {
 
   const results = students.map(st => {
     const scores = classGrades[st.id] || {};
+    const missingComponents = subjects.flatMap(subject => {
+      const saved = scores[subject.id] || {};
+      const missing = (simple ? [['Exam','e']] : [['Class/SBA','c'],['Exam','e']])
+        .filter(([,key]) => !hasReportScore(saved[key], key === 'c' ? 60 : 100))
+        .map(([label]) => label);
+      return missing.length ? [`${subject.name}: ${missing.join(' and ')}`] : [];
+    });
     // entries follow the subjects list order — required for "first 4" to be meaningful
     const entries = subjects
       .filter(sub => {
         const sc = scores[sub.id];
         if (!sc) return false;
-        return simple ? sc.e !== undefined : (sc.c !== undefined && sc.e !== undefined);
+        return simple ? hasReportScore(sc.e, 100) : (hasReportScore(sc.c, 60) && hasReportScore(sc.e, 100));
       })
       .map(sub => {
         const raw = scores[sub.id];
@@ -9366,7 +9381,7 @@ function computeClassResults(classId, term, year) {
     const avg = entries.length ? totalSum / entries.length : 0;
     const aggregate = computeAggregate(entries, earlyYears, subjectCount);
     return {
-      student: st, entries, totalSum, avg, aggregate, subjectCount, earlyYears,
+      student: st, entries, totalSum, avg, aggregate, subjectCount, earlyYears, missingComponents,
       overallRemark: entries.length ? getRemarkFor(avg, gradingScheme) : null
     };
   });
@@ -9437,7 +9452,54 @@ const REPORT_THEMES={
 function getReportTheme(settings){return REPORT_THEMES[(settings&&settings.reportTheme)||'bw']||REPORT_THEMES.bw;}
 function renderReportThemePicker(){const host=document.getElementById('reportThemePicker');if(!host)return;const activeId=DB.get(KEYS.settings,{}).reportTheme||'bw';host.innerHTML=`<div class="report-theme-active"><div class="report-theme-active-icon">✦</div><div><span class="report-theme-kicker">ACTIVE THEME</span><h3>${escapeHtml(REPORT_THEMES[activeId].title)}</h3><p>${escapeHtml(REPORT_THEMES[activeId].description)}</p></div></div><div class="report-theme-grid">${Object.values(REPORT_THEMES).map(t=>`<article class="report-theme-card ${t.id===activeId?'active':''}"><div class="report-theme-preview" data-theme="${t.id}"><div class="rtp-head"><span></span><b>${escapeHtml(t.title)}</b><i></i></div><div class="rtp-meta"><span></span><span></span></div><div class="rtp-table"><b></b><b></b><b></b><b></b><b></b></div><div class="rtp-bottom"><span></span><span></span></div><div class="rtp-footer"></div></div><div class="report-theme-card-body"><h3>${escapeHtml(t.name)} <small>${escapeHtml(t.title)}</small></h3><p>${escapeHtml(t.description)}</p><div class="report-theme-actions"><button type="button" class="report-theme-preview-btn" data-theme-preview="${t.id}">⌕ Preview</button><button type="button" class="btn-primary report-theme-apply" data-theme-apply="${t.id}">${t.id===activeId?'✓ Active':'Apply'}</button></div></div></article>`).join('')}</div>`;host.querySelectorAll('[data-theme-apply]').forEach(b=>b.addEventListener('click',()=>applyReportTheme(b.dataset.themeApply)));host.querySelectorAll('[data-theme-preview]').forEach(b=>b.addEventListener('click',()=>previewReportTheme(b.dataset.themePreview)));}
 async function applyReportTheme(themeId){if(!enforceGuestTrial())return;if(!REPORT_THEMES[themeId])return;if(isActiveGuest() && themeId!=='bw'){requireSchoolAccountForPaidFeature('using a premium report theme');return;}if(!requireHeadTeacher('change the report card theme'))return;if(themeId!=='bw' && !(await ensureCreditsAvailable(1,'using a premium report theme')))return;const s=DB.get(KEYS.settings,{});s.reportTheme=themeId;DB.set(KEYS.settings,s);const sel=document.getElementById('reportThemeSelect');if(sel)sel.value=themeId;auditAction('update','report-theme',themeId,`Applied report card theme: ${REPORT_THEMES[themeId].title}`);renderReportThemePicker();}
-async function previewReportTheme(themeId){if(!enforceGuestTrial())return;if(isActiveGuest() && themeId!=='bw'){requireSchoolAccountForPaidFeature('previewing a premium report theme');return;}const settings=DB.get(KEYS.settings,{}),classId=document.getElementById('reportsClassSelect')?.value;if(!classId){alert('Select a class first to preview a report card.');return;}const results=computeClassResults(classId,settings.currentTerm,settings.currentYear);if(!results.length){alert('There are no students with results in this class yet.');return;}const result=results[0],positions=computeSubjectPositions(classId,settings.currentTerm,settings.currentYear),numOnRoll=DB.get(KEYS.students,[]).filter(s=>s.classId===classId).length,classInfo=DB.get(KEYS.classes,[]).find(c=>c.id===classId),remarksAll=DB.get(KEYS.remarks,{})[gradeKey(classId,settings.currentTerm,settings.currentYear)]||{},previewSettings=Object.assign({},settings,{reportTheme:themeId});try{const reportFees=await loadReportFeeBalances(classId,previewSettings);const assets=await prepareReportAssets(result,previewSettings,classInfo);const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});drawReportPage(doc,result,previewSettings,positions,numOnRoll,classInfo,reportFeeRemarks(remarksAll[result.student.id]||{},result.student.id,reportFees),assets);drawReportPreviewWatermark(doc);window.open(doc.output('bloburl'),'_blank');}catch(e){alert('Unable to preview this theme: '+(e.message||e));}}
+async function previewReportTheme(themeId) {
+  if (!enforceGuestTrial() || !REPORT_THEMES[themeId]) return;
+  if (isActiveGuest() && themeId !== 'bw') { requireSchoolAccountForPaidFeature('previewing a premium report theme'); return; }
+  const settings = DB.get(KEYS.settings, {}), classId = document.getElementById('reportsClassSelect')?.value;
+  if (!classId) { alert('Select a class first to preview a report card.'); return; }
+  const results = computeClassResults(classId, settings.currentTerm, settings.currentYear);
+  if (!results.length) { alert('There are no learners in this class yet.'); return; }
+  const result = results[0], classInfo = DB.get(KEYS.classes, []).find(c => c.id === classId);
+  const positions = computeSubjectPositions(classId, settings.currentTerm, settings.currentYear);
+  const theme = REPORT_THEMES[themeId];
+  const image = value => /^data:image\/(?:png|jpeg|webp);base64,/i.test(String(value || '')) ? `<img src="${escapeHtml(value)}" alt="">` : '';
+  const rgb = value => `rgb(${value.join(',')})`;
+  const row = entry => {
+    const position = positions[entry.subject.id]?.[result.student.id]?.position;
+    const cells = settings.reportLayout === 'simple'
+      ? [entry.subject.name, entry.total, entry.grade, position ? ordinal(position) : '—', entry.remark]
+      : [entry.subject.name, entry.classScaled, entry.examScaled, entry.total, entry.grade, position ? ordinal(position) : '—', entry.remark];
+    return `<tr>${cells.map(value => `<td>${escapeHtml(String(value ?? '—'))}</td>`).join('')}</tr>`;
+  };
+  const previousFocus = document.activeElement;
+  try {
+    const assets = await prepareReportAssets(result, { ...settings, reportTheme: themeId }, classInfo).catch(() => ({}));
+    document.getElementById('reportThemePreviewDialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'reportThemePreviewDialog'; overlay.className = 'about-overlay';
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'reportThemePreviewTitle');
+    overlay.innerHTML = `<div class="about-box report-theme-dialog"><div class="report-theme-dialog-head"><div><h2 id="reportThemePreviewTitle">${escapeHtml(theme.title)}</h2><p>Report theme preview · ${escapeHtml(result.student.name)}</p></div><button type="button" class="dialog-close-icon" data-theme-close aria-label="Close theme preview">×</button></div><div class="report-theme-sheet ${theme.borderless ? 'report-theme-sheet-borderless' : ''}" style="--sheet-primary:${rgb(theme.primary)};--sheet-dark:${rgb(theme.dark)};--sheet-accent:${rgb(theme.accent)};--sheet-paper:${rgb(theme.paper)};--sheet-light:${rgb(theme.light)};--sheet-rule:${rgb(theme.rule)};--sheet-text:${rgb(theme.text)};font-family:${theme.bodyFont === 'times' ? 'Georgia, serif' : 'Arial, sans-serif'}"><header><div class="report-theme-sheet-image">${image(assets.logo)}</div><div><h3>${escapeHtml(settings.schoolName || 'School Name Not Set')}</h3><p>${escapeHtml([settings.address, settings.email].filter(Boolean).join(' · '))}</p><strong>TERMINAL REPORT CARD</strong></div><div class="report-theme-sheet-image">${image(assets.photo)}</div></header><div class="report-theme-sheet-meta"><section><b>STUDENT INFORMATION</b><p><strong>Name:</strong> ${escapeHtml(result.student.name)}</p><p><strong>Class:</strong> ${escapeHtml(classInfo?.name || '—')}</p><p><strong>Roll / ID:</strong> ${escapeHtml(result.student.admissionId || result.student.id || '—')}</p></section><section><b>TERM SUMMARY</b><p><strong>Academic Year:</strong> ${escapeHtml(settings.currentYear || '—')}</p><p><strong>Term:</strong> ${escapeHtml(settings.currentTerm || '—')}</p><p><strong>Total Score:</strong> ${escapeHtml(String(result.totalSum))}</p></section></div><div class="report-theme-sheet-table"><table><thead><tr>${(settings.reportLayout === 'simple' ? ['Subject','Score','Grade','Position','Remark'] : ['Subject','Class','Exam','Total','Grade','Position','Remark']).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${result.entries.length ? result.entries.map(row).join('') : `<tr><td colspan="${settings.reportLayout === 'simple' ? 5 : 7}">No complete subject results yet</td></tr>`}</tbody></table></div><div class="report-theme-sheet-meta"><section><b>SCHOOL INFORMATION</b><p>Attendance and school details</p><p>Number on Roll: ${results.length}</p></section><section><b>${result.earlyYears ? 'NURSERY / KG PROFILE' : 'LEARNER PROFILE'}</b><p>Conduct, attitude and teacher comments</p></section></div><div class="report-theme-sheet-signatures"><span>CLASS TEACHER</span><span>DATE OF ISSUE</span><span>HEAD TEACHER</span></div><div class="report-theme-sheet-legend">${escapeHtml(reportPreviewScale({ earlyYears: result.earlyYears, classWeight: gradingWeights(settings, settings.currentTerm, settings.currentYear).class }).title)}</div><footer>Designed with AlatiphA SchoolHub</footer></div><div class="report-theme-dialog-actions"><button type="button" class="btn-primary" data-theme-apply-preview>Apply ${escapeHtml(theme.title)}</button><button type="button" class="btn-secondary" data-theme-close>Close</button></div></div>`;
+    const savedRemarks = DB.get(KEYS.remarks, {})[gradeKey(classId, settings.currentTerm, settings.currentYear)]?.[result.student.id] || {};
+    const previewSections = overlay.querySelectorAll('.report-theme-sheet-meta section');
+    const detail = (label, value) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(String(value || '—'))}</p>`;
+    previewSections[2].innerHTML = `<b>SCHOOL INFORMATION</b>${detail('Attendance', `${reportPupilAttendance(result.student, settings, savedRemarks)} out of ${calculateTimesOpen(settings.currentTerm, settings.currentYear) || settings.attendanceOutOf || '—'}`)}${detail('Number on Roll', results.length)}${detail('Fees Due', savedRemarks.feesDue || '0.00')}${detail('Next Term Begins', settings.nextTermBegins)}`;
+    const profileRows = result.earlyYears
+      ? ['communication', 'participation', 'independence'].map(key => detail(key[0].toUpperCase() + key.slice(1), savedRemarks.observations?.[key]))
+      : [['Conduct / Character', savedRemarks.conduct], ['Attitude', savedRemarks.attitude], ['Interest', savedRemarks.interest]].map(([label, value]) => detail(label, value));
+    previewSections[3].innerHTML = `<b>${result.earlyYears ? 'NURSERY / KG PROFILE' : 'LEARNER PROFILE'}</b>${profileRows.join('')}${detail("Teacher's Comment", savedRemarks.comment)}`;
+    const scale = reportPreviewScale({ earlyYears: result.earlyYears, classWeight: gradingWeights(settings, settings.currentTerm, settings.currentYear).class });
+    overlay.querySelector('.report-theme-sheet-legend').textContent = `${scale.title} · ${scale.bands.map(band => `${band.min}–${band.max} ${band.grade}${band.label ? ` ${band.label}` : ''}`).join(' · ')}`;
+    document.body.appendChild(overlay);
+    const close = () => { overlay.remove(); previousFocus?.focus(); };
+    overlay.querySelectorAll('[data-theme-close]').forEach(button => button.addEventListener('click', close));
+    overlay.querySelector('[data-theme-apply-preview]').addEventListener('click', async () => {
+      await applyReportTheme(themeId);
+      if (DB.get(KEYS.settings, {}).reportTheme === themeId) close();
+    });
+    overlay.querySelector('[data-theme-close]').focus();
+  } catch (error) { alert('Unable to preview this theme: ' + (error.message || error)); }
+}
 
 function drawReportPreviewWatermark(doc) {
   doc.setFont('helvetica', 'bold');
@@ -9451,7 +9513,11 @@ document.getElementById('reportThemesBtn')?.addEventListener('click', () => {
   const picker = document.getElementById('reportThemePicker');
   if (!picker) return;
   picker.classList.toggle('hidden');
-  if (!picker.classList.contains('hidden')) renderReportThemePicker();
+  const expanded = !picker.classList.contains('hidden');
+  const button = document.getElementById('reportThemesBtn');
+  button.textContent = expanded ? 'Hide Themes' : 'Show Themes';
+  button.setAttribute('aria-expanded', String(expanded));
+  if (expanded) renderReportThemePicker();
 });
 
 function renderReportsClassSelect() {
@@ -9465,6 +9531,9 @@ function renderReportsClassSelect() {
 function renderReportCreditStatus() {
   const host = document.getElementById('reportCreditStatus');
   if (!host) return;
+  const batchButton = document.getElementById('generateAllBtn');
+  if (batchButton) batchButton.textContent = hasSchoolLifetimeLicence() || reportBillingIsFree()
+    ? 'Generate Class Batch PDF' : 'Generate Class Batch PDF (Credits Required)';
   const canManageBilling = isHeadTeacher();
   if (!FIREBASE_ENABLED || !currentSchoolId) {
     host.innerHTML = `<span><strong>${bwFreeRemaining()} of 10 free guest Black &amp; White reports remaining.</strong> Register your school for its term allowance and credits.</span>` +
@@ -9700,10 +9769,13 @@ function renderReportReadiness(results, subjects, classGrades = {}, simple = fal
   const ready = rows.filter(row => row.readiness.status === 'ready').length;
   const incomplete = rows.filter(row => row.readiness.status === 'incomplete').length;
   const noScores = rows.length - ready - incomplete;
-  document.getElementById('reportReadinessSummary').textContent = `${ready} ready · ${incomplete} missing scores · ${noScores} with no complete scores. A PDF shows only completed subjects. Review missing scores before generating or sending.`;
-  const issues = rows.filter(row => row.readiness.status !== 'ready');
-  document.getElementById('reportReadinessIssues').innerHTML = issues.length
-    ? `<details><summary>Review ${issues.length} learner${issues.length === 1 ? '' : 's'} needing scores</summary><ul>${issues.slice(0, 30).map(({result, readiness}) => `<li><strong>${escapeHtml(result.student.name)}</strong>: ${escapeHtml(readiness.missing.join(', ') || 'No scores entered')}. Included in PDF: ${escapeHtml(readiness.included.join(', ') || 'none')}.</li>`).join('')}</ul>${issues.length > 30 ? `<p>Showing 30 of ${issues.length}. Open each learner below for their details.</p>` : ''}</details>`
+  document.getElementById('reportReadinessSummary').textContent = `${ready} ready · ${incomplete} need review · ${noScores} blocked (no scores). A PDF shows only completed subjects. Review missing scores before generating or sending.`;
+  const reviewRows = rows.filter(row => row.readiness.status === 'incomplete');
+  const blockedRows = rows.filter(row => row.readiness.status === 'no-scores');
+  const details = (items, title, blocked) => items.length
+    ? `<details><summary>${title} (${items.length})</summary><ul>${items.slice(0, 30).map(({result, readiness}) => `<li><strong>${escapeHtml(result.student.name)}</strong>: ${blocked ? 'No valid Class/SBA or Exam scores. Enter scores before generating.' : `${escapeHtml(readiness.missing.join(', ') || 'Some components are missing')}. Included in PDF: ${escapeHtml(readiness.included.join(', ') || 'none')}.`}</li>`).join('')}</ul>${items.length > 30 ? `<p>Showing 30 of ${items.length}. Open each learner below for their details.</p>` : ''}</details>` : '';
+  document.getElementById('reportReadinessIssues').innerHTML = reviewRows.length || blockedRows.length
+    ? details(reviewRows, 'Review partial results before generating', false) + details(blockedRows, 'Blocked: no scores entered', true)
     : '<p>Every selected subject has a complete score for each learner.</p>';
 }
 
@@ -9757,13 +9829,13 @@ function renderReportsStudentList() {
     const parentEmail = String(student.parentEmail || '').trim();
     const parentPhone = String(student.parentPhone || '').trim();
     const parentContact = reportShareContact(student);
-    const readinessLabel = readiness.status === 'ready' ? 'Ready' : readiness.status === 'no-scores' ? 'No complete scores' : 'Missing scores';
+    const readinessLabel = readiness.status === 'ready' ? 'Ready' : readiness.status === 'no-scores' ? 'Blocked: no scores' : 'Review missing scores';
     li.innerHTML = `<div class="report-student-info"><strong>${escapeHtml(r.student.name)}</strong>
         <label class="report-share-select"><input type="checkbox" class="report-share-check" data-id="${escapeHtml(String(r.student.id))}" ${reportShareSelection.has(String(r.student.id)) ? 'checked' : ''}> Add to sharing list</label>
         <div class="meta">${r.entries.length} of ${r.subjectCount||r.entries.length} subject(s) · Avg ${r.entries.length ? r.avg.toFixed(1) : '—'}${r.entries.length ? (r.entries.length < r.subjectCount ? ' · Incomplete results' : '') : ' · No complete results yet'}</div>
         <details class="report-readiness-detail"><summary>${readinessLabel} · Review report contents</summary><p>Included in PDF: ${escapeHtml(readiness.included.join(', ') || 'none')}</p><p>Missing scores: ${escapeHtml(readiness.missing.join(', ') || 'none')}</p><p>Parent email: ${parentContact.email ? escapeHtml(parentContact.email) : parentEmail ? 'invalid — correct in Students' : 'not saved'} · WhatsApp phone: ${parentContact.phone ? escapeHtml(parentPhone) : parentPhone ? 'invalid — correct in Students' : 'not saved'}</p></details></div>
       <div class="actions report-student-actions">
-        <button class="gen" data-id="${r.student.id}">Generate PDF</button>
+        <button class="gen" data-id="${r.student.id}" ${readiness.status === 'no-scores' ? 'disabled title="Enter at least one Class/SBA or Exam score first"' : ''}>Generate PDF</button>
         <button class="share" data-id="${r.student.id}">Share summary</button>
         ${isHeadTeacher() ? `<button class="message-parent" data-id="${escapeHtml(String(r.student.id))}">Message parent</button>` : ''}
       </div>`;
@@ -10005,6 +10077,8 @@ function broadsheetRows(data) {
 
 function broadsheetHtml(data) {
   const headers = ['#', 'Learner', 'Student ID', ...data.subjects.map(subject => subject.name), 'Average', 'Aggregate', 'Position', 'Complete'];
+  const subjectWidth = data.subjects.length ? 40 / data.subjects.length : 0;
+  const columns = `<col style="width:3%"><col style="width:18%"><col style="width:11%">${data.subjects.map(() => `<col style="width:${subjectWidth}%">`).join('')}<col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:5%">`;
   const rows = broadsheetRows(data);
   const head = headers.map((header, index) => `<th scope="col" class="${index === 1 ? 'broadsheet-name' : ''}">${escapeHtml(header)}</th>`).join('');
   const body = rows.length ? rows.map(row => `<tr>${row.map((value, index) => {
@@ -10017,7 +10091,7 @@ function broadsheetHtml(data) {
     return `<td>${escapeHtml(String(value))}</td>`;
   }).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No learners in this class.</td></tr>`;
   const completeCount = data.results.filter(result => data.subjects.length > 0 && result.entries.length === data.subjects.length).length;
-  return `<div class="broadsheet-document"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(data.schoolName)}</span><h4>Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)}</p><p class="broadsheet-scheme">${escapeHtml(data.scheme)}</p></div><div class="broadsheet-summary"><span><strong>${rows.length}</strong> learners</span><span><strong>${data.subjects.length}</strong> subjects</span><span><strong>${completeCount}</strong> complete</span></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Subject scores are totals out of 100. “Missing” means a result is incomplete. Average appears when all subjects are complete; position also requires a valid aggregate.</p></div>`;
+  return `<div class="broadsheet-document" data-subject-count="${data.subjects.length}"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(data.schoolName)}</span><h4>Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)}</p><p class="broadsheet-scheme">${escapeHtml(data.scheme)}</p></div><div class="broadsheet-summary"><span><strong>${rows.length}</strong> learners</span><span><strong>${data.subjects.length}</strong> subjects</span><span><strong>${completeCount}</strong> complete</span></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><colgroup>${columns}</colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Subject scores are totals out of 100. “Missing” means a result is incomplete. Average appears when all subjects are complete; position also requires a valid aggregate.</p></div>`;
 }
 
 function broadsheetAction(callback) {
@@ -10053,10 +10127,16 @@ document.getElementById('broadsheetPrintBtn').addEventListener('click', () => br
   const host = document.createElement('div');
   host.className = 'broadsheet-print-host';
   host.innerHTML = broadsheetHtml(data);
+  // This page rule exists only while the broadsheet is printing. A named
+  // @page on an inner div is ignored by some browsers, which clips wide tables.
+  const pageStyle = document.createElement('style');
+  pageStyle.textContent = '@media print { @page { size: A4 landscape; margin: 10mm; } }';
+  document.head.appendChild(pageStyle);
   document.body.appendChild(host);
   document.body.classList.add('broadsheet-print-mode');
   const cleanup = () => {
     document.body.classList.remove('broadsheet-print-mode');
+    pageStyle.remove();
     host.remove();
     window.removeEventListener('afterprint', cleanup);
   };
@@ -10064,7 +10144,8 @@ document.getElementById('broadsheetPrintBtn').addEventListener('click', () => br
   setTimeout(() => {
     try { window.print(); }
     catch (error) { cleanup(); alert('Unable to open the print dialog. Please try again.'); }
-    setTimeout(cleanup, 15000);
+    // Allow time to inspect Print Preview and choose Save as PDF.
+    setTimeout(cleanup, 600000);
   }, 100);
 }));
 
@@ -10675,6 +10756,7 @@ function reportCompletenessNotes(result) {
   const listed = Number.isInteger(result.subjectCount) ? Math.max(completed, result.subjectCount) : completed;
   const notes = [];
   if (completed < listed) notes.push('Subjects shown: ' + completed + ' of ' + listed + '. Only completed results available for this report are shown; other subject results are incomplete or unavailable.');
+  if (result.missingComponents?.length) notes.push('Missing scores: ' + result.missingComponents.join('; ') + '. A blank score is not treated as zero.');
   if (result.aggregate === null) notes.push(result.earlyYears ? `Aggregate: - because all ${listed} selected nursery/KG subject results are not complete. No aggregate-based class position is assigned.` : 'Aggregate: - because fewer than six subject results are complete. No aggregate-based class position is assigned.');
   if (notes.length) notes.push('Please contact the school for clarification or an updated report.');
   return notes;
@@ -10740,13 +10822,20 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   // intentionally unchanged so the rest of the report keeps its layout.
   setText(WHITE);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text(schoolName, headerCenter, 18.5, { align: 'center' });
+  let schoolFontSize = 15;
+  doc.setFontSize(schoolFontSize);
+  while (schoolFontSize > 10 && doc.getTextWidth(schoolName) > contentW - 70) doc.setFontSize(--schoolFontSize);
+  const schoolLines = doc.splitTextToSize(schoolName, contentW - 70).slice(0, 2);
+  doc.text(schoolLines, headerCenter, schoolLines.length > 1 ? 15.5 : 18.5, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.4);
   const contact = [settings.address, settings.email].filter(Boolean).join('  •  ');
-  if (contact) doc.text(contact, headerCenter, 23.5, { align: 'center' });
+  if (contact) {
+    const contactWidth = contentW - 70;
+    while (doc.getFontSize() > 6.2 && doc.getTextWidth(contact) > contactWidth) doc.setFontSize(doc.getFontSize() - .2);
+    doc.text(doc.splitTextToSize(contact, contactWidth)[0], headerCenter, schoolLines.length > 1 ? 25 : 23.5, { align: 'center' });
+  }
 
   // Subtle divider keeps the school identity and report identity distinct.
   setDraw([210, 235, 229]);
@@ -10765,7 +10854,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
 
   // Reusable compact two-column card. Values are constrained to the card so
   // long IDs, class names and totals can never spill outside the container.
-  const cardY = 52, cardH = theme.cardH, gap = 4, cardW = (contentW - gap) / 2;
+  const cardY = 52, cardH = Math.min(34, theme.cardH + 4), gap = 4, cardW = (contentW - gap) / 2;
   function card(x, title, rows, width = cardW) {
     setFill(WHITE); doc.roundedRect(x, cardY, width, cardH, 2.5, 2.5, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(x, cardY, width, cardH, theme.cardRadius, theme.cardRadius, 'S'); }
@@ -10776,14 +10865,15 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     const labelW = 42;
     const valueX = x + 4 + labelW;
     const valueW = width - labelW - 8;
-    let yy = cardY + 12;
-    rows.forEach(r => {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.0); setText(PRIMARY_DARK);
+    let yy = cardY + 11;
+    rows.forEach((r, index) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.3); setText(PRIMARY_DARK);
       doc.text(r[0], x + 4, yy);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); setText(TEXT);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.6); setText(TEXT);
       const lines = doc.splitTextToSize(safe(r[1]), valueW);
-      doc.text(lines[0], valueX, yy);
-      yy += 5.6;
+      const wrapped = index === 0 || r[0] === 'Class:' ? lines.slice(0, 2) : lines.slice(0, 1);
+      doc.text(wrapped, valueX, yy);
+      yy += wrapped.length > 1 ? 7.3 : 5.2;
     });
   }
 
@@ -10824,45 +10914,55 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
   const parentNoteLines = parentNotes.flatMap(note => doc.splitTextToSize(note, contentW - 8));
   const parentNoteH = parentNoteLines.length ? 8 + parentNoteLines.length * 3.4 : 0;
-  const rowsAvailableH = pageHeight - theme.footerH - 4 - (tableY + headerH + 15 + theme.infoH + theme.signatureH + theme.legendH + (parentNoteH ? parentNoteH + 4 : 0));
-  const rowH = parentNoteH && rowsAvailableH >= result.entries.length * 6 ? Math.min(7.5, rowsAvailableH / Math.max(1, result.entries.length)) : 7.5;
-
   const centerCols = simple ? [1,2,3] : [1,2,3,4,5];
-
-  setFill(PRIMARY); doc.roundedRect(left, tableY, tableW, headerH, 2.5, 2.5, 'F');
-  doc.rect(left, tableY + headerH - 2.5, tableW, 2.5, 'F');
-  setText(WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.3);
-  headers.forEach((h, i) => {
-    const cx = colX[i] + colW[i] / 2;
-    if (Array.isArray(h)) {
-      doc.text(h[0], cx, tableY + 4.8, { align: 'center' });
-      doc.setFontSize(6.2); doc.text(h[1], cx, tableY + 10.2, { align: 'center' }); doc.setFontSize(7.3);
-    } else {
-      doc.text(h, cx, tableY + (simple ? 5.7 : 7.7), { align: 'center' });
-    }
-  });
-
+  const drawSubjectHeader = top => {
+    setFill(PRIMARY); doc.roundedRect(left, top, tableW, headerH, 2.5, 2.5, 'F');
+    doc.rect(left, top + headerH - 2.5, tableW, 2.5, 'F');
+    setText(WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6);
+    headers.forEach((h, i) => {
+      const cx = colX[i] + colW[i] / 2;
+      if (Array.isArray(h)) {
+        doc.text(h[0], cx, top + 4.8, { align: 'center' });
+        doc.setFontSize(6.5); doc.text(h[1], cx, top + 10.2, { align: 'center' }); doc.setFontSize(7.6);
+      } else doc.text(h, cx, top + (simple ? 5.7 : 7.7), { align: 'center' });
+    });
+  };
+  drawSubjectHeader(tableY);
+  // Notes may need their own page. Reserve only a modest amount here so a
+  // long observation cannot force every subject row onto a separate page.
+  const tableBottom = pageHeight - theme.footerH - 4 - (5 + theme.infoH + 5 + theme.signatureH + 5 + theme.legendH + (parentNoteH ? Math.min(parentNoteH + 4, 35) : 0));
   let y = tableY + headerH;
   result.entries.forEach((en, idx) => {
     const weak = result.earlyYears ? en.grade === 'E' : en.grade >= 7;
     const pos = positions[en.subject.id] && positions[en.subject.id][result.student.id];
+    const values = simple
+      ? [en.subject.name, en.total, en.grade, pos ? ordinal(pos.position) : '-', en.remark]
+      : [en.subject.name, en.classScaled, en.examScaled, en.total, en.grade, pos ? ordinal(pos.position) : '-', en.remark];
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4);
+    const nameLines = doc.splitTextToSize(safe(values[0]), colW[0] - 5);
+    const remarkIndex = values.length - 1;
+    const remarkLines = doc.splitTextToSize(safe(values[remarkIndex]), colW[remarkIndex] - 5);
+    const rowH = Math.max(7.5, 3.8 + Math.max(nameLines.length, remarkLines.length) * 2.8);
+    if (y + rowH > tableBottom) {
+      drawReportFooter(); doc.addPage();
+      setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
+      setText(PRIMARY_DARK); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+      doc.text(`${safe(result.student.name)} · subject results continued`, left, 15);
+      drawSubjectHeader(20); y = 20 + headerH;
+    }
     setFill(idx % 2 === 0 ? WHITE : LIGHT);
     doc.rect(left, y, tableW, rowH, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.22); doc.rect(left, y, tableW, rowH);
       for (let i = 1; i < colX.length - 1; i++) doc.line(colX[i], y, colX[i], y + rowH); }
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.1); setText(TEXT);
-
-    const values = simple
-      ? [en.subject.name, en.total, en.grade, pos ? ordinal(pos.position) : '-', en.remark]
-      : [en.subject.name, en.classScaled, en.examScaled, en.total, en.grade, pos ? ordinal(pos.position) : '-', en.remark];
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); setText(TEXT);
     values.forEach((v, i) => {
       const center = centerCols.includes(i);
       if (i === (simple ? 2 : 4) && weak) setText(RED);
-      if (center) doc.text(safe(v), colX[i] + colW[i] / 2, y + 5, { align: 'center' });
+      if (center) doc.text(safe(v), colX[i] + colW[i] / 2, y + rowH / 2 + 1.2, { align: 'center' });
       else {
         const max = colW[i] - 5;
         const lines = doc.splitTextToSize(safe(v), max);
-        doc.text(lines[0], colX[i] + 2.5, y + 5);
+        doc.text(lines, colX[i] + 2.5, y + 3.8);
       }
       setText(TEXT);
     });
@@ -10884,10 +10984,10 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     const valueW = infoW - labelW - 8;
     let yy = infoY + 13;
     rows.forEach(r => {
-      doc.setFont('helvetica','bold'); doc.setFontSize(5.5); setText(PRIMARY_DARK); doc.text(r[0], x + 4, yy);
-      doc.setFont('helvetica','normal'); doc.setFontSize(6.0); setText(TEXT);
+      doc.setFont('helvetica','bold'); doc.setFontSize(5.9); setText(PRIMARY_DARK); doc.text(r[0], x + 4, yy);
+      doc.setFont('helvetica','normal'); doc.setFontSize(6.4); setText(TEXT);
       const lines = doc.splitTextToSize(safe(r[1]), valueW);
-      doc.text(lines[0], valueX, yy);
+      doc.text(r[0] === "Teacher's Comment:" ? lines.slice(0, 2) : lines.slice(0, 1), valueX, yy);
       yy += 5.2;
     });
   }
@@ -10986,20 +11086,32 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   }
 
   if (parentNoteLines.length) {
+    let remaining = parentNoteLines.slice();
     let noteY = y + legendH + 4;
-    if (noteY + parentNoteH > pageHeight - theme.footerH - 4) {
-      drawReportFooter(); doc.addPage();
-      setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
-      setText(TEXT); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-      doc.text('Report note: ' + result.student.name, left, 16);
-      noteY = 22;
+    const noteTitle = observations.length
+      ? (parentNotes.length > observations.length ? 'NURSERY / KG OBSERVATIONS & REPORT NOTES' : 'NURSERY / KG OBSERVATIONS')
+      : 'NOTE TO PARENTS / GUARDIANS';
+    while (remaining.length) {
+      const available = pageHeight - theme.footerH - 4 - noteY;
+      if (available < 14) {
+        drawReportFooter(); doc.addPage();
+        setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
+        setText(TEXT); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+        doc.text('Report note: ' + result.student.name, left, 16);
+        noteY = 22;
+        continue;
+      }
+      const count = Math.min(remaining.length, Math.max(1, Math.floor((available - 8) / 3.4)));
+      const lines = remaining.splice(0, count);
+      const height = 8 + lines.length * 3.4;
+      setFill(WHITE); doc.roundedRect(left, noteY, contentW, height, 2, 2, 'F');
+      setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(left, noteY, contentW, height, 2, 2, 'S');
+      setText(PRIMARY_DARK); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+      doc.text(noteTitle + (remaining.length ? ' (continued)' : ''), left + 4, noteY + 4.5);
+      setText(TEXT); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+      lines.forEach((line, index) => doc.text(line, left + 4, noteY + 8 + index * 3.4));
+      noteY += height + 4;
     }
-    setFill(WHITE); doc.roundedRect(left, noteY, contentW, parentNoteH, 2, 2, 'F');
-    setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(left, noteY, contentW, parentNoteH, 2, 2, 'S');
-    setText(PRIMARY_DARK); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-    doc.text(observations.length ? (parentNotes.length > observations.length ? 'NURSERY / KG OBSERVATIONS & REPORT NOTES' : 'NURSERY / KG OBSERVATIONS') : 'NOTE TO PARENTS / GUARDIANS', left + 4, noteY + 4.5);
-    setText(TEXT); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-    parentNoteLines.forEach((line, index) => doc.text(line, left + 4, noteY + 8 + index * 3.4));
   }
 
   drawReportFooter();
@@ -11385,7 +11497,29 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   const requiresReportReview = !!(reportContext && currentSchoolId && canPrintClassReports(reportContext.classId));
   download.href = url;
   download.download = filename;
-  overlay.querySelector('[data-report-open]').href = url;
+  const openPdf = overlay.querySelector('[data-report-open]');
+  openPdf.href = url;
+  if (navigator.pdfViewerEnabled === false) {
+    openPdf.hidden = true;
+    errorInfo.hidden = false;
+    errorInfo.textContent = 'This browser cannot display PDFs inside SchoolHub. Save the PDF to inspect it before publishing or emailing.';
+  } else {
+    let openingPdf = false;
+    openPdf.addEventListener('click', event => {
+      event.preventDefault();
+      if (openingPdf) return;
+      openingPdf = true;
+      const freshUrl = reportContext?.pdfBlob ? URL.createObjectURL(reportContext.pdfBlob) : url;
+      const opened = window.open(freshUrl, '_blank');
+      if (freshUrl !== url) setTimeout(() => URL.revokeObjectURL(freshUrl), opened ? 600000 : 0);
+      if (opened) opened.opener = null;
+      else {
+        errorInfo.hidden = false;
+        errorInfo.textContent = 'Your browser blocked the PDF window. Use the embedded preview or Save PDF before approving this report.';
+      }
+      setTimeout(() => { openingPdf = false; }, 1000);
+    });
+  }
   if (requiresReportReview) {
     const savedRecipient = String(reportContext.parentEmail || '').trim().toLowerCase();
     const review = overlay.querySelector('[data-report-review]');
@@ -11396,7 +11530,9 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     overlay.querySelector('[data-report-scale-bands]').textContent = scale.bands.map(b => `${b.min}–${b.max} ${b.grade}${b.label ? ` ${b.label}` : ''}`).join(' · ');
     overlay.querySelector('[data-report-scale-note]').textContent = scale.note;
     overlay.querySelector('[data-report-recipient]').textContent = savedRecipient || 'Not saved. Add Parent/Guardian Email in Students.';
-    overlay.querySelector('[data-report-pdf]').src = url;
+    const inlinePdf = overlay.querySelector('[data-report-pdf]');
+    if (navigator.pdfViewerEnabled === false) inlinePdf.hidden = true;
+    else { inlinePdf.src = url; inlinePdf.addEventListener('error', () => { errorInfo.hidden = false; errorInfo.textContent = 'PDF preview could not open here. Save the PDF and inspect it before publishing or emailing.'; }); }
     publishButton.disabled = true;
     shareButton.disabled = true;
     reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; shareButton.disabled = !reviewed.checked; });
@@ -11535,7 +11671,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   const close = () => {
     overlay.remove();
     if (preparedReportUrl === url) preparedReportUrl = null;
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
     previousFocus?.focus();
   };
   overlay.querySelector('[data-report-close]').addEventListener('click', close);
@@ -11610,10 +11746,11 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
   reportGenerationBusy = true;
   try {
   if (!await requireParentReportAccess(classInfo?.id||result.student.classId)) return;
-  if (!result.entries.length) { alert('No grades entered for this student yet.'); return; }
   const settings = settingsOverride || DB.get(KEYS.settings, {});
   const reportClassId = classInfo?.id || result.student.classId;
   const classGrades = DB.get(KEYS.grades, {})[gradeKey(reportClassId, settings.currentTerm, settings.currentYear)] || {};
+  const readiness = reportReadinessFor(result, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades[result.student.id], settings.reportLayout === 'simple');
+  if (readiness.status === 'no-scores') { alert('This learner has no Class/SBA or Exam scores in the selected subjects. Enter a score before generating a report.'); return; }
   if(!confirmParentReportCompleteness([result], reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple'))return;
   const Pdf = reportPdfConstructor();
   const doc = new Pdf({compress:true});
@@ -11668,12 +11805,19 @@ async function generateBatchPDF(results, positions, numOnRoll, classInfo, remark
   try {
   reportBatchTimingStatus('Checking batch readiness…');
   if (!await requireParentReportAccess(classInfo?.id||results[0]?.student.classId)) {reportBatchTimingStatus('Batch stopped: report access is unavailable.');return;}
-  const usable = results.filter(r => r.entries.length > 0);
-  if (!usable.length) { reportBatchTimingStatus('Batch stopped: no grades entered for this class.'); alert('No grades entered for this class yet.'); return; }
   const settings = settingsOverride || DB.get(KEYS.settings, {});
   const reportClassId = classInfo?.id || results[0]?.student.classId;
   const classGrades = DB.get(KEYS.grades, {})[gradeKey(reportClassId, settings.currentTerm, settings.currentYear)] || {};
-  if(!confirmParentReportCompleteness(results, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple')){reportBatchTimingStatus('Batch cancelled during report review.');return;}
+  const reportSubjects = reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear);
+  const groups = results.map(result => ({result, readiness:reportReadinessFor(result, reportSubjects, classGrades[result.student.id], settings.reportLayout === 'simple')}));
+  const blocked = groups.filter(item => item.readiness.status === 'no-scores');
+  const usable = groups.filter(item => item.readiness.status !== 'no-scores').map(item => item.result);
+  if (blocked.length) {
+    const names = blocked.slice(0, 12).map(item => item.result.student.name).join(', ');
+    alert(`${blocked.length} learner(s) have no Class/SBA or Exam scores and will be excluded from this batch: ${names}${blocked.length > 12 ? ', and others' : ''}. Enter scores to include them.`);
+  }
+  if (!usable.length) { reportBatchTimingStatus('Batch stopped: every learner is blocked because no scores were entered.'); return; }
+  if(!confirmParentReportCompleteness(usable, reportSubjects, classGrades, settings.reportLayout === 'simple')){reportBatchTimingStatus('Batch cancelled during report review.');return;}
 
   // Batch report generation is always a paid feature. This applies to every
   // report theme, including the free Black & White theme. A class batch may

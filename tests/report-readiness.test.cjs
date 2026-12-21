@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const app = fs.readFileSync('app-4.js', 'utf8');
-const code = app.slice(app.indexOf('function reportReadinessFor('), app.indexOf('async function requireParentReportAccess('));
+const code = app.slice(app.indexOf('function hasReportScore('), app.indexOf('async function requireParentReportAccess('));
 const subjects = [{ id: 'literacy', name: 'Literacy' }, { id: 'numeracy', name: 'Numeracy' }, { id: 'arts', name: 'Creative Arts' }];
 
 function context() {
@@ -41,4 +41,16 @@ test('simple reports require only Exam scores and zero-score learners are not re
     subjects.slice(0, 2), { literacy: { e: 80 }, numeracy: { e: 70 } }, true);
   assert.equal(complete.status, 'ready');
   assert.equal(complete.missing.length, 0);
+});
+
+test('partial components need review even without a completed subject; blank is never zero', () => {
+  const { sandbox } = context();
+  const result = { student: { id: 'pupil', name: 'Learner' }, entries: [], subjectCount: 2 };
+  const partial = sandbox.reportReadinessFor(result, subjects.slice(0, 2), { literacy: { c: 0 }, numeracy: { e: 70 } });
+  assert.equal(partial.status, 'incomplete');
+  assert.equal(partial.enteredComponents, 2);
+  assert.deepEqual(Array.from(partial.missing), ['Literacy (Exam)', 'Numeracy (Class)']);
+  const blocked = sandbox.reportReadinessFor(result, subjects.slice(0, 2), { literacy: { c: '' }, numeracy: { e: null } });
+  assert.equal(blocked.status, 'no-scores');
+  assert.equal(blocked.enteredComponents, 0);
 });

@@ -20,7 +20,7 @@ function fixture(){
     generateSinglePDF:async(...args)=>calls.push(['single',...args]),generateBatchPDF:async(...args)=>calls.push(['batch',...args])};
   vm.createContext(ctx);
   vm.runInContext("const REPORT_RESULTS_PAGE_SIZE = 40; let reportListVisibleCount = 40; let reportQueueVisibleCount = 30; let reportListFocusId = ''; function recordScreenRender() {}",ctx);
-  vm.runInContext(section('function reportReadinessFor(', 'async function requireParentReportAccess('),ctx);
+  vm.runInContext(section('function hasReportScore(', 'async function requireParentReportAccess('),ctx);
   vm.runInContext(section('async function runReportAction(', 'function reportUsesCredits('),ctx);
   vm.runInContext(section("let reportShareScope = ''", '// Opens a WhatsApp'),ctx);
   vm.runInContext(section("document.getElementById('generateAllBtn').addEventListener", '/* ---------- CSV export'),ctx);

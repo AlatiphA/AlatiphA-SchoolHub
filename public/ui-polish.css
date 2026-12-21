@@ -1573,17 +1573,25 @@
 .broadsheet-document>.hint{margin-top:14px;line-height:1.5}
 @media(max-width:600px){.broadsheet-panel{padding:14px}.broadsheet-actions button{flex:1 1 100%}.broadsheet-heading h4{font-size:1.3rem}}
 .broadsheet-print-host{display:none}
-@page broadsheet{size:A3 landscape;margin:12mm}
+@page broadsheet{size:A4 landscape;margin:10mm}
 @media print{
+  html:has(body.broadsheet-print-mode),body.broadsheet-print-mode{height:auto!important;overflow:visible!important}
   body.broadsheet-print-mode>*:not(.broadsheet-print-host){display:none!important}
-  body.broadsheet-print-mode .broadsheet-print-host{display:block!important;color:#111;background:#fff;page:broadsheet}
-  .broadsheet-print-host .broadsheet-scroll{overflow:visible;border:0}
-  .broadsheet-print-host .broadsheet-table{width:100%;min-width:0;font-size:9pt;border-collapse:collapse}
-  .broadsheet-print-host .broadsheet-table th,.broadsheet-print-host .broadsheet-table td{min-width:0!important;width:auto!important;padding:7px;white-space:normal;overflow-wrap:anywhere;color:#111;border:1px solid #999}
+  body.broadsheet-print-mode .broadsheet-print-host{display:block!important;width:100%!important;margin:0!important;padding:0!important;color:#111;background:#fff;page:broadsheet}
+  .broadsheet-print-host .broadsheet-heading{padding:0 0 5mm;break-after:avoid}
+  .broadsheet-print-host .broadsheet-summary{margin-bottom:4mm;break-after:avoid}
+  .broadsheet-print-host .broadsheet-scroll{display:block;max-width:none;overflow:visible;border:0}
+  .broadsheet-print-host .broadsheet-table{width:100%!important;max-width:100%;min-width:0;table-layout:fixed;font-size:8pt;border-collapse:collapse}
+  .broadsheet-print-host .broadsheet-table th,.broadsheet-print-host .broadsheet-table td{min-width:0!important;width:auto!important;padding:4px 3px;white-space:normal;overflow-wrap:anywhere;color:#111;border:1px solid #999;line-height:1.2}
   .broadsheet-print-host .broadsheet-table thead th{background:#e9eee7!important}
   .broadsheet-print-host .broadsheet-table tbody tr:nth-child(even){background:#f7f8f4!important}
-  .broadsheet-print-host .broadsheet-table thead{display:table-header-group}
-  .broadsheet-print-host .broadsheet-table tr{break-inside:avoid}
+  .broadsheet-print-host .broadsheet-table thead{display:table-header-group!important}
+  .broadsheet-print-host .broadsheet-table tbody{display:table-row-group!important}
+  .broadsheet-print-host .broadsheet-table tr{break-inside:avoid;page-break-inside:avoid}
+  .broadsheet-print-host .broadsheet-table :is(th,td):nth-child(2){text-align:left}
+  .broadsheet-print-host .broadsheet-table td small{font-size:6.5pt}
+  .broadsheet-print-host .broadsheet-document[data-subject-count="12"] .broadsheet-table,.broadsheet-print-host .broadsheet-document[data-subject-count="13"] .broadsheet-table,.broadsheet-print-host .broadsheet-document[data-subject-count="14"] .broadsheet-table,.broadsheet-print-host .broadsheet-document[data-subject-count="15"] .broadsheet-table{font-size:7pt}
+  .broadsheet-print-host .broadsheet-document>.hint{display:none}
 }
 /* Keep Setup's primary choices visible and its detailed grading reference optional. */
 #app #view-setup>.setup-intro{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
