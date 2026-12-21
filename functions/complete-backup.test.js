@@ -120,3 +120,18 @@ test('cloud backup creates a downloadable compressed archive for the same school
   assert.ok(archive.files.some(item => item.path === 'schools/school1/images/photo.jpg'));
   assert.ok(archive.files.every(item => !item.path.includes('/backup-uploads/')));
 });
+test('cloud backup collects a broad nested school without losing or duplicating records', async () => {
+  const f = fixture();
+  for (let index = 0; index < 60; index++) {
+    f.records.set(`schools/school1/students/p${index + 10}`, { name: `Pupil ${index}` });
+    f.records.set(`schools/school1/students/p${index + 10}/notes/one`, { text: `Note ${index}` });
+  }
+  f.records.set('schools/school1/mailConfig/private', { password: 'excluded' });
+  const result = await f.handlers.createCompleteSchoolBackup(f.request());
+  const archive = JSON.parse(zlib.gunzipSync(f.files.get(`schools/school1/backups/${result.backupId}.json.gz`)));
+  const paths = archive.documents.map(item => item.path);
+  assert.equal(new Set(paths).size, paths.length);
+  assert.equal(paths.length, 121);
+  assert(paths.includes('students/p10/notes/one'));
+  assert(!paths.some(path => path.startsWith('mailConfig/')));
+});

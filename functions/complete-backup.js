@@ -69,25 +69,37 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
   async function collect(school, schoolId) {
     const documents = [], files = [], root = await school.get();
     if (!root.exists) fail('not-found', 'School record missing.');
-    async function visit(ref, relative = '') {
-      const collections = await ref.listCollections();
-      for (const collection of collections) {
-        if (EXCLUDED_COLLECTIONS.has(collection.id)) continue;
-        const snap = await collection.get();
-        for (const doc of snap.docs) {
-          const path = relative + collection.id + '/' + doc.id;
-          documents.push({ path, data: pack(doc.data()) });
-          await visit(doc.ref, path + '/');
-        }
+    const started = Date.now();
+    let frontier = [{ ref: school, relative: '' }];
+    while (frontier.length) {
+      const next = [];
+      for (let index = 0; index < frontier.length; index += 8) {
+        await Promise.all(frontier.slice(index, index + 8).map(async ({ ref, relative }) => {
+          const collections = await ref.listCollections();
+          for (const collection of collections) {
+            if (EXCLUDED_COLLECTIONS.has(collection.id)) continue;
+            const snap = await collection.get();
+            for (const doc of snap.docs) {
+              const path = relative + collection.id + '/' + doc.id;
+              documents.push({ path, data: pack(doc.data()) });
+              next.push({ ref: doc.ref, relative: path + '/' });
+            }
+          }
+        }));
       }
+      frontier = next;
     }
-    await visit(school);
+    console.info('School archive records collected', { count: documents.length, elapsedMs: Date.now() - started });
     const [objects] = await bucket().getFiles({ prefix: `schools/${schoolId}/` });
-    for (const object of objects) {
-      if (object.name.includes('/backups/') || object.name.includes('/backup-uploads/')) continue;
-      const [bytes] = await object.download();
-      files.push({ path: object.name, contentType: object.metadata?.contentType || 'application/octet-stream', base64: bytes.toString('base64') });
+    const included = objects.filter(object => !object.name.includes('/backups/') && !object.name.includes('/backup-uploads/'));
+    for (let index = 0; index < included.length; index += 4) {
+      const batch = await Promise.all(included.slice(index, index + 4).map(async object => {
+        const [bytes] = await object.download();
+        return { path: object.name, contentType: object.metadata?.contentType || 'application/octet-stream', base64: bytes.toString('base64') };
+      }));
+      files.push(...batch);
     }
+    console.info('School archive files collected', { count: files.length, elapsedMs: Date.now() - started });
     return { format: FORMAT, schoolId, exportedAt: new Date().toISOString(), rootProfile: pack(root.data().profile || {}), documents, files, exclusions: ['Firebase Authentication accounts and passwords', 'mail connection secrets', 'platform billing and credits', 'unclaimed parent invitations'] };
   }
   async function create(school, schoolId) {
@@ -98,6 +110,7 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
     if (zipped.length > MAX_ARCHIVE) fail('resource-exhausted', 'This school exceeds the current compressed backup size limit. No partial backup was saved.');
     const backupId = crypto.randomUUID();
     await bucket().file(archivePath(schoolId, backupId)).save(zipped, { contentType: 'application/gzip', resumable: false, metadata: { cacheControl: 'private, no-store' } });
+    console.info('School archive prepared', { documentCount: archive.documents.length, fileCount: archive.files.length, bytes: zipped.length });
     return { backupId, documentCount: archive.documents.length, fileCount: archive.files.length, bytes: zipped.length, exportedAt: archive.exportedAt };
   }
   function sourcePath(schoolId, uid, data) {
