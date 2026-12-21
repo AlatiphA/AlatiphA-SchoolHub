@@ -1521,7 +1521,7 @@
 #app .subject-order-actions button{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;}
 @media(max-width:600px){#app :is(.staff-table-actions,.student-table-actions) button.row-icon-action + button.row-icon-action,#app #view-operations .operations-table td button.row-icon-action + button.row-icon-action{margin-left:6px;}#app .subject-order-actions{gap:6px;}}
 #app button.row-icon-action svg{display:block;flex:none;}
-#app button.row-icon-action:not([aria-label^="Delete "]):not([aria-label^="Remove "]):not([aria-label^="Disable "]){background:var(--surface);color:var(--gold);border-color:var(--rule)}
+#app :is(button.row-icon-action,#schoolCalendarTabWrap button.row-icon-action,#schoolCalendarWrap button.row-icon-action,#view-operations .operations-table td button.row-icon-action):not([aria-label^="Delete "]):not([aria-label^="Remove "]):not([aria-label^="Disable "]){background:var(--surface);color:var(--gold);border-color:var(--rule)}
 #app button.row-icon-action .row-icon-label{display:none;}
 #app.show-action-labels button.row-icon-action,
 #app.show-action-labels #view-operations .operations-table td button.row-icon-action,
