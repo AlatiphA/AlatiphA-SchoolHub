@@ -42,25 +42,48 @@ test('a renamed record hidden by a search explains why it left the list', () => 
   assert.equal(scrolled, true);
 });
 
-test('staff save refreshes the edited person and keeps that identity in view', () => {
+test('staff save updates only the edited row and preserves its position', () => {
   const handler = source.slice(source.indexOf("  list.querySelectorAll('.save-staff')"), source.indexOf("  list.querySelectorAll('.del-staff')"));
   const records = [{ id: 'staff-a', name: 'Old name', staffId: 'S-1' }, { id: 'staff-b', name: 'Next person', staffId: 'S-2' }];
   const calls = [];
   const fields = { '.edit-staff-name': 'Updated name', '.edit-staff-staffId': 'S-1', '.edit-staff-role': 'Teacher' };
-  const row = { querySelector: selector => selector === '.edit-staff-validation'
+  const row = { innerHTML: '', focus: () => calls.push('focus edited row'), querySelector: selector => selector === '.edit-staff-validation'
     ? { textContent: '', classList: { add() {}, remove() {} } }
     : { value: fields[selector] } };
   const button = { dataset: { id: 'staff-a' }, closest: () => row, addEventListener: (_event, callback) => { button.click = callback; } };
   const context = {
-    list: { querySelectorAll: () => [button] }, canManageStaffWorkspace: () => true,
+    list: { querySelectorAll: selector => selector === '.save-staff' ? [button] : [] }, canManageStaffWorkspace: () => true,
     DB: { get: () => records, set() {} }, KEYS: { staff: 'staff' }, STAFF_FIELDS: [{ key: 'staffId' }],
     auditAction() {}, renderStaff: () => calls.push('render'), renderClasses: () => calls.push('classes'),
-    settleRecordRow: (list, id, mode) => calls.push(`${list}:${id}:${mode}`), editingStaffId: 'staff-a'
+    refreshHeadTeacherSelect: () => calls.push('refresh signatory'), staffListDisplayHtml: st => `<strong>${st.name}</strong>`,
+    bindStaffDisplayActions: () => calls.push('bind row'),
+    settleRecordRow: (list, id, mode) => calls.push(`${list}:${id}:${mode}`), editingStaffId: 'staff-a', savingStaffId: null,
+    columns: [{key:'name'}]
   };
   vm.createContext(context);
   vm.runInContext(handler, context);
   button.click();
   assert.equal(records[0].name, 'Updated name');
   assert.equal(records[1].name, 'Next person');
-  assert.deepEqual(calls, ['render', 'classes', 'staffList:staff-a:saved']);
+  assert.equal(row.innerHTML, '<strong>Updated name</strong>');
+  assert.deepEqual(calls, ['bind row', 'classes', 'refresh signatory', 'focus edited row']);
+});
+
+test('failed staff persistence keeps the edit form and allows retry', () => {
+  const handler = source.slice(source.indexOf("  list.querySelectorAll('.save-staff')"), source.indexOf("  list.querySelectorAll('.del-staff')"));
+  const record = { id: 'staff-a', name: 'Old name', staffId: 'S-1' };
+  const validation = { textContent: '', classList: { add() {}, remove() {} } };
+  const row = { innerHTML: 'original form', querySelector: selector => selector === '.edit-staff-validation' ? validation : { value: ({'.edit-staff-name':'Updated name','.edit-staff-staffId':'S-1','.edit-staff-role':'Teacher'})[selector] } };
+  const button = { dataset: { id: 'staff-a' }, disabled: false, closest: () => row, addEventListener: (_event, callback) => { button.click = callback; } };
+  const context = { list: { querySelectorAll: () => [button] }, canManageStaffWorkspace: () => true,
+    DB: { get: () => [record], set: () => { throw new Error('storage full'); } }, KEYS: { staff: 'staff' }, STAFF_FIELDS: [{ key: 'staffId' }],
+    editingStaffId: 'staff-a', savingStaffId: null };
+  vm.createContext(context);
+  vm.runInContext(handler, context);
+  button.click();
+  assert.equal(record.name, 'Old name');
+  assert.equal(row.innerHTML, 'original form');
+  assert.equal(button.disabled, false);
+  assert.equal(context.savingStaffId, null);
+  assert.match(validation.textContent, /could not save/i);
 });

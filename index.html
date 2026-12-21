@@ -520,6 +520,7 @@
       <label>Signature
         <input type="file" id="newStaffSignature" accept="image/*">
       </label>
+      <div data-image-upload-help></div>
       <p id="addStaffValidation" class="form-validation" role="alert"></p>
       <button id="addStaffBtn" class="btn-primary">Add Staff</button>
       <button type="button" id="closeAddStaffBtn" data-close-form="addStaffForm" data-form-toggle="toggleAddStaffBtn" data-dismiss-ui>Close</button>
@@ -582,7 +583,7 @@
         <select id="newClassTeacherSelect"></select>
       </label>
       <label>School level
-        <select id="newClassLevel"><option value="primary">Primary</option><option value="early-years">Nursery / Kindergarten</option><option value="jhs">JHS</option></select>
+        <select id="newClassLevel"><option value="early-years">Nursery / Kindergarten</option><option value="primary" selected>Primary</option><option value="jhs">JHS</option></select>
       </label>
       <div id="newClassSubjectChoices" class="class-subject-choices"></div>
       <button id="addClassBtn" class="btn-primary">Add Class</button>
@@ -635,6 +636,7 @@
       <label>Parent/Guardian Email (optional)<input type="email" id="newStudentParentEmail" maxlength="254" autocomplete="email" placeholder="parent@example.com"></label>
       <label>House No. / GhanaPost GPS<input type="text" id="newStudentHouseGps" placeholder="e.g. House 12 / NT-123-4567"></label>
       <label>Passport Photo (optional)<input type="file" id="newStudentPhoto" accept="image/*"></label>
+      <div data-image-upload-help></div>
       <div id="newStudentPhotoPreview" class="new-student-photo-preview" hidden aria-live="polite"></div>
       <p id="addStudentValidation" class="form-validation" role="alert"></p>
       <button id="addStudentBtn" class="btn-primary">Add Student</button>
@@ -1551,7 +1553,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.225</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.226</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

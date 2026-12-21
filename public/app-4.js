@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.225';
+const APP_VERSION = '40.1.226';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -744,7 +744,11 @@ function accessibleClassIds() {
 
 function getAccessibleClasses() {
   const ids = new Set(accessibleClassIds());
-  return DB.get(KEYS.classes, []).filter(c => ids.has(c.id));
+  const levelOrder = { 'early-years': 0, primary: 1, jhs: 2 };
+  return DB.get(KEYS.classes, []).filter(c => ids.has(c.id)).sort((a, b) =>
+    (levelOrder[a.level] ?? 1) - (levelOrder[b.level] ?? 1) ||
+    String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true })
+  );
 }
 
 function getAccessibleStudents(options) {
@@ -3921,7 +3925,7 @@ function renderClasses() {
         <label>Class Teacher
           <select class="edit-class-teacher"></select>
         </label>
-        <label>School level<select class="edit-class-level"><option value="primary" ${!c.level || c.level === 'primary' ? 'selected' : ''}>Primary</option><option value="early-years" ${c.level === 'early-years' ? 'selected' : ''}>Nursery / Kindergarten</option><option value="jhs" ${c.level === 'jhs' ? 'selected' : ''}>JHS</option></select></label>
+        <label>School level<select class="edit-class-level"><option value="early-years" ${c.level === 'early-years' ? 'selected' : ''}>Nursery / Kindergarten</option><option value="primary" ${!c.level || c.level === 'primary' ? 'selected' : ''}>Primary</option><option value="jhs" ${c.level === 'jhs' ? 'selected' : ''}>JHS</option></select></label>
         <div class="class-subject-choices"></div>
         <div class="edit-actions">
           <button class="save-btn save-class" data-id="${c.id}">Update</button>
@@ -4045,7 +4049,7 @@ function fillStudentOnboardingClasses() {
     const sel = document.getElementById(id);
     if (!sel) continue;
     const previous = sel.value;
-    sel.innerHTML = '<option value="">Select destination class</option>' + classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
+    sel.innerHTML = '<option value="">Select class</option>' + classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
     sel.value = classes.some(c => c.id === previous) ? previous : '';
   }
 }
@@ -4061,7 +4065,7 @@ function fillClassSelect(sel) {
   let saved = '';
   try { saved = localStorage.getItem(studentClassSelectionKey()) || ''; } catch (e) {}
   sel.innerHTML = classes.length
-    ? (allowAll ? '<option value="__all__">All classes</option>' : '') + classes.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('')
+    ? '<option value="" disabled>Select class</option>' + (allowAll ? '<option value="__all__">All classes</option>' : '') + classes.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')
     : '<option value="">No assigned classes</option>';
   const valid = value => allowAll && value === '__all__' && classes.length > 0 || classes.some(c => c.id === value);
   const wanted = valid(prev) ? prev : (valid(saved) ? saved : (classes[0]?.id || ''));
@@ -4239,6 +4243,7 @@ function renderStudents() {
         <label>Passport Photo
           <input type="file" class="edit-student-photo-input" accept="image/*" data-student="${st.id}">
         </label>
+        ${imageUploadHelpHtml()}
         <div class="edit-actions">
           <button class="save-btn save-student" data-id="${st.id}">Update</button>
           <button class="cancel-btn cancel-student" data-dismiss-ui>Cancel</button>
@@ -5640,7 +5645,7 @@ function renderStudentDetailsTable() {
   panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
 }
 
-function printDetailsTable(title, columns, records, valueFn) {
+function printDetailsTable(title, columns, records, valueFn, scopeText = '') {
   if (!records.length) { alert('No records to print.'); return; }
   const frame = document.createElement('iframe');
   frame.style.cssText='position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0';
@@ -5648,13 +5653,19 @@ function printDetailsTable(title, columns, records, valueFn) {
   const table = '<table><thead><tr>' + columns.map(c=>'<th>'+escapeHtml(c.label)+'</th>').join('') + '</tr></thead><tbody>' +
     records.map(r=>'<tr>'+columns.map(c=>'<td>'+escapeHtml(String(valueFn(r,c.key)||'—'))+'</td>').join('')+'</tr>').join('') + '</tbody></table>';
   frame.onload=()=>{frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});try{frame.contentWindow.focus();frame.contentWindow.print();}catch(e){frame.remove();alert('Unable to open printing.');}};
-  frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:10px Arial;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:0 0 10px}p{margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body><h1>'+escapeHtml(school)+'</h1><h2>'+escapeHtml(title)+'</h2><p>'+records.length+' record(s) · '+escapeHtml(new Date().toLocaleDateString())+'</p>'+table+'</body></html>';
+  frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:10px Arial;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:0 0 10px}p{margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>'+escapeHtml(school)+'</h1><h2>'+escapeHtml(title)+'</h2><p>'+records.length+' record(s) · '+escapeHtml(new Date().toLocaleDateString())+(scopeText?' · '+escapeHtml(scopeText):'')+'</p>'+table+'</body></html>';
   document.body.appendChild(frame);
 }
 
 function printStudentsDetailsTable() {
+  const selectedClass = document.getElementById('studentClassSelect')?.value || '';
+  if (!selectedClass) { alert('Select a class before printing.'); return; }
+  const classes = getAccessibleClasses();
+  if (selectedClass !== '__all__' && !classes.some(item => item.id === selectedClass)) { alert('This class is not available to your account.'); return; }
+  const className = selectedClass === '__all__' ? 'All accessible classes' : classes.find(item => item.id === selectedClass)?.name || 'Selected class';
+  const students = getAccessibleStudents().filter(item => selectedClass === '__all__' || item.classId === selectedClass).sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
   const cols = STUDENT_TRANSFER_FIELDS.slice(0,-1).concat([{key:'age',label:'Age'},STUDENT_TRANSFER_FIELDS.slice(-1)[0]]);
-  printDetailsTable('Students Details', cols, currentStudentTableRows(), (st,key)=>key==='age'?calculateStudentAge(st.dob):studentTransferValue(st,key));
+  printDetailsTable('Student details · ' + className, cols, students, (st,key)=>key==='age'?calculateStudentAge(st.dob):studentTransferValue(st,key), 'All current learners in ' + className + ', including those outside the screen search and loaded pages');
 }
 
 /* Replace Staff screen-print behavior with a clean Staff Details table printout. */
@@ -5688,6 +5699,26 @@ setTimeout(() => {
 
 /* ---------- Staff ---------- */
 let editingStaffId = null;
+let savingStaffId = null;
+
+function imageUploadHelpHtml() {
+  return '<details class="image-upload-help"><summary>How to upload an image</summary><p>Choose a JPG, PNG or WebP image from your device. For faster uploads, use a clear image under 2 MB; crop or rotate it in your device photo editor first.</p><p>Choose a new image to replace the current one. Use the Remove action where shown to delete a saved image. If upload fails, check your connection and try a smaller file. Check the preview, then use Sync Center to confirm the change reaches the cloud.</p></details>';
+}
+document.querySelectorAll('[data-image-upload-help]').forEach(host => { host.innerHTML = imageUploadHelpHtml(); });
+
+function staffListDisplayHtml(st, saved = false) {
+  return '<div class="staff-list-main"><strong>' + escapeHtml(st.name || 'Unnamed staff') + '</strong><div class="meta">' + escapeHtml(st.role || 'Teacher') + ' · Staff ID: ' + escapeHtml(st.staffId || '—') + '</div>' + (saved ? '<div class="staff-save-status" role="status">Saved on this device. Check Sync Center for cloud confirmation.</div>' : '') + '</div><div class="staff-list-actions">' + rowActionIcon('view', 'view-staff', 'data-id', st.id, 'staff member') + rowActionIcon('edit', 'edit-staff', 'data-id', st.id, 'staff member') + rowActionIcon('delete', 'del-staff', 'data-id', st.id, 'staff member') + '</div>';
+}
+
+function bindStaffDisplayActions(row) {
+  row.querySelector('.view-staff')?.addEventListener('click', btn => showStaffDetails(btn.currentTarget.dataset.id));
+  row.querySelector('.edit-staff')?.addEventListener('click', btn => {
+    editingStaffId = btn.currentTarget.dataset.id;
+    renderStaff();
+    settleRecordRow('staffList', editingStaffId, 'edit');
+  });
+  row.querySelector('.del-staff')?.addEventListener('click', btn => deleteRecordsV40('staff', [String(btn.currentTarget.dataset.id)]));
+}
 
 const STAFF_FIELDS = [
   { key: 'sex', label: 'Sex', type: 'select', options: [['M','Male'],['F','Female']] },
@@ -5751,7 +5782,7 @@ function renderStaff() {
   count.textContent = 'Showing ' + Math.min(staffListVisibleCount, visible.length) + ' of ' + visible.length + ' matching staff · ' + staff.length + ' total';
   const header = columns.map(f => '<th scope="col">' + escapeHtml(f.label) + '</th>').join('');
   const tableRows = visible.slice(0, staffTableVisibleCount);
-  const rows = tableRows.map(st => '<tr>' + columns.map(f => '<td>' + (f.key === 'name' ? '<span class="staff-name-text">' : '') + escapeHtml(String(st[f.key] || '—')) + (f.key === 'name' ? '</span>' : '') + '</td>').join('') +
+  const rows = tableRows.map(st => '<tr data-record-id="' + escapeHtml(String(st.id)) + '">' + columns.map(f => '<td>' + (f.key === 'name' ? '<span class="staff-name-text">' : '') + escapeHtml(String(st[f.key] || '—')) + (f.key === 'name' ? '</span>' : '') + '</td>').join('') +
     '<td class="staff-table-actions">' + rowActionIcon('view', 'view-staff', 'data-id', st.id, 'staff member') + rowActionIcon('edit', 'edit-staff', 'data-id', st.id, 'staff member') + rowActionIcon('delete', 'del-staff', 'data-id', st.id, 'staff member') + '</td></tr>').join('');
   list.innerHTML = visible.length ? '' : '<p class="empty">' + (staff.length ? 'No staff match your search.' : 'No staff yet. Add a staff member above or import a file.') + '</p>';
   const editor = document.createElement('ul');
@@ -5792,10 +5823,13 @@ function renderStaff() {
             <option value="Other" ${st.role === 'Other' ? 'selected' : ''}>Other</option>
           </select>
         </label>
-        ${sigPreview}
-        <label>Signature
-          <input type="file" class="edit-staff-signature-input" accept="image/*" data-staff="${st.id}">
-        </label>
+        <div class="staff-signature-controls">
+          ${sigPreview}
+          <label>Signature
+            <input type="file" class="edit-staff-signature-input" accept="image/*" data-staff="${st.id}">
+          </label>
+          ${imageUploadHelpHtml()}
+        </div>
         <p class="edit-staff-validation form-validation" role="alert"></p>
         <div class="edit-actions">
           <button class="save-btn save-staff" data-id="${st.id}">Update</button>
@@ -5804,7 +5838,7 @@ function renderStaff() {
       </div>`;
     }
     if (editingStaffId !== st.id) {
-      li.innerHTML = '<div class="staff-list-main"><strong>' + escapeHtml(st.name || 'Unnamed staff') + '</strong><div class="meta">' + escapeHtml(st.role || 'Teacher') + ' · Staff ID: ' + escapeHtml(st.staffId || '—') + '</div></div><div class="staff-list-actions">' + rowActionIcon('view', 'view-staff', 'data-id', st.id, 'staff member') + rowActionIcon('edit', 'edit-staff', 'data-id', st.id, 'staff member') + rowActionIcon('delete', 'del-staff', 'data-id', st.id, 'staff member') + '</div>';
+      li.innerHTML = staffListDisplayHtml(st);
     }
     editor.appendChild(li);
   });
@@ -5891,7 +5925,7 @@ function renderStaff() {
   });
   list.querySelectorAll('.save-staff').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (!canManageStaffWorkspace()) return;
+      if (!canManageStaffWorkspace() || savingStaffId) return;
       const li = btn.closest('li');
       const validation = li.querySelector('.edit-staff-validation');
       const name = li.querySelector('.edit-staff-name').value.trim();
@@ -5903,12 +5937,38 @@ function renderStaff() {
       }
       validation.classList.remove('show');
       const staffList = DB.get(KEYS.staff, []); const st = staffList.find(x => x.id === btn.dataset.id);
-      if (st) {
-        st.name = name; st.role = li.querySelector('.edit-staff-role').value;
-        STAFF_FIELDS.forEach(f => { st[f.key] = li.querySelector(`.edit-staff-${f.key}`).value.trim(); });
+      if (!st) { validation.textContent = 'Staff record no longer exists. Refresh the list.'; validation.classList.add('show'); return; }
+      const previousName = st.name, previousRole = st.role;
+      const updated = { ...st, name, role: li.querySelector('.edit-staff-role').value };
+      STAFF_FIELDS.forEach(f => { updated[f.key] = li.querySelector(`.edit-staff-${f.key}`).value.trim(); });
+      staffList[staffList.indexOf(st)] = updated;
+      savingStaffId = updated.id;
+      btn.disabled = true;
+      try {
+        DB.set(KEYS.staff, staffList);
+      } catch (error) {
+        validation.textContent = 'Could not save this staff member. Your entries are still here; try again.';
+        validation.classList.add('show');
+        btn.disabled = false;
+        savingStaffId = null;
+        return;
       }
-      DB.set(KEYS.staff, staffList); auditAction('update', 'staff', st ? st.id : btn.dataset.id, `Updated staff: ${st ? st.name : ''}`);
-      editingStaffId = null; renderStaff(); renderClasses(); settleRecordRow('staffList', st ? st.id : btn.dataset.id, 'saved');
+      savingStaffId = null;
+      auditAction('update', 'staff', updated.id, `Updated staff: ${updated.name}`);
+      editingStaffId = null;
+      li.innerHTML = staffListDisplayHtml(updated, true);
+      bindStaffDisplayActions(li);
+      const tableRow = Array.from(list.querySelectorAll('.staff-details-table tbody tr[data-record-id]')).find(row => row.dataset.recordId === String(updated.id));
+      if (tableRow) columns.forEach((field, index) => {
+        const cell = tableRow.cells[index];
+        if (cell) cell.textContent = String(updated[field.key] || '—');
+      });
+      if (previousName !== updated.name || previousRole !== updated.role) {
+        renderClasses();
+        refreshHeadTeacherSelect();
+      }
+      li.tabIndex = -1;
+      li.focus({ preventScroll: true });
     });
   });
   list.querySelectorAll('.del-staff').forEach(btn => {
