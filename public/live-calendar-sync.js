@@ -27,10 +27,10 @@
  }
  function start(){
   if(!ready()){stop();return;}
-  const key=JSON.stringify([sessionGeneration,currentUid,currentSchoolId,isHeadTeacher(),visibleView()]);
+  const key=JSON.stringify([sessionGeneration,currentUid,currentSchoolId,canMarkStaffAttendance(),visibleView()]);
   if(active?.key!==key){stop();if(Date.now()<retryAt)return;if(lastKey!==key){lastKey=key;baseline='';pending=false;}if(!baseline)capture();const s={key,generation:sessionGeneration,uid:currentUid,school:currentSchoolId,unsubscribe:[]};active=s;
    const fail=()=>{if(active===s){stop();retryAt=Date.now()+10000;}};
-   for(const field of ['schoolCalendar',...(isHeadTeacher()?['teacherAttendance']:[])])try{s.unsubscribe.push(schoolRef().collection(field).onSnapshot({includeMetadataChanges:true},snap=>{try{receive(s,field,snap);}catch(e){fail();}},fail));}catch(e){fail();}
+   for(const field of ['schoolCalendar',...(canMarkStaffAttendance()?['teacherAttendance']:[])])try{s.unsubscribe.push(schoolRef().collection(field).onSnapshot({includeMetadataChanges:true},snap=>{try{receive(s,field,snap);}catch(e){fail();}},fail));}catch(e){fail();}
   }refresh();
  }
  window.canSaveLiveTeacherAttendance=()=>{if(!pending||clean())return true;alert('The calendar or teacher attendance changed on another device. Your unfinished entries are kept. Reopen the register to review the latest saved values before saving.');return false;};

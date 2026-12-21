@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.223';
+const APP_VERSION = '40.1.224';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -732,6 +732,9 @@ function isTeacher() {
 function canCollectSchoolFees() {
   return isHeadTeacher() || (isTeacher() && currentUserData?.canCollectFees === true);
 }
+function canMarkStaffAttendance() {
+  return isHeadTeacher() || (isTeacher() && currentUserData?.canMarkStaffAttendance === true);
+}
 
 function accessibleClassIds() {
   if (isHeadTeacher() || isActiveGuest()) return DB.get(KEYS.classes, []).map(c => c.id);
@@ -1419,7 +1422,29 @@ if (typeof window !== 'undefined') window.addEventListener?.('popstate', event =
 function refreshHeadTeacherSelect() {
   const settings = DB.get(KEYS.settings, {});
   fillStaffSelect(document.getElementById('headTeacherSelect'), settings.headTeacherId || '');
+  updateHeadTeacherSignatureStatus();
 }
+
+function updateHeadTeacherSignatureStatus() {
+  const selectedId = document.getElementById('headTeacherSelect')?.value;
+  const host = document.getElementById('headTeacherSignatureStatus');
+  if (!host) return;
+  const member = DB.get(KEYS.staff, []).find(item => item.id === selectedId);
+  host.replaceChildren();
+  const message = document.createElement('span');
+  message.textContent = !member ? 'Choose a Staff member to see signature status.' : member.signature || member.signatureUrl || member.signatureStoragePath ? 'Signature uploaded for this Staff member.' : 'No signature uploaded for this Staff member.';
+  host.append(message);
+  const source = member?.signature || member?.signatureUrl;
+  if (source) {
+    const preview = document.createElement('img');
+    preview.src = source;
+    preview.alt = 'Selected Head Teacher signature preview';
+    preview.className = 'setup-signature-preview';
+    host.append(preview);
+  }
+}
+document.getElementById('headTeacherSelect')?.addEventListener('change', updateHeadTeacherSignatureStatus);
+document.getElementById('manageHeadTeacherSignature')?.addEventListener('click', () => showView('staff'));
 
 function sectionTitle(name) {
   if(name==='app-settings')return 'Settings';
@@ -2862,7 +2887,7 @@ document.getElementById('saveSettings').addEventListener('click', () => {
   const previousWeights = s.gradingWeightsByTerm[weightPeriod] || (weightPeriod === termYearKey(DB.get(KEYS.settings, {}).currentTerm, DB.get(KEYS.settings, {}).currentYear) ? s.gradingWeightPreset : '') || '50-50';
   if (weightPeriod && previousWeights !== selectedWeights) {
     const hasGrades = Object.keys(DB.get(KEYS.grades, {})).some(key => key.endsWith(`__${weightPeriod}`));
-    const schemeName = selectedWeights === '30-70' ? 'WAEC Grading (30/70)' : 'GES Grading (50/50)';
+    const schemeName = selectedWeights === '30-70' ? 'WAEC Grading (30/70)' : 'SBA Grading (50/50)';
     if (hasGrades && !confirm(`Changing this term to ${schemeName} will recalculate saved totals, grades, rankings and reports. The raw marks will stay the same. Continue?`)) return;
   }
   s.gradingWeightPreset = selectedWeights;
@@ -3755,9 +3780,9 @@ document.getElementById('exportBackupBtn').addEventListener('click', () => {
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = payload.exportedAt.slice(0, 10);
   a.href = url;
-  a.download = `alatipha-report-cards-backup-${dateStr}.json`;
+  a.download = `SchoolHub-backup-${dateStr}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -6981,17 +7006,17 @@ async function renderAttendanceView() {
   const analysisOption = document.getElementById('attendanceAnalysisOption');
   const reportsOption = document.getElementById('attendanceReportsOption');
   if (!studentOption || !teacherOption || !nonTeachingOption || !calendarOption || !summaryOption || !analysisOption || !reportsOption) return;
-  teacherOption.classList.toggle('hidden', !isHeadTeacher());
-  nonTeachingOption.classList.toggle('hidden', !isHeadTeacher());
+  teacherOption.classList.toggle('hidden', !canMarkStaffAttendance());
+  nonTeachingOption.classList.toggle('hidden', !canMarkStaffAttendance());
   reportsOption.classList.toggle('hidden', false);
   const active = document.querySelector('#attendanceModeBar .attendance-mode.active');
   const mode = (active && active.dataset.mode) || 'students';
-  if (['teachers','non-teaching'].includes(mode) && !isHeadTeacher()) return setAttendanceMode('students');
+  if (['teachers','non-teaching'].includes(mode) && !canMarkStaffAttendance()) return setAttendanceMode('students');
   setAttendanceMode(mode);
 }
 
 function setAttendanceMode(mode) {
-  if (['teachers','non-teaching'].includes(mode) && !isHeadTeacher()) mode = 'students';
+  if (['teachers','non-teaching'].includes(mode) && !canMarkStaffAttendance()) mode = 'students';
   saveAttendanceTabState(mode);
   document.querySelectorAll('#attendanceModeBar .attendance-mode').forEach(btn => btn.classList.toggle('active', btn.dataset.mode === mode));
   const studentPanel = document.getElementById('studentAttendancePanel');
@@ -7203,7 +7228,7 @@ function renderTeacherAttendanceForm() {
   if (!wrap) return;
   document.getElementById('teacherAttendanceSaveHint').hidden = true;
   saveBtn.textContent = 'Save Teacher Attendance';
-  if (!isHeadTeacher()) { wrap.innerHTML = '<p class="empty">Only the Head Teacher can access teacher attendance.</p>'; if (saveBtn) saveBtn.disabled = true; return; }
+  if (!canMarkStaffAttendance()) { wrap.innerHTML = '<p class="empty">Ask the Head Teacher for staff attendance access.</p>'; if (saveBtn) saveBtn.disabled = true; return; }
   const settings = DB.get(KEYS.settings, {});
   if (!settings.currentTerm || !settings.currentYear) { wrap.innerHTML = '<p class="empty">' + (isTeacher() ? 'Your school term and academic year are not available. Retry Sync Center; if they remain missing, ask your Head Teacher to save them in Setup.' : 'Set the current Term and Academic Year in Setup first.') + '</p>'; if (saveBtn) saveBtn.disabled = true; return; }
   const date = document.getElementById('teacherAttendanceDate').value || attendanceDateToday();
@@ -7225,7 +7250,7 @@ function renderTeacherAttendanceForm() {
   const summary = teacherAttendanceSummary(settings.currentTerm, settings.currentYear).summary;
   const averageRatio = averageAttendanceRatio(summary, timesOpen, true);
   let html = attendanceSummaryHeader('Average Teacher Attendance Ratio', timesOpen, averageRatio);
-  html += `<label>Individual On Strike days: attendance ratio<select id="teacherStrikePolicy"><option value="">Choose before recording On Strike</option><option value="include" ${settings.teacherStrikeRatioPolicy==='include'?'selected':''}>Include in expected attendance days</option><option value="exclude" ${settings.teacherStrikeRatioPolicy==='exclude'?'selected':''}>Exclude from expected attendance days</option></select></label><button type="button" id="saveTeacherStrikePolicy">Save strike ratio policy</button><p class="hint">On Strike is always reported separately from Absent. This policy applies to individual teachers while school is open.</p>`;
+  html += `<p class="hint">On Strike is reported separately from Absent. The Head Teacher sets how it affects the attendance ratio.</p>${isHeadTeacher()?`<label>Individual On Strike days: attendance ratio<select id="teacherStrikePolicy"><option value="">Choose before recording On Strike</option><option value="include" ${settings.teacherStrikeRatioPolicy==='include'?'selected':''}>Include in expected attendance days</option><option value="exclude" ${settings.teacherStrikeRatioPolicy==='exclude'?'selected':''}>Exclude from expected attendance days</option></select></label><button type="button" id="saveTeacherStrikePolicy">Save strike ratio policy</button>`:''}`;
   html += `<div class="attendance-toolbar"><button type="button" id="teacherAttendanceAllPresent" class="btn-text">Mark All Present</button><button type="button" id="teacherAttendanceAllAbsent" class="btn-text">Mark All Absent</button><button type="button" id="teacherAttendanceUnmarkAll" class="btn-text">Unmark All</button></div>`;
   html += '<div class="table-scroll"><table class="grades-table attendance-table"><thead><tr><th class="name-col">Teacher</th><th>Status</th><th>Present</th><th>Late</th><th>Total</th><th>Absent</th><th>Excused</th><th>Leave</th><th>On Strike</th><th>Attendance Ratio</th></tr></thead><tbody>';
   teachers.forEach(st => {
@@ -7244,7 +7269,7 @@ function renderTeacherAttendanceForm() {
   html += `<p class="hint">${teacherAttendanceRecordsForTerm(settings.currentTerm, settings.currentYear).filter(r => attendanceDayType(settings.currentTerm, settings.currentYear, r.date) === 'open').length} open-school teacher attendance day(s) recorded for ${escapeHtml(settings.currentTerm)} ${escapeHtml(settings.currentYear)}. Times Open is ${timesOpen || 0} day(s), excluding weekends, holidays, midterm and strike days.</p>`;
   wrap.innerHTML = html;
   installAttendanceDailyPills(wrap);
-  document.getElementById('saveTeacherStrikePolicy').onclick=()=>{if(!requireHeadTeacher('change the strike ratio policy'))return;const policy=document.getElementById('teacherStrikePolicy').value;if(!policy){alert('Choose how On Strike days affect the attendance ratio.');return;}const settings=DB.get(KEYS.settings,{});settings.teacherStrikeRatioPolicy=policy;DB.set(KEYS.settings,settings);renderTeacherAttendanceForm();};
+  if(isHeadTeacher())document.getElementById('saveTeacherStrikePolicy').onclick=()=>{if(!requireHeadTeacher('change the strike ratio policy'))return;const policy=document.getElementById('teacherStrikePolicy').value;if(!policy){alert('Choose how On Strike days affect the attendance ratio.');return;}const settings=DB.get(KEYS.settings,{});settings.teacherStrikeRatioPolicy=policy;DB.set(KEYS.settings,settings);renderTeacherAttendanceForm();};
   document.getElementById('teacherAttendanceAllPresent').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = 'P'));
   document.getElementById('teacherAttendanceAllAbsent').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = 'A'));
   document.getElementById('teacherAttendanceUnmarkAll').addEventListener('click', () => wrap.querySelectorAll('.teacher-attendance-status').forEach(s => s.value = ''));
@@ -7258,7 +7283,7 @@ function renderNonTeachingAttendanceForm() {
   const hint = document.getElementById('nonTeachingAttendanceSaveHint');
   if (!wrap || !saveBtn || !hint) return;
   hint.hidden = true;
-  if (!isHeadTeacher()) { wrap.innerHTML = '<p class="empty">Only the Head Teacher can access non-teaching staff attendance.</p>'; saveBtn.disabled = true; return; }
+  if (!canMarkStaffAttendance()) { wrap.innerHTML = '<p class="empty">Ask the Head Teacher for staff attendance access.</p>'; saveBtn.disabled = true; return; }
   const settings = DB.get(KEYS.settings, {});
   if (!settings.currentTerm || !settings.currentYear) { wrap.innerHTML = '<p class="empty">Set the current Term and Academic Year in Setup first.</p>'; saveBtn.disabled = true; return; }
   const input = document.getElementById('nonTeachingAttendanceDate');
@@ -8584,7 +8609,7 @@ document.getElementById('saveAttendanceBtn').addEventListener('click', () => {
 
 document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', () => {
   if(window.canSaveLiveTeacherAttendance&&!window.canSaveLiveTeacherAttendance())return;
-  if (!requireHeadTeacher('record or edit teacher attendance')) return;
+  if (!canMarkStaffAttendance()) { alert('Ask the Head Teacher for staff attendance access.'); return; }
   const settings = DB.get(KEYS.settings, {});
   if (!settings.currentTerm || !settings.currentYear) { alert('Set the current Term and Academic Year in Setup first.'); return; }
   const date = document.getElementById('teacherAttendanceDate').value;
@@ -8610,7 +8635,7 @@ document.getElementById('saveTeacherAttendanceBtn').addEventListener('click', ()
 
 document.getElementById('saveNonTeachingAttendanceBtn').addEventListener('click', () => {
   if (window.canSaveLiveTeacherAttendance && !window.canSaveLiveTeacherAttendance()) return;
-  if (!requireHeadTeacher('record or edit non-teaching staff attendance')) return;
+  if (!canMarkStaffAttendance()) { alert('Ask the Head Teacher for staff attendance access.'); return; }
   const settings = DB.get(KEYS.settings, {});
   if (!settings.currentTerm || !settings.currentYear) { alert('Set the current Term and Academic Year in Setup first.'); return; }
   const date = document.getElementById('nonTeachingAttendanceDate').value;
@@ -9881,7 +9906,7 @@ function currentBroadsheet() {
   const results = computeClassResults(classId, term, year);
   const weights = gradingWeights(settings, term, year);
   const level = classSubjectSet(classId, term, year).level;
-  const scheme = level === 'early-years' ? 'Nursery/KG A–E' : weights.class === 30 ? 'WAEC Grading (30/70)' : 'GES Grading (50/50)';
+  const scheme = level === 'early-years' ? 'Nursery/KG A–E' : weights.class === 30 ? 'WAEC Grading (30/70)' : 'SBA Grading (50/50)';
   return { classInfo, subjects, results, term, year, scheme, schoolName: settings.schoolName || 'School' };
 }
 
@@ -11256,7 +11281,7 @@ let preparedReportUrl = null;
 function reportPreviewScale(context) {
   if (context.earlyYears) return { title: 'Nursery/KG school scale · A–E', bands: EARLY_YEARS_BANDS, note: 'School-defined numeric scale; not the official NaCCA KG assessment scale.' };
   if (context.classWeight === 30) return { title: 'WAEC-style school scale · 1–9', bands: WAEC_STYLE_BANDS, note: 'School-selected estimate; not official WAEC BECE grade boundaries.' };
-  return { title: 'GES grading · 1–9', bands: GRADE_BANDS.map((b, i) => ({ ...b, max: i ? GRADE_BANDS[i - 1].min - 1 : 100 })), note: 'Remarks: 80–100 Highly Proficient; 54–79 Proficient; 46–53 Approaching Proficiency; 40–45 Developing; 0–39 Emerging.' };
+  return { title: 'SBA grading · 1–9', bands: GRADE_BANDS.map((b, i) => ({ ...b, max: i ? GRADE_BANDS[i - 1].min - 1 : 100 })), note: 'Remarks: 80–100 Highly Proficient; 54–79 Proficient; 46–53 Approaching Proficiency; 40–45 Developing; 0–39 Emerging.' };
 }
 function showPreparedReport(url, filename, autoDownload = true, deliveryOptions = null, reportContext = null) {
   document.getElementById('preparedReportDialog')?.remove();
@@ -13004,7 +13029,7 @@ function pullImageAssetsForAccess() {
   });
 }
 function pullTeacherAttendanceForAccess(all) {
-  if (!all) return Promise.resolve({ empty: true, forEach: function() {} });
+  if (!all && !canMarkStaffAttendance()) return Promise.resolve({ empty: true, forEach: function() {} });
   return schoolRef().collection('teacherAttendance').get();
 }
 
@@ -13333,8 +13358,8 @@ function pullCloudData(sessionToken, { background = false } = {}) {
         const data = d.data() || {};
         teacherAttendance[key] = Object.assign({}, data, { entries: data.entries || {} });
       });
-      if (all) mergeCloudCollection('teacherAttendance', teacherAttendance, true);
-      if (all) rememberAttendanceCloudSnapshot('teacherAttendance', teacherAttendanceSnap);
+      if (all || canMarkStaffAttendance()) mergeCloudCollection('teacherAttendance', teacherAttendance, true);
+      if (all || canMarkStaffAttendance()) rememberAttendanceCloudSnapshot('teacherAttendance', teacherAttendanceSnap);
 
       const schoolCalendar = {};
       schoolCalendarSnap.forEach(d => {
@@ -13512,7 +13537,7 @@ function performFieldPush(match) {
   let promise = Promise.resolve();
 
   if (['grades','attendance','teacherAttendance','remarks'].includes(field)) {
-    const entries = dirtyKeyedRecords(match.key, value, isHeadTeacher() ? null : classIdsForCloudSync());
+    const entries = dirtyKeyedRecords(match.key, value, field==='teacherAttendance'&&canMarkStaffAttendance()?null:isHeadTeacher()?null:classIdsForCloudSync());
     pushedIds = Object.keys(entries);
     const bases = syncBaseValues.get(match.key) || {};
     promise = Promise.all(pushedIds.map(key => safetyCall('saveSchoolRecord', {field,key,base:bases[key] || {},value:entries[key],deletionVersion:recordDeletionVersion(field,key),...(['attendance','teacherAttendance'].includes(field)?{correctionReason:attendanceCorrectionReason(match.key,key)}:{})})));
@@ -13814,7 +13839,7 @@ async function performReconnectRecovery() {
       return;
     }
 
-    const accessChanged=currentRole!==data.role||currentUserData?.canCollectFees!==data.canCollectFees||JSON.stringify(currentAssignedClassIds)!==JSON.stringify(data.assignedClassIds||[])||JSON.stringify(currentAssignedSubjectIds)!==JSON.stringify(data.assignedSubjectIds||[])||JSON.stringify(currentUserData?.formClassIds||[])!==JSON.stringify(data.formClassIds||[]);
+    const accessChanged=currentRole!==data.role||currentUserData?.canCollectFees!==data.canCollectFees||currentUserData?.canMarkStaffAttendance!==data.canMarkStaffAttendance||JSON.stringify(currentAssignedClassIds)!==JSON.stringify(data.assignedClassIds||[])||JSON.stringify(currentAssignedSubjectIds)!==JSON.stringify(data.assignedSubjectIds||[])||JSON.stringify(currentUserData?.formClassIds||[])!==JSON.stringify(data.formClassIds||[]);
     currentRole = data.role;
     currentStatus = 'active';
     currentAssignedClassIds = Array.isArray(data.assignedClassIds) ? data.assignedClassIds : [];
@@ -14306,6 +14331,7 @@ function renderManageTeachers(options={}) {
           <strong>Subjects</strong>
           <div class="teacher-assignment-list">${subjectChecks}</div><fieldset><legend>Class / Form teacher responsibilities</legend><p class="hint">Select classes whose complete reports and class remarks this teacher manages. Also tick these classes under class access. Score editing stays limited to teaching subjects.</p><div class="teacher-assignment-list">${formChecks}</div></fieldset>
           <fieldset><legend>Fee collection</legend><label class="checkbox-row"><input type="checkbox" class="teacher-fee-collector" ${m.canCollectFees===true?'checked':''}> Allow this account to receive school fee payments and view confirmed receipts</label><p class="hint">Suitable for an Assistant Head or cashier. Fee setup, discounts, voids, daily close and cleanup stay with the Head Teacher.</p></fieldset>
+          <fieldset><legend>Staff attendance</legend><label class="checkbox-row"><input type="checkbox" class="teacher-staff-attendance" ${m.canMarkStaffAttendance===true?'checked':''}> Allow this Assistant Head Teacher to mark teaching and non-teaching staff attendance</label><p class="hint">Choose a linked Assistant Head Teacher Staff record. The Head Teacher keeps review access.</p></fieldset>
           <div class="edit-actions">
             <button class="save-btn save-teacher-assignment" data-uid="${m.uid}" ${m.provisionedByHead&&m.status==='pending'?'disabled':''}>${actionLabel}</button>
             ${m.status !== 'pending' ? '<button class="cancel-btn cancel-teacher-edit" data-uid="' + m.uid + '" data-dismiss-ui>Cancel</button>' : ''}
@@ -14322,7 +14348,7 @@ function renderManageTeachers(options={}) {
             <div class="meta">Teacher${statusText}${linkedStaff ? ' · Staff: ' + escapeHtml(linkedStaff.name) : ' · No Staff record linked'}</div>
             <div class="meta">Account UID: ${escapeHtml(m.uid)}</div>
             ${duplicateIdentity ? `<div class="hint"><strong>Duplicate email warning:</strong> Another account in this school already uses ${escapeHtml(displayEmail)}.</div>` : ''}
-            <div class="teacher-assignment-summary">${classCount} class${classCount === 1 ? '' : 'es'} · ${subjectCount} subject${subjectCount === 1 ? '' : 's'} · ${formClasses.length} form class(es)${m.canCollectFees===true?' · Fee collection':''}</div>
+            <div class="teacher-assignment-summary">${classCount} class${classCount === 1 ? '' : 'es'} · ${subjectCount} subject${subjectCount === 1 ? '' : 's'} · ${formClasses.length} form class(es)${m.canCollectFees===true?' · Fee collection':''}${m.canMarkStaffAttendance===true?' · Staff attendance':''}</div>
           </div>
           <div class="teacher-summary-actions">
             ${rowActionIcon('edit', 'edit-teacher-btn', 'data-uid', m.uid, 'teacher account')}
@@ -14379,17 +14405,22 @@ function renderManageTeachers(options={}) {
         const assignedSubjectIds = Array.from(li.querySelectorAll('.assign-subject-cb:checked')).map(cb => cb.value);
         const formClassIds = Array.from(li.querySelectorAll('.assign-form-cb:checked')).map(cb=>cb.value);
         const canCollectFees=li.querySelector('.teacher-fee-collector')?.checked===true;
+        const canMarkStaffAttendance=li.querySelector('.teacher-staff-attendance')?.checked===true;
         if(formClassIds.some(id=>!assignedClassIds.includes(id))){alert('Also select each form teacher class under class access.');return;}
         const staffSelect = li.querySelector('.teacher-staff-select');
         const staffName = li.querySelector('.teacher-staff-name').value.trim();
         const selectedStaffId = staffSelect.value;
 
-        if (!assignedClassIds.length && !canCollectFees) {
-          alert('Assign at least one class or allow fee collection before approving this account.');
+        if (!assignedClassIds.length && !canCollectFees && !canMarkStaffAttendance) {
+          alert('Assign at least one class or allow fee collection or staff attendance before approving this account.');
           return;
         }
         if (!selectedStaffId && !staffName) {
           alert('Enter the teacher\'s full name for the Staff record, or select an existing Staff record.');
+          return;
+        }
+        if (canMarkStaffAttendance && staff.find(s => s.id === selectedStaffId)?.role !== 'Assistant Head Teacher') {
+          alert('Link an Assistant Head Teacher Staff record to grant staff attendance access.');
           return;
         }
 
@@ -14398,7 +14429,7 @@ function renderManageTeachers(options={}) {
         if(similar&&!confirm('A Staff record has this name. Select the existing record if it is the same person. Create a record for a different person with this name?'))return;
         btn.disabled=true;
         let teacherSaved = false;
-        prepareTeacherApproval(assignedClassIds,assignedSubjectIds,selectedStaffId).then(prepared => safetyCall('manageTeacherLifecycle',{action:'save',teacherUid:member.uid,staffId:selectedStaffId,name:staffName,assignedClassIds,assignedSubjectIds,formClassIds,canCollectFees,confirmSimilarName:similar,...prepared})).then(() => {
+        prepareTeacherApproval(assignedClassIds,assignedSubjectIds,selectedStaffId).then(prepared => safetyCall('manageTeacherLifecycle',{action:'save',teacherUid:member.uid,staffId:selectedStaffId,name:staffName,assignedClassIds,assignedSubjectIds,formClassIds,canCollectFees,canMarkStaffAttendance,confirmSimilarName:similar,...prepared})).then(() => {
           teacherSaved = true;
           return Promise.resolve();
         }).then(() => {

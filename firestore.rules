@@ -42,6 +42,16 @@ service cloud.firestore {
         && myUser().status == 'active';
     }
 
+    function canMarkStaffAttendance(schoolId) {
+      return isActiveTeacher(schoolId)
+        && myUser().get('canMarkStaffAttendance', false) == true
+        && myUser().get('staffId', '') is string
+        && myUser().get('staffId', '') != ''
+        && exists(/databases/$(database)/documents/schools/$(schoolId)/staff/$(myUser().staffId))
+        && get(/databases/$(database)/documents/schools/$(schoolId)/staff/$(myUser().staffId)).data.get('userUid', '') == request.auth.uid
+        && get(/databases/$(database)/documents/schools/$(schoolId)/staff/$(myUser().staffId)).data.get('role', '') == 'Assistant Head Teacher';
+    }
+
     function hasClass(schoolId, classId) {
       return isActiveTeacher(schoolId)
         && myUser().assignedClassIds is list
@@ -283,7 +293,7 @@ service cloud.firestore {
       }
 
       match /teacherAttendance/{attendanceId} {
-        allow read: if isHeadTeacher(schoolId);
+        allow read: if isHeadTeacher(schoolId) || canMarkStaffAttendance(schoolId);
         allow create, update: if false;
         allow delete: if isHeadTeacher(schoolId);
 

@@ -11,6 +11,7 @@ before(async () => {
     for(const [path,value] of Object.entries({
       'users/head': {schoolId:'s',role:'headteacher',status:'active'},
       'users/teacher': {schoolId:'s',role:'teacher',status:'active',assignedClassIds:['c1'],assignedSubjectIds:['math']},
+      'users/assistant': {schoolId:'s',role:'teacher',status:'active',staffId:'assistant',canMarkStaffAttendance:true,assignedClassIds:[]},
       'users/disabled': {schoolId:'s',role:'teacher',status:'disabled',assignedClassIds:['c1']},
       'users/outsider': {schoolId:'other',role:'headteacher',status:'active'},
       'users/parent': {schoolId:'s',role:'parent',status:'active',email:'parent@example.com'},
@@ -23,6 +24,7 @@ before(async () => {
       'supportThreads/head': {name:'Head',email:'head@example.com',updatedAt:1},
       'supportThreads/head/messages/one': {senderUid:'head',text:'Need help',createdAt:1},
       'schools/s/staff/h': {name:'Head',bankAccount:'private'},
+      'schools/s/staff/assistant': {name:'Assistant',role:'Assistant Head Teacher',userUid:'assistant'},
       'schools/s/teacherAttendance/day': {entries:{}},
       'schools/s/grades/g': {classId:'c1',entries:{}},
       'schools/s/attendance/a': {classId:'c1',entries:{}},
@@ -66,6 +68,13 @@ test('teachers can query assigned pupils but not other classes or personnel',asy
   await assertSucceeds(getDocs(query(collection(db,'schools/s/students'),where('classId','==','c1'))));
   for(const path of ['schools/s/students/p2','schools/s/staff/h','schools/s/teacherAttendance/day'])await assertFails(getDoc(doc(db,path)));
   await assertSucceeds(getDoc(doc(env.authenticatedContext('head').firestore(),'schools/s/staff/h')));
+});
+test('linked Assistant Head reads staff attendance but cannot write registers directly',async()=>{
+  const db=env.authenticatedContext('assistant').firestore(),path='schools/s/teacherAttendance/day';
+  await assertSucceeds(getDoc(doc(db,path)));
+  await assertFails(setDoc(doc(db,path),{entries:{assistant:'P'}}));
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'users/assistant'),{schoolId:'s',role:'teacher',status:'active',staffId:'assistant',canMarkStaffAttendance:false,assignedClassIds:[]}));
+  await assertFails(getDoc(doc(db,path)));
 });
 test('disabled users and other schools cannot access school records',async()=>{
   for(const uid of ['disabled','outsider'])await assertFails(getDoc(doc(env.authenticatedContext(uid).firestore(),'schools/s/students/p1')));

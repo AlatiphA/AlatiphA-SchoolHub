@@ -33,6 +33,19 @@ test('teacher writes require active class and subject permissions',async()=>{
  for(const [uid,value,key] of [['disabled',input.value,input.key],['teacher',{p1:{english:{e:80}}},input.key],['teacher',input.value,'c2__Term 1__2026/2027']])await assert.rejects(f.handlers.saveSchoolRecord(f.req({...input,value,key},uid)),e=>e.code==='permission-denied');
  await assert.rejects(f.handlers.saveSchoolRecord({data:input}),e=>e.code==='unauthenticated');
 });
+test('delegated Assistant Head can save staff attendance and review corrections only while linked',async()=>{
+ const f=fixture(),key='Term 1__2026/2027__2026-12-02';
+ const input={field:'teacherAttendance',key,base:{},value:{term:'Term 1',year:'2026/2027',date:'2026-12-02',entries:{assistant:'P'}}};
+ f.records.set('schools/s/staff/assistant',{name:'Assistant',role:'Assistant Head Teacher',userUid:'teacher'});
+ const user=f.records.get('users/teacher');user.staffId='assistant';user.canMarkStaffAttendance=true;
+ await f.handlers.saveSchoolRecord(f.req(input,'teacher'));
+ assert.equal(f.records.get('schools/s/teacherAttendance/'+encodeURIComponent(key)).entries.assistant,'P');
+ assert.deepEqual((await f.handlers.getAttendanceCorrectionHistory(f.req({field:'teacherAttendance',key},'teacher'))).events,[]);
+ user.canMarkStaffAttendance=false;
+ await assert.rejects(f.handlers.saveSchoolRecord(f.req(input,'teacher')),e=>e.code==='permission-denied');
+ user.canMarkStaffAttendance=true;f.records.get('schools/s/staff/assistant').role='Cashier';
+ await assert.rejects(f.handlers.getAttendanceCorrectionHistory(f.req({field:'teacherAttendance',key},'teacher')),e=>e.code==='permission-denied');
+});
 test('server conflicts and deletion markers reject stale edits',async()=>{
  const f=fixture(),key='c1__Term 1__2026/2027',id=encodeURIComponent(key);
  f.records.set('schools/s/grades/'+id,{classId:'c1',entries:{p1:{math:{e:90}}}});

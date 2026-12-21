@@ -29,6 +29,20 @@ function fixture(){
 }
 const save={action:'save',teacherUid:'teacher',name:'Ibrahim',assignedClassIds:['c1'],assignedSubjectIds:['math']};
 const staffRecords=f=>[...f.records].filter(([k])=>k.startsWith('schools/s/staff/')&&k!=='schools/s/staff/h');
+test('only a linked Assistant Head Teacher can receive delegated staff attendance access',async()=>{
+ const f=fixture(),call=data=>f.handlers.manageTeacherLifecycle(f.req(data));
+ f.records.set('schools/s/staff/assistant',{name:'Assistant',role:'Assistant Head Teacher'});
+ await call({...save,staffId:'assistant',assignedClassIds:[],assignedSubjectIds:[],canMarkStaffAttendance:true});
+ assert.equal(f.records.get('users/teacher').canMarkStaffAttendance,true);
+ await call({...save,staffId:'assistant',assignedClassIds:[],assignedSubjectIds:[],canMarkStaffAttendance:false,canCollectFees:true});
+ assert.equal(f.records.get('users/teacher').canMarkStaffAttendance,false);
+ await call({...save,staffId:'assistant',assignedClassIds:[],assignedSubjectIds:[],canMarkStaffAttendance:true});
+ await call({action:'unlink',teacherUid:'teacher'});
+ assert.equal(f.records.get('users/teacher').canMarkStaffAttendance,false);
+ const g=fixture();g.records.set('schools/s/staff/cashier',{name:'Cashier',role:'Cashier'});
+ await assert.rejects(g.handlers.manageTeacherLifecycle(g.req({...save,staffId:'cashier',assignedClassIds:[],assignedSubjectIds:[],canMarkStaffAttendance:true})),e=>e.code==='failed-precondition');
+ assert.equal(g.records.get('users/teacher').canMarkStaffAttendance,undefined);
+});
 test('Head Teacher creates one teacher login linked to existing Staff; password is returned once and never stored',async()=>{
  const f=fixture();f.records.set('schools/s/staff/new',{name:'Ama Teacher',email:'ama@example.test',role:'Teacher'});
  const result=await f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'}));

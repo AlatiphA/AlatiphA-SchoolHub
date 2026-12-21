@@ -60,6 +60,12 @@ function register({onCall,HttpsError,db,admin}) {
   if(request.data?.expectedSchoolId!==undefined&&request.data.expectedSchoolId!==u.schoolId)fail('failed-precondition','The school for this pending save has changed.');
   return u;
  }
+ async function canMarkStaffAttendance(tx,u,uid,school){
+  if(u.role==='headteacher')return true;
+  if(u.role!=='teacher'||u.canMarkStaffAttendance!==true||!u.staffId)return false;
+  const staff=(await tx.get(school.collection('staff').doc(u.staffId))).data();
+  return staff?.userUid===uid&&String(staff.role||'').trim().toLowerCase()==='assistant head teacher';
+ }
  const exports={};
  exports.migrateSchoolLegacy=callable(async request=>db.runTransaction(async tx=>{
   const u=await member(tx,request,true), school=db.collection('schools').doc(u.schoolId);
@@ -161,7 +167,9 @@ function register({onCall,HttpsError,db,admin}) {
   const classId=key.split('__')[0];
   return db.runTransaction(async tx=>{
    const u=await member(tx,request);const school=db.collection('schools').doc(u.schoolId);const id=encodeURIComponent(key);
-   if(u.role!=='headteacher'&&(field==='teacherAttendance'||!(u.assignedClassIds||[]).includes(classId)))fail('permission-denied','Class access required.');
+   if(field==='teacherAttendance'){
+    if(!(await canMarkStaffAttendance(tx,u,request.auth.uid,school)))fail('permission-denied','Staff attendance access required.');
+   }else if(u.role!=='headteacher'&&!(u.assignedClassIds||[]).includes(classId))fail('permission-denied','Class access required.');
    if(field==='remarks'&&u.role!=='headteacher'&&!(u.formClassIds||[]).includes(classId))fail('permission-denied','Class remarks require a class/form teacher assignment.');
    const ref=school.collection(field).doc(id);
    if(field!=='teacherAttendance'&&!(await tx.get(school.collection('classes').doc(classId))).exists)fail('failed-precondition','This class no longer exists. Reload the school records.');
@@ -268,7 +276,9 @@ function register({onCall,HttpsError,db,admin}) {
   return db.runTransaction(async tx=>{
    const u=await member(tx,request),school=db.collection('schools').doc(u.schoolId);
    const classId=key.split('__')[0];
-   if(u.role!=='headteacher'&&(field!=='attendance'||!(u.assignedClassIds||[]).includes(classId)))fail('permission-denied','Class access required.');
+   if(field==='teacherAttendance'){
+    if(!(await canMarkStaffAttendance(tx,u,request.auth.uid,school)))fail('permission-denied','Staff attendance access required.');
+   }else if(u.role!=='headteacher'&&!(u.assignedClassIds||[]).includes(classId))fail('permission-denied','Class access required.');
    const ref=school.collection(field).doc(encodeURIComponent(key));
    const record=await tx.get(ref);
    if(!record.exists)return {events:[]};

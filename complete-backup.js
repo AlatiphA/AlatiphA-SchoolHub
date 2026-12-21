@@ -7,7 +7,14 @@
   if (!createButton || !fileInput || !status || !previewHost) return;
   let busy = false, review = null, source = null;
   const say = message => { status.textContent = message; };
-  const fail = error => say(error?.message || String(error));
+  const fail = (stage, error) => {
+    const code = String(error?.code || 'unknown');
+    console.warn('School archive failed', { stage, code });
+    if (code.includes('unauthenticated')) return say('Your sign-in expired. Sign in again, then retry the school archive.');
+    if (code.includes('deadline-exceeded')) return say('The school archive timed out. No download started. Retry, or contact support if it happens again.');
+    if (navigator.onLine === false || error?.name === 'AbortError') return say('The network interrupted the school archive. Reconnect and retry.');
+    say(`${stage} failed: ${error?.message || String(error)}`);
+  };
   const schoolReady = () => {
     if (!FIREBASE_ENABLED || isActiveGuest()) throw Error('Complete cloud backup needs a signed-in school. Guest trial users can export the core JSON backup above.');
     if (!isHeadTeacher() || !currentUid || !currentSchoolId || currentStatus !== 'active') throw Error('Sign in as the active Head Teacher of this school.');
@@ -23,8 +30,16 @@
     const projectId = firebase.app().options.projectId;
     const endpoint = `https://us-central1-${projectId}.cloudfunctions.net/downloadCompleteSchoolBackup`;
     const query = new URLSearchParams({ schoolId: owner.schoolId, backupId });
-    const response = await fetch(`${endpoint}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
-    if (!response.ok || !sameSession(owner)) throw Error('The backup was saved in the cloud, but its download failed. Retry creating the archive or contact support.');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000);
+    let response;
+    try { response = await fetch(`${endpoint}?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal }); }
+    finally { clearTimeout(timeout); }
+    if (!sameSession(owner)) throw Error('Your school session changed before the archive download.');
+    if (response.status === 403) throw Error('Archive download was denied. Sign in to the same school and retry.');
+    if (response.status === 404) throw Error('The saved archive could not be found. Create a new archive.');
+    if (!response.ok) throw Error(`Archive download failed (HTTP ${response.status}). Retry when connected.`);
+    say('Downloading archive…');
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement('a');
     link.href = url;
@@ -37,15 +52,19 @@
   createButton.addEventListener('click', async () => {
     if (busy) return;
     busy = true; createButton.disabled = true; previewHost.hidden = true; review = null;
+    let stage = 'Checking eligibility';
     try {
+      say('Checking eligibility…');
       const owner = schoolReady();
+      stage = 'Collecting school records and files';
       say('Collecting school records and files. Keep this page open…');
       const result = await call('createCompleteSchoolBackup', { expectedSchoolId: owner.schoolId });
       if (!sameSession(owner)) throw Error('Your sign-in changed. The archive was saved, but it was not downloaded.');
+      stage = 'Downloading archive';
       say(`Archive ready: ${result.documentCount} cloud records and ${result.fileCount} files. Downloading…`);
       await download(owner, result.backupId);
       say(`School archive downloaded: ${result.documentCount} records and ${result.fileCount} files. Store the file securely.`);
-    } catch (error) { fail(error); }
+    } catch (error) { fail(stage, error); }
     finally { busy = false; createButton.disabled = false; }
   });
   fileInput.addEventListener('change', async () => {
@@ -78,7 +97,7 @@
       button.addEventListener('click', async () => {
         if (busy) return;
         let current;
-        try { current = schoolReady(); } catch (error) { fail(error); return; }
+        try { current = schoolReady(); } catch (error) { fail('Restore eligibility check', error); return; }
         if (!sameSession(owner) || !confirm(`Restore ${review.missing} missing cloud records and ${review.missingFiles} missing files for this school? Existing records and files will not be replaced.`)) return;
         busy = true; button.disabled = true;
         try {
@@ -87,11 +106,11 @@
           say(`Restore completed: ${result.recordsRestored} records, ${result.filesRestored} files and ${result.profileFieldsRestored} Setup fields added. ${result.differentLeftUntouched} differing records were left untouched. Reload SchoolHub to refresh your local view.`);
           previewHost.hidden = true;
           review = null;
-        } catch (error) { fail(error); button.disabled = false; }
+        } catch (error) { fail('Restore', error); button.disabled = false; }
         finally { busy = false; }
       });
       say('Review the comparison below before restoring missing data.');
-    } catch (error) { fail(error); }
+    } catch (error) { fail('Archive preview', error); }
     finally { busy = false; fileInput.disabled = false; fileInput.value = ''; }
   });
 })();
