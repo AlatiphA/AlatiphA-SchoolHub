@@ -9,6 +9,7 @@ const end = source.indexOf('function reportGenerationProgress(', start);
 
 function fixture(share) {
   let downloaded = false;
+  let renderedBlob = null;
   const nodes = new Map();
   for (const selector of ['.prepared-report-name', '[data-report-share]', '[data-report-note]', '[data-report-error]', '[data-report-compose]', '[data-report-download]', '[data-report-open]', '[data-report-close]', '[data-report-review]', '[data-report-reviewed]', '[data-report-scale]', '[data-report-scale-bands]', '[data-report-scale-note]', '[data-report-recipient]', '[data-report-pdf]', '[data-report-readiness]', '[data-report-publish]', '[data-report-publish-status]', '[data-report-email]', '[data-report-email-preview]']) {
     nodes.set(selector, {
@@ -27,6 +28,7 @@ function fixture(share) {
     URL: { revokeObjectURL() {} },
     document: { createElement: () => overlay, getElementById: () => null, activeElement: { focus() {} }, body: { appendChild() {} } },
     navigator: { share },
+    window: { SchoolHubPdfPreview: { mount(blob) { renderedBlob = blob; return { destroy() {} }; } } },
     guardianWhatsAppDigits: value => String(value || ''),
     setTimeout: () => 0,
     console: { warn() {} },
@@ -40,7 +42,7 @@ function fixture(share) {
   };
   vm.createContext(ctx);
   vm.runInContext(source.slice(start, end), ctx);
-  return { ctx, nodes, overlay, results, get downloaded() { return downloaded; } };
+  return { ctx, nodes, overlay, results, get downloaded() { return downloaded; }, get renderedBlob() { return renderedBlob; } };
 }
 
 test('a rejected mobile or PC file share offers a PDF-only retry and parent WhatsApp draft', async () => {
@@ -81,12 +83,15 @@ test('unsupported file sharing opens a parent email draft and waits for an expli
 
 test('Head Teacher reviews the exact PDF, grade scale and parent recipient before publishing', async () => {
   const f = fixture(async () => {});
+  const pdfBlob = { arrayBuffer: async () => new ArrayBuffer(0) };
   f.ctx.showPreparedReport('blob:report', 'learner.pdf', false, null, {
     schoolId: 'school-1', classId: 'class-1', studentId: 'student-1', studentName: 'Learner',
     term: 'Term 1', year: '2026/2027', parentEmail: 'parent@example.com',
-    earlyYears: true, classWeight: 50, pdfBlob: { arrayBuffer: async () => new ArrayBuffer(0) }
+    earlyYears: true, classWeight: 50, pdfBlob
   });
-  assert.equal(f.nodes.get('[data-report-pdf]').src, 'blob:report#toolbar=0&navpanes=0');
+  assert.equal(f.renderedBlob, pdfBlob);
+  assert.equal(f.nodes.get('[data-report-open]').href, 'blob:report');
+  assert.doesNotMatch(f.overlay.innerHTML, /<iframe data-report-pdf/);
   assert.match(f.nodes.get('[data-report-scale]').textContent, /Nursery\/KG/);
   assert.match(f.nodes.get('[data-report-scale-bands]').textContent, /Excellent/);
   assert.equal(f.nodes.get('[data-report-recipient]').textContent, 'parent@example.com');
@@ -96,4 +101,15 @@ test('Head Teacher reviews the exact PDF, grade scale and parent recipient befor
   f.nodes.get('[data-report-reviewed]').change();
   assert.equal(f.nodes.get('[data-report-publish]').disabled, false);
   assert.equal(f.nodes.get('[data-report-share]').disabled, false);
+});
+
+test('a browser without a built-in PDF viewer offers the original file for download', () => {
+  const f = fixture(async () => {});
+  f.ctx.navigator.pdfViewerEnabled = false;
+  f.ctx.showPreparedReport('blob:original-report', 'learner_term1.pdf', false);
+  const open = f.nodes.get('[data-report-open]');
+  assert.equal(open.hidden, false);
+  assert.equal(open.href, 'blob:original-report');
+  assert.equal(open.download, 'learner_term1.pdf');
+  assert.match(f.nodes.get('[data-report-error]').textContent, /does not have an embedded PDF viewer/);
 });

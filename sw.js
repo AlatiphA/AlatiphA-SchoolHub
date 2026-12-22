@@ -1,5 +1,5 @@
 // AlatiphA SchoolHub service worker: cache static assets only.
-const RELEASE_VERSION = '40.1.235';
+const RELEASE_VERSION = '40.1.236';
 const CACHE_NAME = 'schoolhub-cache-v40-private-images-1-release-' + RELEASE_VERSION;
 // Install a complete cold-start shell before retiring the previous cache.
 // Runtime-only library caching loses Firebase when an update activates after
@@ -17,6 +17,10 @@ const VENDOR_SHELL = [
 const APP_SHELL = ['./complete-backup.js','./secret-visibility.js','./secret-visibility.css','./school-mail-settings.js','./automatic-workspace-sync.js','./live-calendar-sync.js','./service-access.js','./owner-access.js','./manual-billing.js','./owner-admin.js','./owner-admin.css','./owner-account-security.js','./push-messaging.js','./push-messaging.css','./messaging.html','./','./index.html','./parent.html','./parent-portal.js','./parent-portal.css','./school-chat.js','./school-chat.css','./faq.html','./faq-filter.js','./privacy.html','./terms.html','./complete-user-guide.html','./install.js','./style-3.css','./ui-polish.css','./communications.css','./communications.js','./app-4.js','./app-updates.js','./release.json','./private-images.js','./offline-drafts.js','./staff-transfer.js','./staff-qualifications.js','./account-security.js','./fees.js','./fees-collector.js','./school-operations.js','./live-class-sync.js','./live-student-sync.js','./live-grade-sync.js','./live-attendance-sync.js','./record-edit-dialogs.js','./email-verification.js','./staff-add-draft.js','./lesson-observations.js','./weekly-supervision.js','./weekly-supervision.css','./school-operations.css','./sync-queue.js','./sync-client.js','./sync-review.js','./sync-worker.js','./firebase-config.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png','./icon-512-maskable.png','./apple-touch-icon.png'];
 APP_SHELL.unshift('./support-chat.js','./support-chat.css','./owner-support.js');
 APP_SHELL.unshift('./chat-outbox.js');
+APP_SHELL.unshift('./report-pdf-preview.js','./vendor/pdfjs/pdf.min.mjs','./vendor/pdfjs/pdf.worker.min.mjs');
+APP_SHELL.unshift('./report-theme-preview.js');
+APP_SHELL.unshift('./preview-no-image.jpg');
+APP_SHELL.unshift(...['FoxitDingbats.pfb','FoxitFixed.pfb','FoxitFixedBold.pfb','FoxitFixedBoldItalic.pfb','FoxitFixedItalic.pfb','FoxitSerif.pfb','FoxitSerifBold.pfb','FoxitSerifBoldItalic.pfb','FoxitSerifItalic.pfb','FoxitSymbol.pfb','LiberationSans-Bold.ttf','LiberationSans-BoldItalic.ttf','LiberationSans-Italic.ttf','LiberationSans-Regular.ttf'].map(file => './vendor/pdfjs/standard_fonts/' + file));
 const CORE_FILES = /\/(?:app-4|staff-transfer|firebase-config|install)\.js$|\/(?:style-3|ui-polish)\.css$|\/index\.html$/;
 const BACKGROUND_SYNC_TAG = 'schoolhub-pending-sync-v1';
 if (typeof importScripts === 'function') importScripts('./sync-queue.js','./sync-worker.js');
@@ -100,7 +104,7 @@ self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE_NAME).then(asy
     const batch=assets.slice(i,i+8);
     await Promise.all(batch.map(async url=>{
       const request=new Request(new URL(url,self.location.href),{cache:'reload'});
-      const response=await fetchWithTimeout(request,6000);
+      const response=await fetchWithTimeout(request,url.includes('/vendor/pdfjs/')?45000:6000);
       if(!response.ok)throw new Error('Incomplete app shell: '+url);
       await cache.put(url,response);
     }));

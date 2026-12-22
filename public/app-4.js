@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.235';
+const APP_VERSION = '40.1.236';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -9493,54 +9493,7 @@ const REPORT_THEMES={
 function getReportTheme(settings){return REPORT_THEMES[(settings&&settings.reportTheme)||'bw']||REPORT_THEMES.bw;}
 function renderReportThemePicker(){const host=document.getElementById('reportThemePicker');if(!host)return;const activeId=DB.get(KEYS.settings,{}).reportTheme||'bw';host.innerHTML=`<div class="report-theme-active"><div class="report-theme-active-icon">✦</div><div><span class="report-theme-kicker">ACTIVE THEME</span><h3>${escapeHtml(REPORT_THEMES[activeId].title)}</h3><p>${escapeHtml(REPORT_THEMES[activeId].description)}</p></div></div><div class="report-theme-grid">${Object.values(REPORT_THEMES).map(t=>`<article class="report-theme-card ${t.id===activeId?'active':''}"><div class="report-theme-preview" data-theme="${t.id}"><div class="rtp-head"><span></span><b>${escapeHtml(t.title)}</b><i></i></div><div class="rtp-meta"><span></span><span></span></div><div class="rtp-table"><b></b><b></b><b></b><b></b><b></b></div><div class="rtp-bottom"><span></span><span></span></div><div class="rtp-footer"></div></div><div class="report-theme-card-body"><h3>${escapeHtml(t.name)} <small>${escapeHtml(t.title)}</small></h3><p>${escapeHtml(t.description)}</p><div class="report-theme-actions"><button type="button" class="report-theme-preview-btn" data-theme-preview="${t.id}">⌕ Preview</button><button type="button" class="btn-primary report-theme-apply" data-theme-apply="${t.id}">${t.id===activeId?'✓ Active':'Apply'}</button></div></div></article>`).join('')}</div>`;host.querySelectorAll('[data-theme-apply]').forEach(b=>b.addEventListener('click',()=>applyReportTheme(b.dataset.themeApply)));host.querySelectorAll('[data-theme-preview]').forEach(b=>b.addEventListener('click',()=>previewReportTheme(b.dataset.themePreview)));}
 async function applyReportTheme(themeId){if(!enforceGuestTrial())return;if(!REPORT_THEMES[themeId])return;if(isActiveGuest() && themeId!=='bw'){requireSchoolAccountForPaidFeature('using a premium report theme');return;}if(!requireHeadTeacher('change the report card theme'))return;if(themeId!=='bw' && !(await ensureCreditsAvailable(1,'using a premium report theme')))return;const s=DB.get(KEYS.settings,{});s.reportTheme=themeId;DB.set(KEYS.settings,s);const sel=document.getElementById('reportThemeSelect');if(sel)sel.value=themeId;auditAction('update','report-theme',themeId,`Applied report card theme: ${REPORT_THEMES[themeId].title}`);renderReportThemePicker();}
-async function previewReportTheme(themeId) {
-  if (!enforceGuestTrial() || !REPORT_THEMES[themeId]) return;
-  if (isActiveGuest() && themeId !== 'bw') { requireSchoolAccountForPaidFeature('previewing a premium report theme'); return; }
-  const settings = DB.get(KEYS.settings, {}), classId = document.getElementById('reportsClassSelect')?.value;
-  if (!classId) { alert('Select a class first to preview a report card.'); return; }
-  const results = computeClassResults(classId, settings.currentTerm, settings.currentYear);
-  if (!results.length) { alert('There are no learners in this class yet.'); return; }
-  const result = results[0], classInfo = DB.get(KEYS.classes, []).find(c => c.id === classId);
-  const positions = computeSubjectPositions(classId, settings.currentTerm, settings.currentYear);
-  const theme = REPORT_THEMES[themeId];
-  const image = value => /^data:image\/(?:png|jpeg|webp);base64,/i.test(String(value || '')) ? `<img src="${escapeHtml(value)}" alt="">` : '';
-  const rgb = value => `rgb(${value.join(',')})`;
-  const row = entry => {
-    const position = positions[entry.subject.id]?.[result.student.id]?.position;
-    const cells = settings.reportLayout === 'simple'
-      ? [entry.subject.name, entry.total, entry.grade, position ? ordinal(position) : '—', entry.remark]
-      : [entry.subject.name, entry.classScaled, entry.examScaled, entry.total, entry.grade, position ? ordinal(position) : '—', entry.remark];
-    return `<tr>${cells.map(value => `<td>${escapeHtml(String(value ?? '—'))}</td>`).join('')}</tr>`;
-  };
-  const previousFocus = document.activeElement;
-  try {
-    const assets = await prepareReportAssets(result, { ...settings, reportTheme: themeId }, classInfo).catch(() => ({}));
-    document.getElementById('reportThemePreviewDialog')?.remove();
-    const overlay = document.createElement('div');
-    overlay.id = 'reportThemePreviewDialog'; overlay.className = 'about-overlay';
-    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-labelledby', 'reportThemePreviewTitle');
-    overlay.innerHTML = `<div class="about-box report-theme-dialog"><div class="report-theme-dialog-head"><div><h2 id="reportThemePreviewTitle">${escapeHtml(theme.title)}</h2><p>Report theme preview · ${escapeHtml(result.student.name)}</p></div><button type="button" class="dialog-close-icon" data-theme-close aria-label="Close theme preview">×</button></div><div class="report-theme-sheet ${theme.borderless ? 'report-theme-sheet-borderless' : ''}" style="--sheet-primary:${rgb(theme.primary)};--sheet-dark:${rgb(theme.dark)};--sheet-accent:${rgb(theme.accent)};--sheet-paper:${rgb(theme.paper)};--sheet-light:${rgb(theme.light)};--sheet-rule:${rgb(theme.rule)};--sheet-text:${rgb(theme.text)};font-family:${theme.bodyFont === 'times' ? 'Georgia, serif' : 'Arial, sans-serif'}"><header><div class="report-theme-sheet-image">${image(assets.logo)}</div><div><h3>${escapeHtml(settings.schoolName || 'School Name Not Set')}</h3><p>${escapeHtml([settings.address, settings.email].filter(Boolean).join(' · '))}</p><strong>TERMINAL REPORT CARD</strong></div><div class="report-theme-sheet-image">${image(assets.photo)}</div></header><div class="report-theme-sheet-meta"><section><b>STUDENT INFORMATION</b><p><strong>Name:</strong> ${escapeHtml(result.student.name)}</p><p><strong>Class:</strong> ${escapeHtml(classInfo?.name || '—')}</p><p><strong>Roll / ID:</strong> ${escapeHtml(result.student.admissionId || result.student.id || '—')}</p></section><section><b>TERM SUMMARY</b><p><strong>Academic Year:</strong> ${escapeHtml(settings.currentYear || '—')}</p><p><strong>Term:</strong> ${escapeHtml(settings.currentTerm || '—')}</p><p><strong>Total Score:</strong> ${escapeHtml(String(result.totalSum))}</p></section></div><div class="report-theme-sheet-table"><table><thead><tr>${(settings.reportLayout === 'simple' ? ['Subject','Score','Grade','Position','Remark'] : ['Subject','Class','Exam','Total','Grade','Position','Remark']).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${result.entries.length ? result.entries.map(row).join('') : `<tr><td colspan="${settings.reportLayout === 'simple' ? 5 : 7}">No complete subject results yet</td></tr>`}</tbody></table></div><div class="report-theme-sheet-meta"><section><b>SCHOOL INFORMATION</b><p>Attendance and school details</p><p>Number on Roll: ${results.length}</p></section><section><b>${result.earlyYears ? 'NURSERY / KG PROFILE' : 'LEARNER PROFILE'}</b><p>Conduct, attitude and teacher comments</p></section></div><div class="report-theme-sheet-signatures"><span>CLASS TEACHER</span><span>DATE OF ISSUE</span><span>HEAD TEACHER</span></div><div class="report-theme-sheet-legend">${escapeHtml(reportPreviewScale({ earlyYears: result.earlyYears, classWeight: gradingWeights(settings, settings.currentTerm, settings.currentYear).class }).title)}</div><footer>Designed with AlatiphA SchoolHub</footer></div><div class="report-theme-dialog-actions"><button type="button" class="btn-primary" data-theme-apply-preview>Apply ${escapeHtml(theme.title)}</button><button type="button" class="btn-secondary" data-theme-close>Close</button></div></div>`;
-    const savedRemarks = DB.get(KEYS.remarks, {})[gradeKey(classId, settings.currentTerm, settings.currentYear)]?.[result.student.id] || {};
-    const previewSections = overlay.querySelectorAll('.report-theme-sheet-meta section');
-    const detail = (label, value) => `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(String(value || '—'))}</p>`;
-    previewSections[2].innerHTML = `<b>SCHOOL INFORMATION</b>${detail('Attendance', `${reportPupilAttendance(result.student, settings, savedRemarks)} out of ${calculateTimesOpen(settings.currentTerm, settings.currentYear) || settings.attendanceOutOf || '—'}`)}${detail('Number on Roll', results.length)}${detail('Fees Due', savedRemarks.feesDue || '0.00')}${detail('Next Term Begins', settings.nextTermBegins)}`;
-    const profileRows = result.earlyYears
-      ? ['communication', 'participation', 'independence'].map(key => detail(key[0].toUpperCase() + key.slice(1), savedRemarks.observations?.[key]))
-      : [['Conduct / Character', savedRemarks.conduct], ['Attitude', savedRemarks.attitude], ['Interest', savedRemarks.interest]].map(([label, value]) => detail(label, value));
-    previewSections[3].innerHTML = `<b>${result.earlyYears ? 'NURSERY / KG PROFILE' : 'LEARNER PROFILE'}</b>${profileRows.join('')}${detail("Teacher's Comment", savedRemarks.comment)}`;
-    const scale = reportPreviewScale({ earlyYears: result.earlyYears, classWeight: gradingWeights(settings, settings.currentTerm, settings.currentYear).class });
-    overlay.querySelector('.report-theme-sheet-legend').textContent = `${scale.title} · ${scale.bands.map(band => `${band.min}–${band.max} ${band.grade}${band.label ? ` ${band.label}` : ''}`).join(' · ')}`;
-    document.body.appendChild(overlay);
-    const close = () => { overlay.remove(); previousFocus?.focus(); };
-    overlay.querySelectorAll('[data-theme-close]').forEach(button => button.addEventListener('click', close));
-    overlay.querySelector('[data-theme-apply-preview]').addEventListener('click', async () => {
-      await applyReportTheme(themeId);
-      if (DB.get(KEYS.settings, {}).reportTheme === themeId) close();
-    });
-    overlay.querySelector('[data-theme-close]').focus();
-  } catch (error) { alert('Unable to preview this theme: ' + (error.message || error)); }
-}
+async function previewReportTheme(themeId) { return window.SchoolHubThemePreview.open(themeId); }
 
 function drawReportPreviewWatermark(doc) {
   doc.setFont('helvetica', 'bold');
@@ -11522,7 +11475,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-labelledby', 'preparedReportTitle');
-  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><div class="learner-journey" data-report-readiness hidden></div><section class="report-preview-review" data-report-review hidden><h3>Review before publishing or emailing</h3><p><strong>Grade scale:</strong> <span data-report-scale></span></p><p class="hint" data-report-scale-bands></p><p class="hint" data-report-scale-note></p><p><strong>Parent email recipient:</strong> <span data-report-recipient></span></p><iframe data-report-pdf title="Report card PDF preview"></iframe><p class="hint">If the PDF does not display on this device, use Open / Print PDF below to inspect the same file.</p><label class="report-review-check"><input type="checkbox" data-report-reviewed> I have checked the PDF, grade scale and parent recipient.</label></section><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
+  overlay.innerHTML = '<div class="about-box"><h2 id="preparedReportTitle">Report ready</h2><p data-report-note>Your PDF is ready. Save it, or open it to print. These links use the same generated report and do not use additional credits.</p><p class="prepared-report-name"></p><div class="learner-journey" data-report-readiness hidden></div><section class="report-preview-review" data-report-review hidden><h3>Review before publishing or emailing</h3><p><strong>Grade scale:</strong> <span data-report-scale></span></p><p class="hint" data-report-scale-bands></p><p class="hint" data-report-scale-note></p><p><strong>Parent email recipient:</strong> <span data-report-recipient></span></p><div data-report-pdf class="report-pdf-preview" aria-label="Report card PDF image preview"></div><p class="hint">If the image preview cannot load, save the original PDF to inspect it before approval.</p><label class="report-review-check"><input type="checkbox" data-report-reviewed> I have checked the PDF, grade scale and parent recipient.</label></section><p class="hint" data-report-error hidden></p><div class="prepared-report-actions"><button type="button" class="btn-primary" data-report-share hidden>Share PDF</button><button type="button" class="btn-primary" data-report-publish hidden>Publish to Parent Portal</button><button type="button" class="btn-primary" data-report-email hidden>Send report email</button><a class="btn-primary" data-report-download>Save PDF</a><a class="btn-primary" data-report-compose hidden>Open parent draft</a><a class="btn-primary" data-report-open target="_blank" rel="noopener">Open / Print PDF</a><button type="button" class="btn-text" data-report-close data-dismiss-ui>Close</button></div><p class="hint" data-report-email-preview hidden></p><p class="hint" data-report-publish-status role="status" aria-live="polite"></p></div>';
   overlay.querySelector('.prepared-report-name').textContent = filename;
   const download = overlay.querySelector('[data-report-download]');
   const shareButton = overlay.querySelector('[data-report-share]');
@@ -11540,26 +11493,13 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   const openPdf = overlay.querySelector('[data-report-open]');
   openPdf.href = url;
   if (navigator.pdfViewerEnabled === false) {
-    openPdf.hidden = true;
+    openPdf.removeAttribute('target');
+    openPdf.download = filename;
+    openPdf.textContent = 'Download / Open PDF';
     errorInfo.hidden = false;
-    errorInfo.textContent = 'This browser cannot display PDFs inside SchoolHub. Save the PDF to inspect it before publishing or emailing.';
-  } else {
-    let openingPdf = false;
-    openPdf.addEventListener('click', event => {
-      event.preventDefault();
-      if (openingPdf) return;
-      openingPdf = true;
-      const freshUrl = reportContext?.pdfBlob ? URL.createObjectURL(reportContext.pdfBlob) : url;
-      const opened = window.open(freshUrl, '_blank');
-      if (freshUrl !== url) setTimeout(() => URL.revokeObjectURL(freshUrl), opened ? 600000 : 0);
-      if (opened) opened.opener = null;
-      else {
-        errorInfo.hidden = false;
-        errorInfo.textContent = 'Your browser blocked the PDF window. Use the embedded preview or Save PDF before approving this report.';
-      }
-      setTimeout(() => { openingPdf = false; }, 1000);
-    });
+    errorInfo.textContent = 'This browser does not have an embedded PDF viewer. Download the original PDF to inspect or print it.';
   }
+  let imagePreview = null;
   if (requiresReportReview) {
     const savedRecipient = String(reportContext.parentEmail || '').trim().toLowerCase();
     const review = overlay.querySelector('[data-report-review]');
@@ -11571,8 +11511,9 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     overlay.querySelector('[data-report-scale-note]').textContent = scale.note;
     overlay.querySelector('[data-report-recipient]').textContent = savedRecipient || 'Not saved. Add Parent/Guardian Email in Students.';
     const inlinePdf = overlay.querySelector('[data-report-pdf]');
-    if (navigator.pdfViewerEnabled === false) inlinePdf.hidden = true;
-    else { inlinePdf.src = `${url}#toolbar=0&navpanes=0`; inlinePdf.addEventListener('error', () => { errorInfo.hidden = false; errorInfo.textContent = 'PDF preview could not open here. Save the PDF and inspect it before publishing or emailing.'; }); }
+    if (typeof window !== 'undefined' && window.SchoolHubPdfPreview && reportContext.pdfBlob) {
+      imagePreview = window.SchoolHubPdfPreview.mount(reportContext.pdfBlob, inlinePdf);
+    } else inlinePdf.textContent = 'The image preview is unavailable. Save the original PDF to inspect it.';
     publishButton.disabled = true;
     shareButton.disabled = true;
     reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; shareButton.disabled = !reviewed.checked; });
@@ -11709,6 +11650,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
   }
   const previousFocus = document.activeElement;
   const close = () => {
+    imagePreview?.destroy();
     overlay.remove();
     if (preparedReportUrl === url) preparedReportUrl = null;
     setTimeout(() => URL.revokeObjectURL(url), 600000);
