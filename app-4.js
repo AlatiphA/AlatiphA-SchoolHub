@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.232';
+const APP_VERSION = '40.1.233';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -10803,6 +10803,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   const type = {cardTitle:9, cardLabel:9, cardValue:9, tableHeader:9,
     tableSubhead:8, tableBody:9.5, panelTitle:9, panelLabel:8.5,
     panelValue:9, legendTitle:7, legendBody:5.8, note:9, footer:8};
+  const infoLabelW = 37;
 
   const setFill = c => doc.setFillColor(c[0], c[1], c[2]);
   const setText = c => doc.setTextColor(c[0], c[1], c[2]);
@@ -10875,7 +10876,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
 
   // Reusable compact two-column card. Values are constrained to the card so
   // long IDs, class names and totals can never spill outside the container.
-  const cardY = 52, cardH = 44, gap = 4, cardW = (contentW - gap) / 2;
+  const cardY = 52, cardH = 40, gap = 4, cardW = (contentW - gap) / 2;
   function card(x, title, rows, width = cardW) {
     setFill(WHITE); doc.roundedRect(x, cardY, width, cardH, 2.5, 2.5, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(x, cardY, width, cardH, theme.cardRadius, theme.cardRadius, 'S'); }
@@ -10883,7 +10884,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     doc.rect(x, cardY + 5.5, width, 2.5, 'F');
     setText(WHITE); doc.setFont('helvetica', 'bold'); doc.setFontSize(type.cardTitle); doc.text(title, x + 4, cardY + 5.5);
 
-    const labelW = 42;
+    const labelW = 31;
     const valueX = x + 4 + labelW;
     const valueW = width - labelW - 8;
     let yy = cardY + 14;
@@ -10894,7 +10895,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
       const lines = doc.splitTextToSize(safe(r[1]), valueW);
       const wrapped = index === 0 || r[0] === 'Class:' ? lines.slice(0, 2) : lines.slice(0, 1);
       doc.text(wrapped, valueX, yy);
-      yy += wrapped.length > 1 ? 10 : 7;
+      yy += wrapped.length > 1 ? 9 : 6.5;
     });
   }
 
@@ -10923,7 +10924,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   const colW = baseColW.map(w => w * tableScale);
   const colX = [left];
   colW.forEach(w => colX.push(colX[colX.length - 1] + w));
-  const headerH = simple ? 11 : 15;
+  const headerH = simple ? 10 : 13.5;
   // Reserve a readable parent note above the footer when results are incomplete.
   const observations = result.earlyYears && studentRemarks.observations && typeof studentRemarks.observations === 'object'
     ? ['Communication', 'Participation', 'Independence'].map(label => [label, String(studentRemarks.observations[label.toLowerCase()] || '').trim().slice(0, 160)]).filter(([, value]) => value)
@@ -10934,7 +10935,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   ];
   doc.setFont('helvetica', 'normal'); doc.setFontSize(type.panelValue);
   const teacherComment = String(studentRemarks.comment || '').trim();
-  const commentNeedsNote = teacherComment && doc.splitTextToSize(teacherComment, (contentW - 4) / 2 - 60).length > 2;
+  const commentNeedsNote = teacherComment && doc.splitTextToSize(teacherComment, (contentW - 4) / 2 - infoLabelW - 8).length > 2;
   if (commentNeedsNote) parentNotes.push(`Teacher's comment: ${teacherComment}`);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(type.note);
   const parentNoteLines = parentNotes.flatMap(note => doc.splitTextToSize(note, contentW - 8));
@@ -10946,9 +10947,9 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     headers.forEach((h, i) => {
       const cx = colX[i] + colW[i] / 2;
       if (Array.isArray(h)) {
-        doc.text(h[0], cx, top + 5.5, { align: 'center' });
-        doc.setFontSize(type.tableSubhead); doc.text(h[1], cx, top + 11.5, { align: 'center' }); doc.setFontSize(type.tableHeader);
-      } else doc.text(h, cx, top + (simple ? 7 : 9), { align: 'center' });
+        doc.text(h[0], cx, top + 5, { align: 'center' });
+        doc.setFontSize(type.tableSubhead); doc.text(h[1], cx, top + 10.5, { align: 'center' }); doc.setFontSize(type.tableHeader);
+      } else doc.text(h, cx, top + (simple ? 6.5 : 8), { align: 'center' });
     });
   };
   drawSubjectHeader(tableY);
@@ -10967,7 +10968,8 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     const nameLines = doc.splitTextToSize(safe(values[0]), colW[0] - 5);
     const remarkIndex = values.length - 1;
     const remarkLines = doc.splitTextToSize(safe(values[remarkIndex]), colW[remarkIndex] - 5);
-    const rowH = Math.max(10, 5 + Math.max(nameLines.length, remarkLines.length) * 4);
+    const lineStep = 3.7;
+    const rowH = Math.max(8, 3.2 + Math.max(nameLines.length, remarkLines.length) * lineStep);
     if (y + rowH > tableBottom) {
       drawReportFooter(); doc.addPage();
       setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
@@ -10983,11 +10985,11 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     values.forEach((v, i) => {
       const center = centerCols.includes(i);
       if (i === (simple ? 2 : 4) && weak) setText(RED);
-      if (center) doc.text(safe(v), colX[i] + colW[i] / 2, y + rowH / 2 + 1.5, { align: 'center' });
+      if (center) doc.text(safe(v), colX[i] + colW[i] / 2, y + rowH / 2 + 1.2, { align: 'center' });
       else {
-        const max = colW[i] - 5;
-        const lines = doc.splitTextToSize(safe(v), max);
-        doc.text(lines, colX[i] + 2.5, y + 4.5);
+        const lines = i === 0 ? nameLines : remarkLines;
+        const firstBaseline = y + (rowH - (lines.length - 1) * lineStep) / 2 + 1.2;
+        lines.forEach((line, lineIndex) => doc.text(line, colX[i] + 2.5, firstBaseline + lineIndex * lineStep));
       }
       setText(TEXT);
     });
@@ -11012,7 +11014,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     setFill(PRIMARY); doc.roundedRect(x, infoY, infoW, 8, 2.5, 2.5, 'F'); doc.rect(x, infoY + 5.5, infoW, 2.5, 'F');
     setText(WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(type.panelTitle); doc.text(title, x + 4, infoY + 5.5);
 
-    const labelW = 52;
+    const labelW = infoLabelW;
     const valueX = x + 4 + labelW;
     const valueW = infoW - labelW - 8;
     let yy = infoY + 14;
