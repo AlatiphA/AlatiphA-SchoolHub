@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.233';
+const APP_VERSION = '40.1.234';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -9682,7 +9682,7 @@ async function reviewPublishedReportBeforeEmail(result, settings, row) {
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'publishedReportReviewTitle');
-    overlay.innerHTML = `<div class="about-box"><h2 id="publishedReportReviewTitle">Review published report</h2><p><strong>${escapeHtml(result.student.name)}</strong> · ${escapeHtml(data.term || '')} ${escapeHtml(data.year || '')}</p><p><strong>Grade scale in current setup:</strong> ${escapeHtml(scale.title)}</p><p class="hint">Check the grade legend inside the published PDF. It may reflect an earlier setup.</p><p><strong>Parent email recipient:</strong> ${escapeHtml(recipient)}</p><iframe title="Published report PDF preview" src="${url}"></iframe><p class="hint">If the PDF is blank here, open it in a new tab before sending.</p><a href="${url}" target="_blank" rel="noopener" class="btn-secondary">Open PDF</a><label class="report-review-check"><input type="checkbox" data-published-reviewed> I checked this PDF, scale and recipient.</label><div class="prepared-report-actions"><button type="button" class="btn-primary" data-published-send disabled>Send this PDF by email</button><button type="button" class="btn-text" data-published-cancel>Cancel</button></div></div>`;
+    overlay.innerHTML = `<div class="about-box"><h2 id="publishedReportReviewTitle">Review published report</h2><p><strong>${escapeHtml(result.student.name)}</strong> · ${escapeHtml(data.term || '')} ${escapeHtml(data.year || '')}</p><p><strong>Grade scale in current setup:</strong> ${escapeHtml(scale.title)}</p><p class="hint">Check the grade legend inside the published PDF. It may reflect an earlier setup.</p><p><strong>Parent email recipient:</strong> ${escapeHtml(recipient)}</p><iframe title="Published report PDF preview" src="${url}#toolbar=0&amp;navpanes=0"></iframe><p class="hint">If the PDF is blank here, open it in a new tab before sending.</p><a href="${url}" target="_blank" rel="noopener" class="btn-secondary">Open PDF</a><label class="report-review-check"><input type="checkbox" data-published-reviewed> I checked this PDF, scale and recipient.</label><div class="prepared-report-actions"><button type="button" class="btn-primary" data-published-send disabled>Send this PDF by email</button><button type="button" class="btn-text" data-published-cancel>Cancel</button></div></div>`;
     const finish = approved => { overlay.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); resolve(approved); };
     const reviewed = overlay.querySelector('[data-published-reviewed]');
     const send = overlay.querySelector('[data-published-send]');
@@ -10876,7 +10876,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
 
   // Reusable compact two-column card. Values are constrained to the card so
   // long IDs, class names and totals can never spill outside the container.
-  const cardY = 52, cardH = 40, gap = 4, cardW = (contentW - gap) / 2;
+  const cardY = 52, cardH = 38, gap = 4, cardW = (contentW - gap) / 2;
   function card(x, title, rows, width = cardW) {
     setFill(WHITE); doc.roundedRect(x, cardY, width, cardH, 2.5, 2.5, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(x, cardY, width, cardH, theme.cardRadius, theme.cardRadius, 'S'); }
@@ -10955,7 +10955,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   drawSubjectHeader(tableY);
   // Let subject rows use the page. Move the summary together to a continuation
   // page when it will not fit, instead of leaving a large blank area on each page.
-  const infoH = 46, legendH = theme.legendH;
+  const infoH = 42, legendH = theme.legendH, signatureH = 18, summaryGap = 3;
   const tableBottom = pageHeight - theme.footerH - 8;
   let y = tableY + headerH;
   result.entries.forEach((en, idx) => {
@@ -10969,7 +10969,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     const remarkIndex = values.length - 1;
     const remarkLines = doc.splitTextToSize(safe(values[remarkIndex]), colW[remarkIndex] - 5);
     const lineStep = 3.7;
-    const rowH = Math.max(8, 3.2 + Math.max(nameLines.length, remarkLines.length) * lineStep);
+    const rowH = Math.max(7.5, 2.8 + Math.max(nameLines.length, remarkLines.length) * lineStep);
     if (y + rowH > tableBottom) {
       drawReportFooter(); doc.addPage();
       setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
@@ -10996,7 +10996,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     y += rowH;
   });
 
-  const summaryH = 5 + infoH + 5 + theme.signatureH + 5 + legendH;
+  const summaryH = summaryGap + infoH + summaryGap + signatureH + summaryGap + legendH;
   if (y + summaryH > pageHeight - theme.footerH - 4) {
     drawReportFooter(); doc.addPage();
     setFill(PAPER); doc.rect(0, 0, pageWidth, pageHeight, 'F');
@@ -11006,7 +11006,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   }
   // School Information and Learner Profile use a fixed label/value grid.
   // This prevents long labels or values from crossing the panel boundary.
-  y += 5;
+  y += summaryGap;
   const infoY = y, infoGap = 4, infoW = (contentW - infoGap) / 2;
   function infoPanel(x, title, rows) {
     setFill(WHITE); doc.roundedRect(x, infoY, infoW, infoH, theme.cardRadius, theme.cardRadius, 'F');
@@ -11017,13 +11017,13 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     const labelW = infoLabelW;
     const valueX = x + 4 + labelW;
     const valueW = infoW - labelW - 8;
-    let yy = infoY + 14;
+    let yy = infoY + 13;
     rows.forEach(r => {
       doc.setFont('helvetica','bold'); doc.setFontSize(type.panelLabel); setText(PRIMARY_DARK); doc.text(r[0], x + 4, yy);
       doc.setFont('helvetica','normal'); doc.setFontSize(type.panelValue); setText(TEXT);
       const lines = doc.splitTextToSize(safe(r[1]), valueW);
       doc.text(r[0] === "Teacher's Comment:" ? lines.slice(0, 2) : lines.slice(0, 1), valueX, yy);
-      yy += 7;
+      yy += 6;
     });
   }
 
@@ -11046,7 +11046,7 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
     ['Interest:', studentRemarks.interest || '-'],
     ["Teacher's Comment:", commentNeedsNote ? 'See full comment below' : studentRemarks.comment || '-']
   ]);
-  y = infoY + infoH + 5;
+  y = infoY + infoH + summaryGap;
 
   // Three equal-width signature/date cards, arranged symmetrically:
   // Class Teacher | Date of Issue | Head Teacher.
@@ -11054,31 +11054,31 @@ function drawReportPage(doc, result, settings, positions, numOnRoll, classInfo, 
   // have white backgrounds, while the Head Teacher card sits on the right.
   const sig = getStaffSignatures(classInfo, settings, resolvedAssets);
   const sigGap = 5, sigW = (contentW - (sigGap * 2)) / 3;
-  const sigY = y, sigH = theme.signatureH;
+  const sigY = y, sigH = signatureH;
   function signatureBox(x, title, image) {
     setFill(WHITE); doc.roundedRect(x, sigY, sigW, sigH, theme.cardRadius, theme.cardRadius, 'F');
     if (!BORDERLESS) { setDraw(RULE); doc.setLineWidth(0.25); doc.roundedRect(x, sigY, sigW, sigH, theme.cardRadius, theme.cardRadius, 'S'); }
     if (image) {
-      try { doc.addImage(image, 'PNG', x + sigW/2 - 18, sigY + 2, 36, 11); }
-      catch (e) { try { doc.addImage(image, 'JPEG', x + sigW/2 - 18, sigY + 2, 36, 11); } catch (e2) {} }
+      try { doc.addImage(image, 'PNG', x + sigW/2 - 18, sigY + 1, 36, 9); }
+      catch (e) { try { doc.addImage(image, 'JPEG', x + sigW/2 - 18, sigY + 1, 36, 9); } catch (e2) {} }
     }
-    setDraw(PRIMARY); doc.setLineWidth(0.35); doc.line(x + 12, sigY + 13.5, x + sigW - 12, sigY + 13.5);
-    setText(PRIMARY_DARK); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text(title, x + sigW/2, sigY + 18.5, {align:'center'});
+    setDraw(PRIMARY); doc.setLineWidth(0.35); doc.line(x + 12, sigY + 11.8, x + sigW - 12, sigY + 11.8);
+    setText(PRIMARY_DARK); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text(title, x + sigW/2, sigY + 16.5, {align:'center'});
   }
   signatureBox(left, 'CLASS TEACHER', sig.classTeacherSignature);
 
   const dateX = left + sigW + sigGap;
   setFill(WHITE); doc.roundedRect(dateX, sigY, sigW, sigH, theme.cardRadius, theme.cardRadius, 'F');
   if (BORDERLESS) { setFill(PALE_GREEN); doc.rect(dateX, sigY, sigW, 1, 'F'); } else { setDraw(GOLD); doc.setLineWidth(0.5); doc.roundedRect(dateX, sigY, sigW, sigH, theme.cardRadius, theme.cardRadius, 'S'); }
-  setText(PRIMARY_DARK); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text('DATE OF ISSUE', dateX + sigW/2, sigY + 8, {align:'center'});
-  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.text(new Date().toLocaleDateString(), dateX + sigW/2, sigY + 14.5, {align:'center'});
-  setText(GOLD); doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.text('SchoolHub', dateX + sigW/2, sigY + 19, {align:'center'});
+  setText(PRIMARY_DARK); doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.text('DATE OF ISSUE', dateX + sigW/2, sigY + 7, {align:'center'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.text(new Date().toLocaleDateString(), dateX + sigW/2, sigY + 12.5, {align:'center'});
+  setText(GOLD); doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.text('SchoolHub', dateX + sigW/2, sigY + 17, {align:'center'});
 
   signatureBox(dateX + sigW + sigGap, 'HEAD TEACHER', sig.headTeacherSignature);
 
   // Two-line grading and remarks guides, deliberately compact so each fits
   // completely inside its container.
-  y = sigY + sigH + 5;
+  y = sigY + sigH + summaryGap;
   const legendGap = 4, legendW = (contentW - legendGap) / 2;
   function legendBox(x, title, lines) {
     setFill(WHITE); doc.roundedRect(x, y, legendW, legendH, theme.cardRadius, theme.cardRadius, 'F');
@@ -11567,7 +11567,7 @@ function showPreparedReport(url, filename, autoDownload = true, deliveryOptions 
     overlay.querySelector('[data-report-recipient]').textContent = savedRecipient || 'Not saved. Add Parent/Guardian Email in Students.';
     const inlinePdf = overlay.querySelector('[data-report-pdf]');
     if (navigator.pdfViewerEnabled === false) inlinePdf.hidden = true;
-    else { inlinePdf.src = url; inlinePdf.addEventListener('error', () => { errorInfo.hidden = false; errorInfo.textContent = 'PDF preview could not open here. Save the PDF and inspect it before publishing or emailing.'; }); }
+    else { inlinePdf.src = `${url}#toolbar=0&navpanes=0`; inlinePdf.addEventListener('error', () => { errorInfo.hidden = false; errorInfo.textContent = 'PDF preview could not open here. Save the PDF and inspect it before publishing or emailing.'; }); }
     publishButton.disabled = true;
     shareButton.disabled = true;
     reviewed.addEventListener('change', () => { if (publishButton.textContent !== 'Published') publishButton.disabled = !reviewed.checked; emailButton.disabled = !reviewed.checked; shareButton.disabled = !reviewed.checked; });

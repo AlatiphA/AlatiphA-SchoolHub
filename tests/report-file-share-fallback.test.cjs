@@ -86,7 +86,7 @@ test('Head Teacher reviews the exact PDF, grade scale and parent recipient befor
     term: 'Term 1', year: '2026/2027', parentEmail: 'parent@example.com',
     earlyYears: true, classWeight: 50, pdfBlob: { arrayBuffer: async () => new ArrayBuffer(0) }
   });
-  assert.equal(f.nodes.get('[data-report-pdf]').src, 'blob:report');
+  assert.equal(f.nodes.get('[data-report-pdf]').src, 'blob:report#toolbar=0&navpanes=0');
   assert.match(f.nodes.get('[data-report-scale]').textContent, /Nursery\/KG/);
   assert.match(f.nodes.get('[data-report-scale-bands]').textContent, /Excellent/);
   assert.equal(f.nodes.get('[data-report-recipient]').textContent, 'parent@example.com');

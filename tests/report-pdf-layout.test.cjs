@@ -59,3 +59,25 @@ test('long report notes continue before the footer instead of crossing a page bo
   assert.equal(rendered.filter(item=>item.value.startsWith('Missing assessment detail')).length,90);
   assert.ok(rendered.filter(item=>item.value.startsWith('Missing assessment detail')).every(item=>item.y<=286), 'report note text should remain above the footer');
 });
+
+test('eight subjects and a complete report summary fit one A4 page in every theme',()=>{
+  const context={calculateTimesOpen:()=>40,reportPupilAttendance:()=>35,getStaffSignatures:()=>({}),
+    reportCompletenessNotes:()=>[],gradingWeights:()=>({class:50,exam:50}),ordinal:n=>String(n),WAEC_STYLE_BANDS:[]};
+  vm.createContext(context);vm.runInContext(themeSource,context);
+  const themes=vm.runInContext('REPORT_THEMES',context);
+  context.getReportTheme=settings=>themes[settings.reportTheme];
+  vm.runInContext(drawSource,context);
+  for(const themeId of Object.keys(themes)){
+    let page=1,fontSize=7;
+    const doc=new Proxy({internal:{pageSize:{getWidth:()=>210,getHeight:()=>297}},
+      setFontSize:size=>{fontSize=size;},getFontSize:()=>fontSize,
+      getTextWidth:value=>String(value).length*fontSize*.16,
+      splitTextToSize:(value,width)=>{const limit=Math.max(8,Math.floor(width/(fontSize*.16)));return String(value).match(new RegExp(`.{1,${limit}}`,'g'))||[''];},
+      addPage:()=>{page++;}}, {get:(target,key)=>key in target?target[key]:()=>{}});
+    const entries=Array.from({length:8},(_,index)=>({subject:{id:String(index),name:index===3?'Creative Arts and Design With a Long Subject Name':`Subject ${index+1}`},classScaled:25,examScaled:58,total:83,grade:1,remark:index===3?'Shows strong curiosity and thoughtful independent work':'Highly Proficient'}));
+    context.drawReportPage(doc,{student:{id:'sample',name:'A Very Long Synthetic Learner Name For Layout Review'},entries,totalSum:664,aggregate:6},
+      {schoolName:'Sample School',currentTerm:'Term 1',currentYear:'2026/2027',reportLayout:'standard',reportTheme:themeId}, {},35,{name:'Junior High School Three'},
+      {comment:'Participates with confidence and should continue developing independent reading skills.'},{});
+    assert.equal(page,1,`${themeId} should keep eight subjects and the summary on one page`);
+  }
+});
