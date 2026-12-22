@@ -23,16 +23,18 @@ test('every report theme keeps long learner details and eighteen subject rows on
       setFontSize:size=>{fontSize=size;},getFontSize:()=>fontSize,
       getTextWidth:value=>String(value).length*fontSize*.16,
       splitTextToSize:(value,width)=>{const text=String(value),limit=Math.max(8,Math.floor(width/(fontSize*.16)));return text.match(new RegExp(`.{1,${limit}}`,'g'))||[''];},
-      text:(value,_x,y)=>rendered.push({value:Array.isArray(value)?value.join(' '):String(value),y,page}),
+      text:(value,_x,y)=>rendered.push({value:Array.isArray(value)?value.join(' '):String(value),y,page,fontSize}),
       addPage:()=>{page++;}
     },{get:(target,key)=>key in target?target[key]:()=>{}});
     const entries=Array.from({length:18},(_,index)=>({subject:{id:String(index),name:`Subject ${index+1} with a long descriptive name`},
       classScaled:24,examScaled:62,total:86,grade:1,remark:'Highly Proficient'}));
     const result={student:{id:'long',name:'A Very Long Learner Name That Needs Wrapping',admissionId:'ADMISSION-000001'},entries,totalSum:1548,aggregate:6};
-    context.drawReportPage(doc,result,{schoolName:'A School With A Long Name That Needs Wrapping',currentTerm:'Term 1',currentYear:'2026/2027',reportLayout:'standard',reportTheme:themeId}, {},18,{name:'Junior High School Three With A Long Name'}, {}, {});
+    context.drawReportPage(doc,result,{schoolName:'A School With A Long Name That Needs Wrapping',currentTerm:'Term 1',currentYear:'2026/2027',reportLayout:'standard',reportTheme:themeId}, {},18,{name:'Junior High School Three With A Long Name'}, {comment:'Participates with confidence and should continue developing independent reading skills.'}, {});
     assert.ok(page>=2,`${themeId} should continue long tables on another page`);
     assert.ok(rendered.every(item=>item.y<=297),`${themeId} has text beyond a page`);
     for(let index=0;index<18;index++)assert.ok(rendered.some(item=>item.value.includes(`Subject ${index+1} with a long`)),`${themeId} omitted subject ${index+1}`);
+    assert.ok(rendered.filter(item=>/^Subject \d+ with a long/.test(item.value)).every(item=>item.fontSize>=9.5),`${themeId} has undersized subject text`);
+    assert.ok(rendered.some(item=>item.value.includes('independent reading skills')),`${themeId} omitted the full teacher comment`);
   }
 });
 
