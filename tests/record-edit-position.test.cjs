@@ -87,3 +87,95 @@ test('failed staff persistence keeps the edit form and allows retry', () => {
   assert.equal(context.savingStaffId, null);
   assert.match(validation.textContent, /could not save/i);
 });
+
+test('signature upload keeps the Staff edit form and does not rebuild the list twice', async () => {
+  const handler = source.slice(source.indexOf("  list.querySelectorAll('.edit-staff-signature-input')"), source.indexOf("  list.querySelectorAll('.save-staff')"));
+  const staff = [{ id: 'staff-a', name: 'Staff member', signature: '', signatureStoragePath: '' }];
+  const events = [], form = { value: 'Unsaved staff details' };
+  const row = { querySelector: selector => selector === '.remove-staff-signature' ? null : form };
+  const input = {
+    files: [{ name: 'signature.png' }], dataset: { staff: 'staff-a' }, disabled: false,
+    closest: () => row,
+    addEventListener: (_event, callback) => { input.change = callback; }
+  };
+  const context = {
+    list: { querySelectorAll: selector => selector === '.edit-staff-signature-input' ? [input] : [] },
+    DB: { get: () => staff, set: () => events.push('saved') }, KEYS: { staff: 'staff' },
+    schoolAssetPath: () => 'school/signature', imageCacheKey: () => 'staff:staff-a',
+    fileToDataUrl: async () => 'data:image/png;base64,PHOTO', isDataImage: () => true,
+    cacheLocalImageWithMeta: async () => {}, uploadSchoolAsset: async () => 'https://example.org/signature',
+    persistStaffSignature: async () => {}, upsertImageManifest: async () => {}, removeStoragePath: async () => {},
+    FIREBASE_ENABLED: true, currentSchoolId: 'school-1',
+    updateStaffSignaturePreview: () => events.push('updated preview'),
+    staffSignatureStatus: (_row, message) => events.push(message),
+    auditAction: () => events.push('audit'), bindStaffSignatureRemoval() {},
+    renderStaff: () => events.push('render'), console: { warn() {} }
+  };
+  vm.createContext(context);
+  vm.runInContext(handler, context);
+  const upload = input.change({ target: input });
+  await input.change({ target: input });
+  await upload;
+  assert.equal(form.value, 'Unsaved staff details');
+  assert.equal(staff[0].signature, 'data:image/png;base64,PHOTO');
+  assert.equal(staff[0].signatureStoragePath, 'school/signature');
+  assert.equal(input.disabled, false);
+  assert.equal(events.filter(event => event === 'saved').length, 2);
+  assert.equal(events.filter(event => event === 'audit').length, 1);
+  assert.equal(events.filter(event => event === 'render').length, 0);
+  assert.match(events.at(-1), /Check Sync Center/);
+});
+
+test('removing a staff signature updates only its preview and keeps the edit form', async () => {
+  const helpers = source.slice(source.indexOf('function updateStaffSignaturePreview('), source.indexOf('const STAFF_FIELDS ='));
+  const events = [];
+  const staff = [{ id: 'staff-a', name: 'Staff member', signature: 'data:image/png;base64,OLD', signatureStoragePath: 'old/path' }];
+  const image = { remove: () => events.push('removed image') };
+  const button = {
+    dataset: { id: 'staff-a' }, disabled: false,
+    closest: () => row, remove: () => events.push('removed button'),
+    addEventListener: (_event, callback) => { button.click = callback; }
+  };
+  const controls = { querySelector: selector => selector === '.staff-signature-preview' ? image : selector === '.remove-staff-signature' ? button : null };
+  const status = { textContent: '' };
+  const row = { querySelector: selector => selector === '.staff-signature-controls' ? controls : selector === '.staff-signature-status' ? status : null,
+    editValue: 'Keep unsaved details' };
+  const context = {
+    canManageStaffWorkspace: () => true, DB: { get: () => staff, set: () => events.push('saved') }, KEYS: { staff: 'staff' },
+    FIREBASE_ENABLED: true, currentSchoolId: 'school-1',
+    removeCachedLocalImage: () => {}, imageCacheKey: () => 'staff:staff-a',
+    removeStoragePath: async () => {}, removeStorageFile: async () => {}, persistStaffSignature: async () => {}, removeImageManifest: async () => {},
+    auditAction: () => events.push('audit'), renderStaff: () => events.push('render'), console: { warn() {} }
+  };
+  vm.createContext(context);
+  vm.runInContext(helpers, context);
+  context.bindStaffSignatureRemoval(button);
+  await button.click();
+  assert.equal(staff[0].signature, '');
+  assert.equal(staff[0].signatureStoragePath, '');
+  assert.equal(row.editValue, 'Keep unsaved details');
+  assert.deepEqual(events, ['saved', 'removed image', 'removed button', 'audit']);
+  assert.match(status.textContent, /Check Sync Center/);
+});
+
+test('successful Staff dialog save closes the editor and refreshes only its list row', () => {
+  const dialogSource = fs.readFileSync('record-edit-dialogs.js', 'utf8');
+  const finish = dialogSource.slice(dialogSource.indexOf(' function finishStaffSave('), dialogSource.indexOf(' function mount(', dialogSource.indexOf(' function finishStaffSave(')));
+  const events = [];
+  const row = { dataset: { recordId: 'staff-a' }, focus: () => events.push('focus row') };
+  const list = { querySelectorAll: () => [row] };
+  const context = {
+    active: { kind: 'staff', id: 'staff-a' },
+    detach: () => { events.push('close dialog'); return {}; },
+    document: { getElementById: () => list },
+    staffListDisplayHtml: staff => `<strong>${staff.name}</strong>`,
+    bindStaffDisplayActions: () => events.push('bind row'),
+    restoreFocus: () => events.push('restore focus'),
+    renderStaff: () => events.push('render')
+  };
+  vm.createContext(context);
+  vm.runInContext(finish, context);
+  assert.equal(context.finishStaffSave('staff-a', { name: 'Updated name' }), true);
+  assert.equal(row.innerHTML, '<strong>Updated name</strong>');
+  assert.deepEqual(events, ['close dialog', 'bind row', 'focus row']);
+});

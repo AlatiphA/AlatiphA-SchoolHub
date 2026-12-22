@@ -29,6 +29,15 @@
   const remove=row.querySelector(student?'.remove-student-photo':'.remove-staff-signature');if(remove)remove.hidden=!value;
  }
  function refreshList(kind){const c=config[kind],id=c.get();c.set(null);try{const result=c.render();if(active?.kind===kind)refreshPreview(active);return result;}finally{c.set(id);}}
+ function finishStaffSave(id,updated){
+  if(active?.kind!=='staff'||active.id!==id)return false;
+  const completed=detach(false,false);
+  const list=document.getElementById('staffList');
+  const row=[...(list?.querySelectorAll('li[data-record-id]')||[])].find(item=>item.dataset.recordId===String(id));
+  if(row){row.innerHTML=staffListDisplayHtml(updated,true);bindStaffDisplayActions(row);row.tabIndex=-1;row.focus({preventScroll:true});}
+  else restoreFocus(completed);
+  return true;
+ }
  function mount(kind,id){
   const c=config[kind],row=document.querySelector('#'+c.list+' .save-'+kind+'[data-id="'+CSS.escape(id)+'"]')?.closest('li'),r=record(kind,id);
   if(!row||!permitted(kind,r)){c.set(null);return;}
@@ -70,5 +79,5 @@
  function addDetailsEdit(kind,id){const button=document.getElementById(kind+'DetailsEditBtn');if(!button)return;const allowed=permitted(kind,record(kind,id));button.hidden=!allowed;button.onclick=()=>{if(!permitted(kind,record(kind,id)))return;document.getElementById(kind+'DetailsDialog').classList.add('hidden');open(kind,id);};}
  const originalStaffView=showStaffDetails;showStaffDetails=function(id){const result=originalStaffView(id);addDetailsEdit('staff',id);return result;};
  const originalStudentView=showStudentDetails;showStudentDetails=async function(id){const token=context();await originalStudentView(id);if(token!==context()||!permitted('student',record('student',id))){document.getElementById('studentDetailsDialog')?.classList.add('hidden');return;}addDetailsEdit('student',id);};
- window.SchoolHubRecordEditors={open,close:()=>{if(active){const kind=active.kind;detach();config[kind].render();}},check:()=>{if(active&&!valid(active)){const kind=active.kind;detach();config[kind].render();}}};
+ window.SchoolHubRecordEditors={open,finishStaffSave,close:()=>{if(active){const kind=active.kind;detach();config[kind].render();}},check:()=>{if(active&&!valid(active)){const kind=active.kind;detach();config[kind].render();}}};
 })();

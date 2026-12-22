@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.236';
+const APP_VERSION = '40.1.237';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5752,6 +5752,63 @@ function bindStaffDisplayActions(row) {
   row.querySelector('.del-staff')?.addEventListener('click', btn => deleteRecordsV40('staff', [String(btn.currentTarget.dataset.id)]));
 }
 
+function updateStaffSignaturePreview(row, staff) {
+  const controls = row?.querySelector('.staff-signature-controls');
+  if (!controls) return;
+  let image = controls.querySelector('.staff-signature-preview');
+  let remove = controls.querySelector('.remove-staff-signature');
+  if (staff.signature) {
+    if (!image) { image = document.createElement('img'); image.className = 'staff-signature-preview'; image.alt = ''; controls.prepend(image); }
+    image.src = staff.signature;
+    if (!remove) {
+      remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'btn-text remove-staff-signature';
+      remove.textContent = 'Remove signature'; remove.dataset.id = staff.id;
+      image.after(remove);
+      bindStaffSignatureRemoval(remove);
+    }
+    remove.disabled = !!controls.querySelector('.edit-staff-signature-input')?.disabled;
+  } else { image?.remove(); remove?.remove(); }
+}
+
+function staffSignatureStatus(row, message) {
+  const status = row?.querySelector('.staff-signature-status');
+  if (status) status.textContent = message;
+}
+
+function bindStaffSignatureRemoval(button) {
+  button.addEventListener('click', async () => {
+    if (!canManageStaffWorkspace() || button.disabled) return;
+    const row = button.closest('li');
+    const signatureInput = row?.querySelector('.edit-staff-signature-input');
+    if (signatureInput?.disabled) return;
+    const staffList = DB.get(KEYS.staff, []);
+    const staff = staffList.find(item => item.id === button.dataset.id);
+    if (!staff) return;
+    const oldUrl = staff.signatureUrl || staff.signature || '';
+    const oldStoragePath = staff.signatureStoragePath || '';
+    button.disabled = true;
+    if (signatureInput) signatureInput.disabled = true;
+    staff.signature = ''; staff.signatureUrl = ''; staff.signatureStoragePath = '';
+    try { DB.set(KEYS.staff, staffList); }
+    catch (error) { button.disabled = false; if (signatureInput) signatureInput.disabled = false; staffSignatureStatus(row, 'Could not remove the signature. Try again.'); return; }
+    removeCachedLocalImage(imageCacheKey('staff', staff.id));
+    updateStaffSignaturePreview(row, staff);
+    staffSignatureStatus(row, 'Signature removed on this device. Waiting for cloud confirmation.');
+    auditAction('update', 'staff-signature', staff.id, `Removed staff signature: ${staff.name || staff.id}`);
+    try {
+      if (!FIREBASE_ENABLED || !currentSchoolId) throw new Error('Cloud backup is unavailable.');
+      await Promise.all([oldStoragePath ? removeStoragePath(oldStoragePath) : removeStorageFile(oldUrl), persistStaffSignature(staff.id, ''), removeImageManifest('staff', staff.id)]);
+      staffSignatureStatus(row, 'Signature file removed. Check Sync Center for staff record confirmation.');
+    } catch (error) {
+      console.warn('Staff signature removal backup pending:', error);
+      staffSignatureStatus(row, 'Signature removed on this device. Cloud confirmation is pending; check Sync Center.');
+    } finally {
+      if (signatureInput) signatureInput.disabled = false;
+    }
+  });
+}
+
 const STAFF_FIELDS = [
   { key: 'sex', label: 'Sex', type: 'select', options: [['M','Male'],['F','Female']] },
   { key: 'dob', label: 'Date of Birth', type: 'date' },
@@ -5861,6 +5918,7 @@ function renderStaff() {
             <input type="file" class="edit-staff-signature-input" accept="image/*" data-staff="${st.id}">
           </label>
           ${imageUploadHelpHtml()}
+          <p class="staff-signature-status" role="status" aria-live="polite"></p>
         </div>
         <p class="edit-staff-validation form-validation" role="alert"></p>
         <div class="edit-actions">
@@ -5913,7 +5971,11 @@ function renderStaff() {
   list.querySelectorAll('.edit-staff-signature-input').forEach(input => {
     input.addEventListener('change', async e => {
       const file = e.target.files[0];
-      if (!file) return;
+      if (!file || input.disabled) return;
+      input.disabled = true;
+      const row = input.closest('li');
+      const existingRemove = row?.querySelector('.remove-staff-signature');
+      if (existingRemove) existingRemove.disabled = true;
       const staffId = input.dataset.staff;
       const assetPath = schoolAssetPath(file, 'signatures', staffId);
       const existingStaff = DB.get(KEYS.staff, []).find(x => x.id === staffId);
@@ -5927,9 +5989,12 @@ function renderStaff() {
         const st = staffList.find(x => x.id === staffId);
         if (!st) throw new Error('Staff record not found.');
         st.signature = dataUrl; st.signatureUrl = ''; st.signatureStoragePath = assetPath;
-        DB.set(KEYS.staff, staffList); renderStaff();
+        DB.set(KEYS.staff, staffList);
+        updateStaffSignaturePreview(row, st);
+        staffSignatureStatus(row, 'Signature saved on this device. Waiting for cloud confirmation.');
         auditAction('update', 'staff-signature', staffId, `Updated staff signature: ${st.name || staffId}`);
         try {
+          if (!FIREBASE_ENABLED || !currentSchoolId) throw new Error('Cloud backup is unavailable.');
           const url = await uploadSchoolAsset(file, 'signatures', staffId);
           const latestStaff = DB.get(KEYS.staff, []); const latest = latestStaff.find(x => x.id === staffId);
           if (latest) { latest.signature = dataUrl; latest.signatureUrl = url || ''; latest.signatureStoragePath = assetPath; }
@@ -5937,24 +6002,17 @@ function renderStaff() {
           await persistStaffSignature(staffId, url || '', assetPath);
           await upsertImageManifest('staff', staffId, { storagePath: assetPath, sourceUrl: url || '', storageUpdatedAt: new Date().toISOString() });
           if (oldStoragePath && oldStoragePath !== assetPath) await removeStoragePath(oldStoragePath);
-          renderStaff();
-        } catch (cloudError) { console.warn('Staff signature cloud backup pending:', cloudError); alert(`Signature saved on this browser. Firebase backup is pending.\n\n${cloudError.message || cloudError}`); }
-      } catch (err) { alert('Could not save the signature locally: ' + (err.message || err)); }
-      finally { input.value = ''; }
+          staffSignatureStatus(row, 'Signature file uploaded. Check Sync Center for staff record confirmation.');
+        } catch (cloudError) { console.warn('Staff signature cloud backup pending:', cloudError); staffSignatureStatus(row, 'Signature saved on this device. Cloud backup is pending; check Sync Center.'); }
+      } catch (err) { staffSignatureStatus(row, 'Could not save the signature locally. Your staff edits are still here; try again.'); }
+      finally {
+        input.value = ''; input.disabled = false;
+        const remove = row?.querySelector('.remove-staff-signature');
+        if (remove) remove.disabled = false;
+      }
     });
   });
-  list.querySelectorAll('.remove-staff-signature').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!canManageStaffWorkspace()) return;
-      const staffList = DB.get(KEYS.staff, []); const st = staffList.find(x => x.id === btn.dataset.id); if (!st) return;
-      const oldUrl = st.signatureUrl || st.signature || '';
-      const oldStoragePath = st.signatureStoragePath || '';
-      st.signature = ''; st.signatureUrl = ''; st.signatureStoragePath = '';
-      removeCachedLocalImage(imageCacheKey('staff', st.id)); DB.set(KEYS.staff, staffList);
-      Promise.all([oldStoragePath ? removeStoragePath(oldStoragePath) : removeStorageFile(oldUrl), persistStaffSignature(st.id, ''), removeImageManifest('staff', st.id)])
-        .then(() => renderStaff()).catch(err => alert('Could not remove the signature: ' + err.message));
-    });
-  });
+  list.querySelectorAll('.remove-staff-signature').forEach(bindStaffSignatureRemoval);
   list.querySelectorAll('.save-staff').forEach(btn => {
     btn.addEventListener('click', () => {
       if (!canManageStaffWorkspace() || savingStaffId) return;
@@ -5988,8 +6046,11 @@ function renderStaff() {
       savingStaffId = null;
       auditAction('update', 'staff', updated.id, `Updated staff: ${updated.name}`);
       editingStaffId = null;
-      li.innerHTML = staffListDisplayHtml(updated, true);
-      bindStaffDisplayActions(li);
+      const completedDialog = typeof window !== 'undefined' && window.SchoolHubRecordEditors?.finishStaffSave?.(updated.id, updated) || false;
+      if (!completedDialog) {
+        li.innerHTML = staffListDisplayHtml(updated, true);
+        bindStaffDisplayActions(li);
+      }
       const tableRow = Array.from(list.querySelectorAll('.staff-details-table tbody tr[data-record-id]')).find(row => row.dataset.recordId === String(updated.id));
       if (tableRow) columns.forEach((field, index) => {
         const cell = tableRow.cells[index];
@@ -5999,8 +6060,10 @@ function renderStaff() {
         renderClasses();
         refreshHeadTeacherSelect();
       }
-      li.tabIndex = -1;
-      li.focus({ preventScroll: true });
+      if (!completedDialog) {
+        li.tabIndex = -1;
+        li.focus({ preventScroll: true });
+      }
     });
   });
   list.querySelectorAll('.del-staff').forEach(btn => {
