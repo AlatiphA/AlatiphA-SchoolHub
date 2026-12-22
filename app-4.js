@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.234';
+const APP_VERSION = '40.1.235';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5653,16 +5653,39 @@ function renderStudentDetailsTable() {
   panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
 }
 
+function printTableDocument(title, bodyHtml, css, onError = 'Unable to open printing.') {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:297mm;height:210mm;border:0';
+  let finished = false;
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(fallback);
+    frame.remove();
+  };
+  const fallback = setTimeout(cleanup, 600000);
+  frame.onload = () => {
+    try {
+      frame.contentWindow.addEventListener('afterprint', cleanup, { once: true });
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    } catch (error) {
+      cleanup();
+      alert(onError);
+    }
+  };
+  frame.onerror = () => { cleanup(); alert(onError); };
+  frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>' + css + '</style></head><body>' + bodyHtml + '</body></html>';
+  document.body.appendChild(frame);
+}
+
 function printDetailsTable(title, columns, records, valueFn, scopeText = '') {
   if (!records.length) { alert('No records to print.'); return; }
-  const frame = document.createElement('iframe');
-  frame.style.cssText='position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0';
   const school = DB.get(KEYS.settings,{}).schoolName || 'School';
   const table = '<table><thead><tr>' + columns.map(c=>'<th>'+escapeHtml(c.label)+'</th>').join('') + '</tr></thead><tbody>' +
     records.map(r=>'<tr>'+columns.map(c=>'<td>'+escapeHtml(String(valueFn(r,c.key)||'—'))+'</td>').join('')+'</tr>').join('') + '</tbody></table>';
-  frame.onload=()=>{frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});try{frame.contentWindow.focus();frame.contentWindow.print();}catch(e){frame.remove();alert('Unable to open printing.');}};
-  frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><title>'+escapeHtml(title)+'</title><style>@page{size:A4 landscape;margin:10mm}body{font:10px Arial;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:0 0 10px}p{margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}</style></head><body><h1>'+escapeHtml(school)+'</h1><h2>'+escapeHtml(title)+'</h2><p>'+records.length+' record(s) · '+escapeHtml(new Date().toLocaleDateString())+(scopeText?' · '+escapeHtml(scopeText):'')+'</p>'+table+'</body></html>';
-  document.body.appendChild(frame);
+  const css='@page{size:A4 landscape;margin:8mm}html,body{margin:0;padding:0}body{font:8pt Arial,sans-serif;color:#111}h1{font-size:14pt;margin:0 0 2mm}h2{font-size:11pt;margin:0 0 2mm}p{margin:0 0 3mm}table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border:1px solid #999;padding:2mm 1.5mm;text-align:left;vertical-align:middle;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}';
+  printTableDocument(title,'<h1>'+escapeHtml(school)+'</h1><h2>'+escapeHtml(title)+'</h2><p>'+records.length+' record(s) · '+escapeHtml(new Date().toLocaleDateString())+(scopeText?' · '+escapeHtml(scopeText):'')+'</p>'+table,css);
 }
 
 function printStudentsDetailsTable() {
@@ -5671,9 +5694,10 @@ function printStudentsDetailsTable() {
   const classes = getAccessibleClasses();
   if (selectedClass !== '__all__' && !classes.some(item => item.id === selectedClass)) { alert('This class is not available to your account.'); return; }
   const className = selectedClass === '__all__' ? 'All accessible classes' : classes.find(item => item.id === selectedClass)?.name || 'Selected class';
-  const students = getAccessibleStudents().filter(item => selectedClass === '__all__' || item.classId === selectedClass).sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
+  const students = currentStudentTableRows().sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
   const cols = STUDENT_TRANSFER_FIELDS.slice(0,-1).concat([{key:'age',label:'Age'},STUDENT_TRANSFER_FIELDS.slice(-1)[0]]);
-  printDetailsTable('Student details · ' + className, cols, students, (st,key)=>key==='age'?calculateStudentAge(st.dob):studentTransferValue(st,key), 'All current learners in ' + className + ', including those outside the screen search and loaded pages');
+  const query = String(document.getElementById('studentSearchInput')?.value || '').trim();
+  printDetailsTable('Student details · ' + className, cols, students, (st,key)=>key==='age'?calculateStudentAge(st.dob):studentTransferValue(st,key), 'All matching learners in ' + className + (query ? ' · Search: ' + query : '') + ' · Includes rows beyond the screen display limit');
 }
 
 /* Replace Staff screen-print behavior with a clean Staff Details table printout. */
@@ -10092,7 +10116,7 @@ function broadsheetRows(data) {
   });
 }
 
-function broadsheetHtml(data) {
+function broadsheetHtml(data, printMode = false) {
   const headers = ['#', 'Learner', 'Student ID', ...data.subjects.map(subject => subject.name), 'Average', 'Aggregate', 'Position', 'Complete'];
   const subjectWidth = data.subjects.length ? 40 / data.subjects.length : 0;
   const columns = `<col style="width:3%"><col style="width:18%"><col style="width:11%">${data.subjects.map(() => `<col style="width:${subjectWidth}%">`).join('')}<col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:5%">`;
@@ -10108,7 +10132,9 @@ function broadsheetHtml(data) {
     return `<td>${escapeHtml(String(value))}</td>`;
   }).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No learners in this class.</td></tr>`;
   const completeCount = data.results.filter(result => data.subjects.length > 0 && result.entries.length === data.subjects.length).length;
-  return `<div class="broadsheet-document" data-subject-count="${data.subjects.length}"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(data.schoolName)}</span><h4>Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)}</p><p class="broadsheet-scheme">${escapeHtml(data.scheme)}</p></div><div class="broadsheet-summary"><span><strong>${rows.length}</strong> learners</span><span><strong>${data.subjects.length}</strong> subjects</span><span><strong>${completeCount}</strong> complete</span></div><div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects"><table class="broadsheet-table"><colgroup>${columns}</colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><p class="hint">Subject scores are totals out of 100. “Missing” means a result is incomplete. Average appears when all subjects are complete; position also requires a valid aggregate.</p></div>`;
+  const table = `<table class="broadsheet-table"><colgroup>${columns}</colgroup><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  const tableContainer = printMode ? table : `<div class="broadsheet-scroll" tabindex="0" aria-label="Class broadsheet; scroll sideways to see all subjects">${table}</div>`;
+  return `<div class="broadsheet-document" data-subject-count="${data.subjects.length}"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(data.schoolName)}</span><h4>Class broadsheet</h4><p>${escapeHtml(data.classInfo?.name || 'Class')} · ${escapeHtml(data.term)} · ${escapeHtml(data.year)}</p><p class="broadsheet-scheme">${escapeHtml(data.scheme)}</p></div><div class="broadsheet-summary"><span><strong>${rows.length}</strong> learners</span><span><strong>${data.subjects.length}</strong> subjects</span><span><strong>${completeCount}</strong> complete</span></div>${tableContainer}<p class="hint">Subject scores are totals out of 100. “Missing” means a result is incomplete. Average appears when all subjects are complete; position also requires a valid aggregate.</p></div>`;
 }
 
 function broadsheetAction(callback) {
@@ -10141,29 +10167,8 @@ document.getElementById('broadsheetExportBtn').addEventListener('click', () => b
 }));
 
 document.getElementById('broadsheetPrintBtn').addEventListener('click', () => broadsheetAction(data => {
-  const host = document.createElement('div');
-  host.className = 'broadsheet-print-host';
-  host.innerHTML = broadsheetHtml(data);
-  // This page rule exists only while the broadsheet is printing. A named
-  // @page on an inner div is ignored by some browsers, which clips wide tables.
-  const pageStyle = document.createElement('style');
-  pageStyle.textContent = '@media print { @page { size: A4 landscape; margin: 10mm; } }';
-  document.head.appendChild(pageStyle);
-  document.body.appendChild(host);
-  document.body.classList.add('broadsheet-print-mode');
-  const cleanup = () => {
-    document.body.classList.remove('broadsheet-print-mode');
-    pageStyle.remove();
-    host.remove();
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  setTimeout(() => {
-    try { window.print(); }
-    catch (error) { cleanup(); alert('Unable to open the print dialog. Please try again.'); }
-    // Allow time to inspect Print Preview and choose Save as PDF.
-    setTimeout(cleanup, 600000);
-  }, 100);
+  const css = '@page{size:A4 landscape;margin:8mm}html,body{margin:0;padding:0}body{font:8pt Arial,sans-serif;color:#111}.broadsheet-heading{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-eyebrow{font-weight:700;text-transform:uppercase}.broadsheet-heading h4{font-size:15pt;margin:1mm 0}.broadsheet-heading p{margin:1mm 0}.broadsheet-summary{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-summary span{display:inline-block;margin:0 3mm}.broadsheet-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:7.5pt}.broadsheet-table th,.broadsheet-table td{border:1px solid #999;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;line-height:1.15}.broadsheet-table thead th{background:#e9eee7}.broadsheet-table thead{display:table-header-group}.broadsheet-table tfoot{display:table-footer-group}.broadsheet-table tr{break-inside:avoid;page-break-inside:avoid}.broadsheet-name{text-align:left!important}.broadsheet-table small{display:block;font-size:6.5pt}.broadsheet-score{font-weight:700}.hint{font-size:7pt;margin:2mm 0 0}';
+  printTableDocument('Class broadsheet', broadsheetHtml(data, true), css, 'Unable to open the broadsheet print dialog.');
 }));
 
 document.getElementById('generateAllBtn').addEventListener('click', event => runReportAction(event.currentTarget, async () => {
