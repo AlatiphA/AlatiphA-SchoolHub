@@ -22,6 +22,8 @@
 #app .communication-share-options[hidden],#app .communication-continue[hidden]{display:none!important;}
 #app .communication-continue{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;text-decoration:none;}
 #app .communication-tags-card dl{margin:0;display:grid;gap:0;}
+#app .communication-tags-card summary{cursor:pointer;color:var(--paper);font-size:18px;font-weight:600;}
+#app .communication-tags-card[open] summary{margin-bottom:14px;}
 #app .communication-tags-card dl>div{display:grid;grid-template-columns:minmax(84px,.65fr) minmax(0,1.35fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--rule);}
 #app .communication-tags-card dl>div:last-child{border-bottom:0;}
 #app .communication-tags-card dt{font-weight:600;color:var(--paper);}
@@ -31,5 +33,5 @@
 #app .communication-editor>label{margin-top:14px;}
 #app .communication-editor textarea{min-height:180px;resize:vertical;}
 #app #communicationStatus,#app #communicationTemplateStatus{min-height:1.5em;margin-bottom:0;}
-@media(max-width:720px){#app .communication-layout{grid-template-columns:1fr;}#app .communication-tags-card{order:2;}}
-@media(max-width:520px){#app .communication-form-grid{grid-template-columns:1fr;}#app .communication-wide{grid-column:auto;}#app .communication-card,#app .communication-editor{padding:14px;}#app .communication-actions{display:grid;grid-template-columns:1fr;}#app .communication-actions button{width:100%;}}
+@media(max-width:1100px){#app .communication-layout{grid-template-columns:minmax(0,1fr);}#app .communication-form-grid{grid-template-columns:minmax(0,1fr);}#app .communication-wide{grid-column:auto;}}
+@media(max-width:520px){#app .communication-card,#app .communication-editor{padding:14px;}#app .communication-actions{display:grid;grid-template-columns:1fr;}#app .communication-actions button{width:100%;}}
