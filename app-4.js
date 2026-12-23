@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.244';
+const APP_VERSION = '40.1.246';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1405,6 +1405,7 @@ function showView(name) {
   renderSubjects();
   renderStaff();
   renderFloatingPill();
+  window.refreshSchoolHubDrawer?.(name);
   showFloatingPill();
   window.scrollTo(0, 0);
   if (typeof flushNotificationTap === 'function') flushNotificationTap();
@@ -1489,7 +1490,7 @@ function floatingPillIcon(name) {
 }
 function currentVisibleViewName(){return views.find(v=>{const el=document.getElementById('view-'+v);return el&&!el.classList.contains('hidden')})||'home'}
 function floatingPillItems(){return [{view:'home',label:'Home',icon:'home'},{view:'attendance',label:'Attendance',icon:'attendance'},{view:'grades',label:'Grades',icon:'grades'},{view:'reports',label:'Reports',icon:'reports'},{view:'profile',label:'Profile',icon:'profile'}]}
-function renderFloatingPill(){let p=document.getElementById('schoolHubFloatingPill');if(!sessionReady&&FIREBASE_ENABLED){if(p)p.remove();return;}if(!p){p=document.createElement('nav');p.id='schoolHubFloatingPill';p.setAttribute('aria-label','Quick navigation');document.body.appendChild(p)}const active=currentVisibleViewName();p.innerHTML=floatingPillItems().map(i=>`<button type="button" data-view="${i.view}" class="${active===i.view?'active':''}">${floatingPillIcon(i.icon)}<span class="pill-label">${escapeHtml(i.label)}</span></button>`).join('');p.querySelectorAll('button').forEach(b=>b.addEventListener('click',event=>{p.classList.remove('pill-hidden');if(b.dataset.view==='profile'){event.stopPropagation();document.getElementById('profileBtn').click();if(!document.getElementById('profileDropdown').classList.contains('hidden'))document.getElementById('profileCloseBtn').focus();return;}if(b.dataset.view==='home')goHomeFromSubView();else showView(b.dataset.view);renderFloatingPill()}))}
+function renderFloatingPill(){let p=document.getElementById('schoolHubFloatingPill');if(!sessionReady&&FIREBASE_ENABLED){if(p)p.remove();return;}if(!p){p=document.createElement('nav');p.id='schoolHubFloatingPill';p.setAttribute('aria-label','Quick navigation');document.body.appendChild(p)}const active=currentVisibleViewName();p.innerHTML=floatingPillItems().map(i=>`<button type="button" data-view="${i.view}" class="${active===i.view?'active':''}">${floatingPillIcon(i.icon)}<span class="pill-label">${escapeHtml(i.label)}</span></button>`).join('');p.querySelectorAll('button').forEach(b=>b.addEventListener('click',event=>{p.classList.remove('pill-hidden');if(b.dataset.view==='profile'){event.stopPropagation();window.openSchoolHubDrawer?.({profile:true});return;}if(b.dataset.view==='home')goHomeFromSubView();else showView(b.dataset.view);renderFloatingPill()}))}
 function showFloatingPill(){const p=document.getElementById('schoolHubFloatingPill');if(p)p.classList.remove('pill-hidden')}
 function hideFloatingPill(){const p=document.getElementById('schoolHubFloatingPill');if(p)p.classList.add('pill-hidden')}
 window.addEventListener('scroll',()=>{if(floatingPillTicking)return;floatingPillTicking=true;requestAnimationFrame(()=>{const y=Math.max(0,window.scrollY||document.documentElement.scrollTop||0),d=y-floatingPillLastY;if(y<80)showFloatingPill();else if(d>10)hideFloatingPill();else if(d<-10)showFloatingPill();floatingPillLastY=y;floatingPillTicking=false})},{passive:true});
@@ -14235,7 +14236,7 @@ function showSessionRestoring() {
   if (msg) { msg.textContent = 'Please wait while SchoolHub restores your session.'; msg.classList.remove('hidden'); }
 }
 function hideSessionRestoring() { document.documentElement.classList.remove('sessionRestoring'); }
-function showAuthGate() { document.documentElement.classList.add('authing'); document.documentElement.classList.remove('sessionRestoring'); document.getElementById('schoolHubFloatingPill')?.remove(); }
+function showAuthGate() { window.closeSchoolHubDrawer?.({focus:false,save:false}); document.documentElement.classList.add('authing'); document.documentElement.classList.remove('sessionRestoring'); document.getElementById('schoolHubFloatingPill')?.remove(); }
 function hideAuthGate() { document.documentElement.classList.remove('authing'); }
 function showSchoolChoiceGate() { document.documentElement.classList.add('schoolChoice'); }
 function hideSchoolChoiceGate() { document.documentElement.classList.remove('schoolChoice'); }
