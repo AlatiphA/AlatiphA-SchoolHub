@@ -1216,8 +1216,10 @@ input[type="date"]{
 
 /* Desktop windows should use the available workspace. The compact app column
    remains on phones, while every desktop view—including Home—can breathe. */
-@media (min-width:900px){
+@media (min-width:700px){
   #app{max-width:1280px;}
+}
+@media (min-width:900px){
 
   /* Grade Entry: keep three-digit scores fully visible on desktop.
      The ledger remains horizontally scrollable when many subjects exist. */
