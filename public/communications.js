@@ -89,11 +89,11 @@
           <p id="communicationStatus" class="hint" role="status" aria-live="polite"></p>
         </section>
 
-        <aside class="communication-card communication-tags-card">
-          <h3>Available tags</h3>
+        <details class="communication-card communication-tags-card">
+          <summary>Available tags</summary>
           <p class="hint">Tags in braces are filled in when you choose a learner. Choose a template to show only the fill-in fields it uses.</p>
           <dl>${TAG_GUIDE.map(([tag, meaning]) => `<div><dt>{${esc(tag)}}</dt><dd>${esc(meaning)}</dd></div>`).join('')}</dl>
-        </aside>
+        </details>
       </div>
 
       <details class="communication-editor">
