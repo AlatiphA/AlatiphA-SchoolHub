@@ -103,7 +103,8 @@
   #app :is(.attendance-dashboard-cards,.attendance-analysis-cards,.attendance-report-cards)>div{border-color:var(--rule);background:var(--surface);border-radius:12px;}
   #app .attendance-mode-bar{gap:8px;border:0;flex-wrap:wrap;}
   #app .attendance-mode{border-radius:9px;padding:9px 14px;background:var(--surface-alt);}
-  #app .attendance-mode.active{background:var(--paper);color:var(--ink);border-color:var(--paper);}
+  #app #view-attendance #attendanceModeBar .attendance-mode.hidden{display:none;}
+  #app .attendance-mode.active{background:var(--gold);color:var(--on-accent);border-color:var(--gold);}
   #app .attendance-toolbar{gap:10px;}
   #app .attendance-toolbar>.btn-primary{width:auto;}
   #app .hint{line-height:1.65;}

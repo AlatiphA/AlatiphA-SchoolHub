@@ -10,6 +10,8 @@ for (const file of ['ui-polish.css', 'public/ui-polish.css']) {
   const css = fs.readFileSync(file, 'utf8');
   assert.match(css, /#app #view-grades table\.grades-table\{[^}]*table-layout:fixed;[^}]*min-width:calc\(var\(--grade-name-width\) \+ var\(--grade-score-total,192px\)\)/);
   assert.match(css, /#app #view-grades table\.grades-table input\{[^}]*min-width:0;max-width:100%/);
+  assert.match(css, /#app #view-attendance #attendanceModeBar \.attendance-mode\.hidden\{display:none;\}/);
+  assert.match(css, /#app \.attendance-mode\.active\{background:var\(--gold\);color:var\(--on-accent\);border-color:var\(--gold\);\}/);
 }
 assert.match(app, /--grade-score-total:\$\{scoreColumns \* 96\}px/);
 assert.match(app, /<colgroup><col class="grade-name-column">/);
