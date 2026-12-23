@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.241';
+const APP_VERSION = '40.1.242';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -733,7 +733,10 @@ function canCollectSchoolFees() {
   return isHeadTeacher() || (isTeacher() && currentUserData?.canCollectFees === true);
 }
 function canMarkStaffAttendance() {
-  return isHeadTeacher() || (isTeacher() && currentUserData?.canMarkStaffAttendance === true);
+  if (isHeadTeacher()) return true;
+  if (!isTeacher() || currentUserData?.canMarkStaffAttendance !== true || !currentUserData.staffId) return false;
+  const linkedStaff = DB.get(KEYS.staff, []).find(staff => staff.id === currentUserData.staffId);
+  return linkedStaff?.userUid === currentUid && String(linkedStaff.role || '').trim().toLowerCase() === 'assistant head teacher';
 }
 
 function accessibleClassIds() {
@@ -8878,7 +8881,8 @@ function renderGradesTable() {
   if (simple) {
     html += '<p class="hint">Simple layout is active — Class Score is hidden and not used. Enter Exam Score only.</p>';
   }
-  html += '<div class="table-scroll"><table class="grades-table"><thead>';
+  const scoreColumns = subjects.length * (simple ? 1 : 2);
+  html += `<div class="table-scroll" role="region" aria-label="Grade entry, scroll sideways for more subjects" tabindex="0"><table class="grades-table" style="--grade-score-total:${scoreColumns * 96}px"><colgroup><col class="grade-name-column">${'<col>'.repeat(scoreColumns)}</colgroup><thead>`;
   html += '<tr><th class="name-col" rowspan="2">Student</th>';
   subjects.forEach(sub => { html += `<th colspan="${simple ? 1 : 2}">${escapeHtml(sub.name)}</th>`; });
   html += '</tr><tr>';

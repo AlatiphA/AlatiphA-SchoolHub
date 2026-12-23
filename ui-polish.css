@@ -1669,3 +1669,15 @@
   #app #view-setup>.setup-actions{display:grid;grid-template-columns:1fr}
   #app #view-setup>.setup-actions button{width:100%}
 }
+
+/* Grade Entry uses the same measured columns for teachers and Head Teachers. */
+#app #view-grades #gradesTableWrap .table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#app #view-grades table.grades-table{
+  --grade-name-width:clamp(112px,22vw,180px);
+  table-layout:fixed;
+  width:100%;
+  min-width:calc(var(--grade-name-width) + var(--grade-score-total,192px));
+}
+#app #view-grades table.grades-table col.grade-name-column{width:var(--grade-name-width)}
+#app #view-grades table.grades-table :is(th,td).name-col{box-sizing:border-box;width:var(--grade-name-width);min-width:var(--grade-name-width);max-width:var(--grade-name-width);overflow-wrap:anywhere}
+#app #view-grades table.grades-table input{box-sizing:border-box;width:68px;min-width:0;max-width:100%;padding-inline:4px}
