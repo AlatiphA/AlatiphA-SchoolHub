@@ -200,6 +200,153 @@ function register({onCall,HttpsError,db,admin}) {
    return {saved:true};
   });
  });
+ exports.ensureHeadStaffLink=callable(async request=>db.runTransaction(async tx=>{
+  const u=await member(tx,request,true),school=db.collection('schools').doc(u.schoolId);
+  const {record,base}=request.data||{},id=record?.id;
+  if(!object(record)||typeof id!=='string'||!id||id.includes('/')||id.length>250||badKey(id)
+    ||(base!==null&&!object(base))||record.userUid!==request.auth.uid
+    ||!String(record.role||'').toLowerCase().includes('head teacher')
+    ||Object.hasOwn(record,'signature')||String(record.signatureUrl||'').startsWith('data:')
+    ||Buffer.byteLength(JSON.stringify(record))>200000)
+   fail('invalid-argument','Invalid Head Teacher Staff link.');
+  const ref=school.collection('staff').doc(id),userRef=db.collection('users').doc(request.auth.uid);
+  const [snap,linked,marker]=await Promise.all([tx.get(ref),tx.get(school.collection('staff').where('userUid','==',request.auth.uid)),tx.get(school.collection('deletedRecords').doc('staff__'+id))]);
+  if(!snap.exists&&marker.exists)fail('failed-precondition','This Staff record was deleted. Restore it explicitly before linking.');
+  if(!snap.exists&&base!==null)fail('aborted','The Staff record changed. Reload before linking.');
+  if(linked.docs.some(doc=>doc.id!==id))fail('failed-precondition','This account already has another Staff link. Review Manage Teachers.');
+  const remote=snap.data()||{};
+  if(remote.userUid&&remote.userUid!==request.auth.uid)fail('permission-denied','This Staff record is linked to another account.');
+  if(u.staffId&&u.staffId!==id)fail('failed-precondition','Your account is linked to another Staff record. Review Manage Teachers.');
+  const clean=x=>Object.fromEntries(Object.entries(x||{}).filter(([name])=>!['updatedAt','userUid'].includes(name)));
+  let merged;
+  try{merged=mergeEdit(base===null?null:clean(base),clean(record),clean(remote),()=>{});}
+  catch(error){fail('aborted','Staff details changed on another device. Reload before linking.');}
+  tx.set(ref,{...merged,id,userUid:request.auth.uid,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+  tx.set(userRef,{staffId:id,staffLinkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+  return {saved:true,staffId:id};
+ }));
+ exports.restoreSchoolEntities=callable(async request=>db.runTransaction(async tx=>{
+  const u=await member(tx,request,true),school=db.collection('schools').doc(u.schoolId);
+  const {field,records}=request.data||{};
+  if(!['students','staff'].includes(field)||!Array.isArray(records)||!records.length||records.length>25
+    ||Buffer.byteLength(JSON.stringify(records))>500000)fail('invalid-argument','Select up to 25 records for recovery.');
+  const ids=new Set(),items=[];
+  for(const value of records){
+   const id=value?.id;
+   if(!object(value)||typeof id!=='string'||!id||id.includes('/')||id.length>250||badKey(id)||ids.has(id)
+     ||typeof value.name!=='string'||!value.name.trim())fail('invalid-argument','Invalid recovery record.');
+   ids.add(id);
+   const clean={...value};delete clean.photo;delete clean.signature;delete clean.updatedAt;
+   if(String(clean.photoUrl||'').startsWith('data:')||String(clean.signatureUrl||'').startsWith('data:'))fail('invalid-argument','Inline images cannot be restored to school records.');
+   items.push({id,clean,ref:school.collection(field).doc(id),marker:school.collection('deletedRecords').doc(field+'__'+id)});
+  }
+  const states=await Promise.all(items.map(async item=>({snap:await tx.get(item.ref),marker:await tx.get(item.marker)})));
+  for(let i=0;i<items.length;i++){
+   const item=items[i],state=states[i];
+   if(state.snap.exists)continue;
+   if(field==='students'){
+    if(typeof item.clean.classId!=='string'||!item.clean.classId||!(await tx.get(school.collection('classes').doc(item.clean.classId))).exists)
+     fail('failed-precondition','A recovered pupil needs a current saved class.');
+   }else if(item.clean.userUid){
+    const link=await tx.get(db.collection('users').doc(String(item.clean.userUid)));
+    if(!link.exists||link.data()?.schoolId!==u.schoolId||link.data()?.staffId!==item.id)
+     fail('failed-precondition','A Staff account link needs review in Manage Teachers before recovery.');
+   }
+  }
+  const saved=[];
+  items.forEach((item,i)=>{
+   if(states[i].marker.exists)tx.delete(item.marker);
+   if(states[i].snap.exists){
+    const current={...states[i].snap.data(),id:item.id};delete current.photo;delete current.signature;delete current.updatedAt;
+    if(String(current.photoUrl||'').startsWith('data:'))current.photoUrl='';
+    if(String(current.signatureUrl||'').startsWith('data:'))current.signatureUrl='';
+    saved.push(current);return;
+   }
+   tx.create(item.ref,item.clean);saved.push(item.clean);
+  });
+  return {saved,restored:states.filter(state=>!state.snap.exists).length};
+ }));
+ exports.deleteSchoolEntities=callable(async request=>db.runTransaction(async tx=>{
+  const {field,bases}=request.data||{},u=await member(tx,request,field!=='students');
+  if(!['students','staff','classes','subjects'].includes(field)||!object(bases)||Buffer.byteLength(JSON.stringify(bases))>6000000)
+   fail('invalid-argument','Invalid records for deletion.');
+  const ids=Object.keys(bases);
+  if(!ids.length||ids.length>220||ids.some(id=>!id||id.length>250||id.includes('/')||badKey(id)||!object(bases[id])))
+   fail('invalid-argument','Select between 1 and 220 saved records.');
+  const school=db.collection('schools').doc(u.schoolId),refs=ids.map(id=>school.collection(field).doc(id));
+  const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+  const clean=(value,id)=>Object.fromEntries(Object.entries({...value,id}).filter(([name])=>!['updatedAt','photo','signature'].includes(name)));
+  for(let i=0;i<ids.length;i++){
+   const remote=snaps[i].data();
+   if(!snaps[i].exists||!equal(clean(remote,ids[i]),clean(bases[ids[i]],ids[i])))
+    fail('aborted','A selected record changed on another device. Reload before deleting.');
+   if(field==='students'&&u.role!=='headteacher'&&!(u.assignedClassIds||[]).includes(remote.classId))
+    fail('permission-denied','Class access required for pupil deletion.');
+   if(field==='staff'&&remote.userUid)fail('failed-precondition','Unlink this Staff account in Manage Teachers before deleting the record.');
+  }
+  const hasData=value=>{
+   if(value===null||value===undefined)return false;
+   if(typeof value==='string')return !!value.trim();
+   if(Array.isArray(value))return value.some(hasData);
+   if(object(value))return Object.values(value).some(hasData);
+   return true;
+  };
+  if(field==='classes'){
+   const checks=await Promise.all(['students','grades','attendance','remarks'].map(name=>tx.get(school.collection(name))));
+   for(const id of ids){
+    if(checks[0].docs.some(doc=>doc.data()?.classId===id))fail('failed-precondition','A selected class still has pupils.');
+    for(let i=1;i<checks.length;i++)if(checks[i].docs.some(doc=>{
+     let key=doc.id;try{key=decodeURIComponent(key);}catch(_){}
+     if(doc.data()?.classId!==id&&!key.startsWith(id+'__'))return false;
+     return !object(doc.data()?.entries)||hasData(doc.data().entries);
+    }))fail('failed-precondition','A selected class still has saved academic records.');
+   }
+  }
+  if(field==='subjects'){
+   const grades=await tx.get(school.collection('grades'));
+   if(grades.docs.some(doc=>Object.values(doc.data()?.entries||{}).some(student=>object(student)&&ids.some(id=>hasData(student[id])))))
+    fail('failed-precondition','A selected subject still has saved grades. Use the reviewed grade cascade.');
+  }
+  const deletions=[];
+  ids.forEach((id,index)=>{
+   const version=crypto.randomUUID();
+   tx.set(school.collection('deletedRecords').doc(field+'__'+id),{collection:field,id,version,deletedAt:admin.firestore.FieldValue.serverTimestamp(),deletedBy:request.auth.uid});
+   tx.delete(refs[index]);deletions.push({collection:field,id,version});
+  });
+  return {deleted:ids.length,deletions};
+ }));
+ exports.updateSchoolImageReference=callable(async request=>db.runTransaction(async tx=>{
+  const {kind,id,storagePath,base}=request.data||{};
+  if(!['student','staff','logo'].includes(kind)||typeof id!=='string'||!id||id.length>250||id.includes('/')||badKey(id)
+    ||typeof storagePath!=='string'||storagePath.length>600||!object(base)
+    ||typeof base.storagePath!=='string'||base.storagePath.length>600
+    ||typeof base.sourceUrl!=='string'||base.sourceUrl.length>2000)fail('invalid-argument','Invalid image reference.');
+  const u=await member(tx,request,kind!=='student'),school=db.collection('schools').doc(u.schoolId);
+  const prefix='schools/'+u.schoolId+'/';
+  if(kind==='logo'&&id!=='school')fail('invalid-argument','Invalid school logo.');
+  if(kind==='logo'&&storagePath&&storagePath!==prefix+'logos/school-logo')fail('invalid-argument','Invalid school logo path.');
+  if(kind==='staff'&&storagePath&&storagePath!==prefix+'signatures/'+id)fail('invalid-argument','Invalid staff signature path.');
+  if(kind==='student'&&storagePath){
+   const parts=storagePath.split('/');
+   if(parts.length!==5||parts[0]!=='schools'||parts[1]!==u.schoolId||parts[2]!=='student-photos'||!parts[3]||parts[4]!==id)
+    fail('invalid-argument','Invalid pupil photo path.');
+  }
+  const ref=kind==='logo'?school:school.collection(kind==='student'?'students':'staff').doc(id),snap=await tx.get(ref);
+  if(!snap.exists)fail('not-found','The image owner record no longer exists.');
+  const value=kind==='logo'?snap.data().profile||{}:snap.data()||{},pathField=kind==='logo'?'logoStoragePath':kind==='staff'?'signatureStoragePath':'photoStoragePath',
+   urlField=kind==='logo'?'logoUrl':kind==='staff'?'signatureUrl':'photoUrl';
+  if(kind==='student'&&u.role!=='headteacher'){
+   if(!(u.assignedClassIds||[]).includes(value.classId))fail('permission-denied','Pupil class access required.');
+   if(storagePath&&storagePath.split('/')[3]!==value.classId)fail('permission-denied','A teacher may upload only to the pupil’s current class.');
+  }
+  const currentPath=String(value[pathField]||''),currentUrl=String(value[urlField]||'');
+  if((currentPath!==base.storagePath||currentUrl!==base.sourceUrl)&&currentPath!==storagePath)
+   fail('aborted','This image reference changed on another device. Review the latest photo or signature.');
+  const changes={[pathField]:storagePath,[urlField]:'',updatedAt:admin.firestore.FieldValue.serverTimestamp()};
+  if(kind==='staff')changes.signatureUpdatedAt=changes.updatedAt;
+  if(kind==='logo')tx.set(ref,{profile:changes},{merge:true});else tx.set(ref,changes,{merge:true});
+  return {saved:true};
+ }));
  exports.getMyStaffProfile=callable(async request=>db.runTransaction(async tx=>{
   const {u,record}=await linkedTeacher(tx,request);
   return {staffRecordId:u.staffId,profile:ownProfile(record)};
@@ -371,6 +518,13 @@ function register({onCall,HttpsError,db,admin}) {
   if(!ids.length||ids.length>25||ids.some(id=>id.length>250||id.includes('/')||badKey(id)))fail('invalid-argument','Select between 1 and 25 valid subjects.');
   const subjectRefs=ids.map(id=>school.collection('subjects').doc(id));
   const subjectSnaps=await Promise.all(subjectRefs.map(ref=>tx.get(ref)));
+  if(request.data?.bases!==undefined){
+   const bases=request.data.bases;
+   if(!object(bases)||ids.some((id,index)=>!object(bases[id])||!subjectSnaps[index].exists||
+     !equal(Object.fromEntries(Object.entries({...subjectSnaps[index].data(),id}).filter(([name])=>name!=='updatedAt')),
+       Object.fromEntries(Object.entries({...bases[id],id}).filter(([name])=>name!=='updatedAt')))))
+    fail('aborted','A selected subject changed on another device. Reload before deleting.');
+  }
   const gradeSnap=await tx.get(school.collection('grades'));
   const updates=[];let removedRefs=0;
   for(const doc of gradeSnap.docs){

@@ -20,8 +20,7 @@ function fixture(){
   fieldDefault:field=>['students','classes','staff','subjects'].includes(field)?[]:{},
   scheduleCloudPush:key=>timers.push(key),setLastSyncedNow:()=>{},
   firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},
-  schoolRef:()=>({collection:()=>({}),set:()=>enqueue()}),
-  syncCollectionArray:(_,items)=>enqueue(items),syncKeyedCollection:(_,items)=>enqueue(items)
+  schoolRef:()=>({collection:()=>({}),set:()=>enqueue()})
  };
  function enqueue(items){return new Promise((resolve,reject)=>writes.push({items,resolve,reject}));}
  vm.createContext(ctx);
@@ -119,7 +118,7 @@ test('moving an exception to School Open submits both dates to one server transa
 });
 test('spreadsheet imports use per-record cloud baselines and stop after a conflict',async()=>{
  const calls=[],ctx={currentSchoolId:'school',stripImagesForCloud:(_,record)=>record,safetyCall:async(name,data)=>{calls.push({name,data});if(data.key==='new')throw Error('conflict');}};
- vm.createContext(ctx);vm.runInContext(section('async function saveEntityImport(', '\nfunction syncKeyedCollection('),ctx);
+ vm.createContext(ctx);vm.runInContext(section('async function saveEntityImport(', '\nfunction dirtyIdsFor('),ctx);
  await assert.rejects(ctx.saveEntityImport('students',[{id:'old',name:'Updated'},{id:'new',name:'New'},{id:'later',name:'Later'}],[{id:'old',name:'Original'}]),/conflict/);
  assert.equal(calls.length,2);
  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].data)),{field:'students',key:'old',base:{id:'old',name:'Original'},value:{id:'old',name:'Updated'},expectedSchoolId:'school'});

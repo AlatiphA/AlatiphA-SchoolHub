@@ -21,8 +21,7 @@ assert(rules.includes('allow update, delete: if false;'));
 assert(js.includes('function parseYearEndBackupFile(text)'));
 assert(js.includes('function applyYearEndEmergencyRestore()'));
 assert(js.includes("parsed.type !== 'academic-year-rollover'"));
-assert(js.includes('Students created after the backup are deliberately left untouched'));
-assert(js.includes("batch.set(studentRef(String(student.id)), cloudStudent)"));
+assert(js.includes("safetyCall('applySchoolYearChange', {mode:'restore'"));
 assert(html.includes('id="restoreYearEndBackupBtn"'));
 assert(html.includes('id="restoreYearEndBackupInput"'));
 

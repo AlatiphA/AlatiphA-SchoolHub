@@ -1,6 +1,6 @@
 const fs=require('fs');const assert=require('assert');
 const app=fs.readFileSync('app-4.js','utf8');
-assert(app.includes("safetyCall('deleteSubjectsWithGrades',{subjectIds:ids})"));
+assert(app.includes("safetyCall('deleteSubjectsWithGrades',{subjectIds:ids,bases,expectedSchoolId:currentSchoolId})"));
 assert(app.includes("backupLocalSchoolData('before-subject-grade-cascade-delete')"));
 assert(app.includes('function subjectGradeReferencesV40(ids)'));
 assert(app.includes('function removeSubjectGradeRefsLocalV40(ids)'));

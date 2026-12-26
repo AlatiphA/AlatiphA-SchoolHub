@@ -1,7 +1,7 @@
 # Phase 6: offline data integrity and concurrent editing
 
-Baseline: `main` at `3cc0c00`, application v40.1.258. This phase is in
-progress. Do not treat every legacy or specialist write path as conflict-safe.
+Baseline: `main` at `b7eb1b4`, application v40.1.259. This phase is in
+progress. Older installed clients still need a controlled rules transition.
 
 ## Verified safeguards
 
@@ -44,19 +44,25 @@ checks and changes both records in one transaction. Student creation and bulk
 student/staff imports also use entity transactions per record. Existing offline
 queues and journal are unchanged.
 
-Remaining direct write paths include head-teacher staff auto-linking,
-specialized year rollover, image metadata repair, and explicit deletion.
-Some have their own server operations or atomic markers; the others still
-need migration before Firestore rules can disallow all direct entity writes.
-Do not describe the rule boundary as fully closed yet.
+The next patch migrates Head Teacher Staff linking, selected pupil and Staff
+recovery, image reference updates, and explicit pupil, Staff, class and subject
+deletion to authenticated transactions. The server rechecks current records,
+class and subject dependencies, school membership and deletion markers before
+writing. Cloud recovery keeps a newer existing record instead of overwriting
+it. Dead direct-write rollover branches are removed; the active year rollover
+and restore already use `applySchoolYearChange` on the server. Image binaries
+still upload to Firebase Storage under the existing Storage rules, and image
+manifests retain their existing scoped Firestore permissions.
+
+The repository Firestore rules still permit direct entity writes from older
+installed clients. Keep that compatibility until new clients and pending jobs
+have been verified, then close the direct route in a coordinated rules release.
 
 Remaining implementation gate:
 
-1. Migrate the remaining specialist direct entity writes to
-   transactions without weakening image, staff-link or deletion protections.
-2. Test a real multi-device offline edit and recovery on Samsung Internet and
+1. Test a real multi-device offline edit and recovery on Samsung Internet and
    Chrome. Do not create false attendance or fee records while on vacation.
-3. Only after new clients and pending-job compatibility are tested, review
+2. After new clients and pending-job compatibility are tested, review
    Firestore rules for closing the old direct-update route. Coordinate any
    Functions, Hosting and rules release; do not deploy a rule that strands
    older pending edits without a recovery path.

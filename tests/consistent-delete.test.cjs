@@ -5,7 +5,7 @@ const source=fs.readFileSync('app-4.js','utf8');
 function fixture(){
  const data={students:[{id:'p1',classId:'c1'},{id:'p2',classId:'c1'}],classes:[{id:'c1',classTeacherId:'staff1'},{id:'empty'}],subjects:[{id:'math'},{id:'unused'}],staff:[{id:'staff1'}],settings:{headTeacherId:'staff1'},grades:{term:{p1:{math:{e:70}},p2:{math:{e:50}}}},attendance:{day:{entries:{p1:'present',p2:'absent'}},legacy:{p1:false,p2:true}},remarks:{term:{p1:{conduct:'Good'},p2:{conduct:'Fair'}}},teacherAttendance:{day:{entries:{staff1:'present'}}}};
  const writes=[],alerts=[],confirmations=[],deleted=[],cascadeCalls=[];
- const ctx={DB:{get:(key,fallback)=>structuredClone(data[key]??fallback),set:(key,value)=>{data[key]=structuredClone(value);writes.push(key);}},KEYS:Object.fromEntries(Object.keys(data).map(k=>[k,k])),bulkSelectionsV40:{students:new Set(['p1','p2']),staff:new Set(),classes:new Set(),subjects:new Set()},isHeadTeacher:()=>true,requireClassAccess:()=>true,alert:m=>alerts.push(m),confirm:m=>{confirmations.push(m);return true;},FIREBASE_ENABLED:true,currentSchoolId:'school',currentUid:'head',sessionGeneration:1,cloudHydrationInProgress:false,sessionDataReady:true,offlineAuthenticatedMode:false,navigator:{onLine:true},isCurrentSession:()=>true,schoolRef:()=>({collection:kind=>({doc:id=>({kind,id}),get:async()=>({docs:[]}),where:()=>({get:async()=>({empty:true,docs:[]}),limit:()=>({get:async()=>({empty:true,docs:[]})})})})}),commitChunks:async ops=>{ops.forEach(fn=>fn({delete:r=>deleted.push(r)}));},safetyCall:async(name,payload)=>{cascadeCalls.push([name,payload]);return{deletions:(payload.subjectIds||[]).map(id=>({collection:'subjects',id,version:'v'}))};},backupLocalSchoolData:()=>true,rememberDeletions:()=>{},clearSyncDirty:()=>{},auditAction:()=>{},renderStudents:()=>{},renderClasses:()=>{},renderStaff:()=>{},renderSubjects:()=>{},renderStudentClassSelect:()=>{}};
+ const ctx={DB:{get:(key,fallback)=>structuredClone(data[key]??fallback),set:(key,value)=>{data[key]=structuredClone(value);writes.push(key);}},KEYS:Object.fromEntries(Object.keys(data).map(k=>[k,k])),bulkSelectionsV40:{students:new Set(['p1','p2']),staff:new Set(),classes:new Set(),subjects:new Set()},isHeadTeacher:()=>true,requireClassAccess:()=>true,alert:m=>alerts.push(m),confirm:m=>{confirmations.push(m);return true;},FIREBASE_ENABLED:true,currentSchoolId:'school',currentUid:'head',sessionGeneration:1,cloudHydrationInProgress:false,sessionDataReady:true,offlineAuthenticatedMode:false,navigator:{onLine:true},isCurrentSession:()=>true,schoolRef:()=>({collection:kind=>({doc:id=>({kind,id}),get:async()=>({docs:[]}),where:()=>({get:async()=>({empty:true,docs:[]}),limit:()=>({get:async()=>({empty:true,docs:[]})})})})}),stripImagesForCloud:(_,value)=>value,safetyCall:async(name,payload)=>{cascadeCalls.push([name,payload]);if(ctx.failSafety)throw Error('unavailable');const ids=payload.subjectIds||Object.keys(payload.bases||{});deleted.push(...ids);return{deletions:ids.map(id=>({collection:payload.field||'subjects',id,version:'v'}))};},backupLocalSchoolData:()=>true,rememberDeletions:()=>{},clearSyncDirty:()=>{},auditAction:()=>{},renderStudents:()=>{},renderClasses:()=>{},renderStaff:()=>{},renderSubjects:()=>{},renderStudentClassSelect:()=>{}};
  vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('function classDepsV40('),source.indexOf('const _renderClassesBulkV40')),ctx);
  return {ctx,data,writes,alerts,confirmations,deleted,cascadeCalls};
 }
@@ -41,7 +41,7 @@ test('cloud-only dependencies block deletion even when local data looks empty',a
 test('permission denial or cloud failure preserves all local records',async()=>{
  for(const denied of [false,true]){
   const f=fixture(),before=structuredClone(f.data);
-  if(denied)f.ctx.requireClassAccess=()=>false;else f.ctx.commitChunks=async()=>{throw Error('permission denied');};
+  if(denied)f.ctx.requireClassAccess=()=>false;else f.ctx.failSafety=true;
   await f.ctx.bulkDeleteV40('students');assert.deepEqual(f.data,before);assert.equal(f.writes.length,0);
  }
 });
@@ -49,7 +49,7 @@ test('staff deletion clears assignments, retains history and explains account ac
  const f=fixture();await f.ctx.deleteRecordsV40('staff',['staff1']);
  assert.equal(f.data.staff.length,0);assert.equal(f.data.classes[0].classTeacherId,'');assert.equal(f.data.settings.headTeacherId,'');
  assert.equal(f.data.teacherAttendance.day.entries.staff1,'present');assert.equal(f.data.grades.term.p1.math.e,70);
- assert.match(f.confirmations[0],/login access stays active/);
+ assert.match(f.confirmations[0],/Unlink any teacher account/);
 });
 test('oversized and offline deletes perform no writes',async()=>{
  const f=fixture();await f.ctx.deleteRecordsV40('staff',Array.from({length:221},(_,i)=>String(i)));assert.equal(f.deleted.length,0);
@@ -77,7 +77,7 @@ test('malformed cloud records still block deletion',async()=>{
  const f=fixture();f.ctx.schoolRef=()=>({collection:()=>({where:()=>{const result={empty:false,docs:[{data:()=>({classId:'empty'})}]};return {get:async()=>result,limit:()=>({get:async()=>({empty:true,docs:[]})})};}})});await f.ctx.deleteRecordsV40('classes',['empty']);assert.equal(f.deleted.length,0);assert.match(f.alerts[0],/Safe Delete blocked/);
 });
 test('cancelled and failed class deletion preserve empty containers and dirty work',async()=>{
- for(const cancel of [false,true]){const f=fixture();f.data.grades['empty__Term 1__2026']={};const before=structuredClone(f.data);if(cancel)f.ctx.confirm=()=>false;else f.ctx.commitChunks=async()=>{throw Error('unavailable');};await f.ctx.deleteRecordsV40('classes',['empty']);assert.deepEqual(f.data,before);assert.equal(f.writes.length,0);}
+ for(const cancel of [false,true]){const f=fixture();f.data.grades['empty__Term 1__2026']={};const before=structuredClone(f.data);if(cancel)f.ctx.confirm=()=>false;else f.ctx.failSafety=true;await f.ctx.deleteRecordsV40('classes',['empty']);assert.deepEqual(f.data,before);assert.equal(f.writes.length,0);}
 });
 test('bulk class deletion is blocked as a whole if one class retains a real record',async()=>{
  const f=fixture();f.data.grades['empty__Term 1__2026']={};await f.ctx.deleteRecordsV40('classes',['empty','c1']);assert.equal(f.deleted.length,0);assert.equal(f.writes.length,0);assert.match(f.alerts[0],/pupil/);

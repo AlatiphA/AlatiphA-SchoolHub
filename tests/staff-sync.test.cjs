@@ -10,15 +10,10 @@ test('cloud staff without embedded IDs survive merging as distinct records', () 
   assert.equal(ctx.mergeRecordsById([],records).length,11);
   assert.equal(ctx.mergeLocalImage('staff',{id:'stale',name:'Person'},'real').id,'real');
 });
-test('partial staff sync never deletes cloud staff, including an empty local list', async () => {
-  for (const count of [0,7]) {
-    const writes=[], deletes=[];
-    const ctx = vm.createContext({commitChunks: async ops => {for(const op of ops) op({set:(...args)=>writes.push(args),delete:ref=>deletes.push(ref)});}});
-    vm.runInContext(source.slice(source.indexOf('function syncCollectionArray('),source.indexOf('function syncKeyedCollection(')),ctx);
-    const ref={get:async()=>({size:11,forEach:fn=>Array.from({length:11},(_,i)=>fn({id:'id'+i,ref:'id'+i}))}),doc:id=>id};
-    await ctx.syncCollectionArray(ref,Array.from({length:count},(_,i)=>({id:'id'+i})),s=>s,{preserveMissing:true});
-    assert.equal(writes.length,count); assert.equal(deletes.length,0);
-  }
+test('partial staff sync has no direct collection upsert or inferred deletion', () => {
+  assert.doesNotMatch(source,/function syncCollectionArray\(/);
+  const branch=source.slice(source.indexOf('function performFieldPush('),source.indexOf('function syncableFields('));
+  assert.doesNotMatch(branch,/batch\.delete|\.collection\('staff'\)\.doc/);
 });
 test('staff push sends only dirty staff records through conflict protected saves', () => {
   const branch=source.slice(source.indexOf('function performFieldPush('),source.indexOf('function syncableFields('));

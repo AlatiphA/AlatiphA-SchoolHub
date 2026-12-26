@@ -12,12 +12,12 @@ function fixture(){
  ['schools/s/staff/h',{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'}]
  ]);let failCommit=false;
  let generatedId=0;
- const ref=path=>({path,collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+(id||'generated-'+(++generatedId))),orderBy:()=>ref(path),limit:()=>ref(path)});
+ const ref=path=>({path,collection:name=>ref(path+'/'+name),doc:id=>ref(path+'/'+(id||'generated-'+(++generatedId))),orderBy:()=>ref(path),limit:()=>ref(path),where:(field,op,value)=>({...ref(path),query:{field,op,value}})});
  const get=async r=>{
-  if(r.path.split('/').length%2===1){const docs=[...records].filter(([k])=>k.startsWith(r.path+'/')&&k.split('/').length===r.path.split('/').length+1).map(([k,v])=>({id:k.split('/').at(-1),data:()=>structuredClone(v)}));return {docs};}
+  if(r.path.split('/').length%2===1){const docs=[...records].filter(([k,v])=>k.startsWith(r.path+'/')&&k.split('/').length===r.path.split('/').length+1&&(!r.query||v[r.query.field]===r.query.value)).map(([k,v])=>({id:k.split('/').at(-1),data:()=>structuredClone(v)}));return {docs};}
   return {exists:records.has(r.path),data:()=>structuredClone(records.get(r.path))};
  };
- const db={collection:ref,runTransaction:async fn=>{const writes=[];const tx={get,set:(r,v)=>writes.push(['set',r.path,v]),create:(r,v)=>{if(records.has(r.path))throw Error('already exists');writes.push(['set',r.path,v]);},update:(r,v)=>writes.push(['set',r.path,{...records.get(r.path),...v}]),delete:r=>writes.push(['delete',r.path])};const result=await fn(tx);if(failCommit)throw Error('injected commit failure');writes.forEach(([op,k,v])=>{if(op==='delete')records.delete(k);else records.set(k,v);});return result;}};
+ const db={collection:ref,runTransaction:async fn=>{const writes=[];const tx={get,set:(r,v,options)=>writes.push(['set',r.path,options?.merge?{...(records.get(r.path)||{}),...v}:v]),create:(r,v)=>{if(records.has(r.path))throw Error('already exists');writes.push(['set',r.path,v]);},update:(r,v)=>writes.push(['set',r.path,{...records.get(r.path),...v}]),delete:r=>writes.push(['delete',r.path])};const result=await fn(tx);if(failCommit)throw Error('injected commit failure');writes.forEach(([op,k,v])=>{if(op==='delete')records.delete(k);else records.set(k,v);});return result;}};
  const firestore={FieldValue:{serverTimestamp:()=>123}};
  const handlers=register({db,onCall:(_,fn)=>fn,HttpsError,admin:{firestore}});
  return {records,handlers,setFail:()=>failCommit=true,req:(data,uid='head')=>({auth:{uid},data:data.mode==='rollover'?{expectedTerm:records.get('schools/s').profile.currentTerm,expectedRoster:Object.fromEntries([...records].filter(([k,v])=>k.startsWith('schools/s/students/')&&v.isActive!==false).map(([k,v])=>[k.split('/').at(-1),v.classId])),...data}:data})};
@@ -73,6 +73,55 @@ test('calendar changes reject stale deletion, changed source and unauthorized ac
  f.records.set(path,{...base,note:'Edited elsewhere'});
  await assert.rejects(f.handlers.changeSchoolCalendar(f.req({key,base,value:null},'head')),e=>e.code==='aborted');
  assert(f.records.has(path));
+});
+test('Head Teacher Staff link is transactional and cannot claim another account',async()=>{
+ const f=fixture(),base={name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'};
+ const saved=await f.handlers.ensureHeadStaffLink(f.req({record:{...base,id:'h',role:'Head Teacher',userUid:'head'},base}));
+ assert.equal(saved.staffId,'h');assert.equal(f.records.get('users/head').staffId,'h');assert.equal(f.records.get('schools/s/staff/h').userUid,'head');
+ await assert.rejects(f.handlers.ensureHeadStaffLink(f.req({record:{...base,id:'h',role:'Head Teacher',userUid:'teacher'},base})),e=>e.code==='invalid-argument');
+ await assert.rejects(f.handlers.ensureHeadStaffLink(f.req({record:{...base,id:'h',role:'Head Teacher',userUid:'teacher'},base},'teacher')),e=>e.code==='permission-denied');
+});
+test('Head Teacher Staff linking rejects a changed personnel field',async()=>{
+ const f=fixture(),base={name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'};
+ f.records.get('schools/s/staff/h').bankAccount='NEW';
+ await assert.rejects(f.handlers.ensureHeadStaffLink(f.req({record:{...base,id:'h',role:'Head Teacher',bankAccount:'LOCAL',userUid:'head'},base})),e=>e.code==='aborted');
+ assert.equal(f.records.get('users/head').staffId,undefined);
+});
+test('recovery preserves a newer cloud record and clears a deletion marker only for an absent record',async()=>{
+ const f=fixture(),id='recovered',path='schools/s/students/'+id;
+ f.records.set('schools/s/deletedRecords/students__'+id,{version:'old'});
+ const input={field:'students',records:[{id,name:'Recovered',classId:'c1'}]};
+ const result=await f.handlers.restoreSchoolEntities(f.req(input));
+ assert.equal(result.restored,1);assert.equal(f.records.has('schools/s/deletedRecords/students__'+id),false);
+ f.records.set(path,{id,name:'Newer cloud name',classId:'c1'});
+ const again=await f.handlers.restoreSchoolEntities(f.req(input));
+ assert.equal(again.restored,0);assert.equal(again.saved[0].name,'Newer cloud name');
+ await assert.rejects(f.handlers.restoreSchoolEntities(f.req(input,'teacher')),e=>e.code==='permission-denied');
+});
+test('deletion rejects changed or linked records and checks class dependencies on the server',async()=>{
+ const f=fixture(),base={id:'p1',name:'Pupil',classId:'c1',isActive:true};
+ await assert.rejects(f.handlers.deleteSchoolEntities(f.req({field:'students',bases:{p1:{...base,name:'Stale'}}})),e=>e.code==='aborted');
+ await assert.rejects(f.handlers.deleteSchoolEntities(f.req({field:'classes',bases:{c1:{id:'c1',name:'Class 1'}}})),e=>e.code==='failed-precondition');
+ const done=await f.handlers.deleteSchoolEntities(f.req({field:'students',bases:{p1:base}},'teacher'));
+ assert.equal(done.deleted,1);assert.equal(f.records.has('schools/s/students/p1'),false);
+ assert(f.records.has('schools/s/deletedRecords/students__p1'));
+ f.records.get('schools/s/staff/h').userUid='head';
+ await assert.rejects(f.handlers.deleteSchoolEntities(f.req({field:'staff',bases:{h:{...f.records.get('schools/s/staff/h'),id:'h'}}})),e=>e.code==='failed-precondition');
+});
+test('class deletion sees historical containers even when their classId metadata is missing',async()=>{
+ const f=fixture();f.records.delete('schools/s/students/p1');
+ f.records.set('schools/s/grades/'+encodeURIComponent('c1__Term 1__2022/2023'),{entries:{p1:{math:{e:0}}}});
+ await assert.rejects(f.handlers.deleteSchoolEntities(f.req({field:'classes',bases:{c1:{id:'c1',name:'Class 1'}}})),e=>e.code==='failed-precondition');
+ assert.equal(f.records.has('schools/s/classes/c1'),true);
+});
+test('image reference transaction checks ownership and preserves unrelated student data',async()=>{
+ const f=fixture(),path='schools/s/student-photos/c1/p1',base={storagePath:'',sourceUrl:''};
+ await f.handlers.updateSchoolImageReference(f.req({kind:'student',id:'p1',storagePath:path,base},'teacher'));
+ assert.equal(f.records.get('schools/s/students/p1').photoStoragePath,path);
+ assert.equal(f.records.get('schools/s/students/p1').name,'Pupil');
+ await assert.rejects(f.handlers.updateSchoolImageReference(f.req({kind:'student',id:'p1',storagePath:'schools/other/student-photos/c1/p1',base},'head')),e=>e.code==='invalid-argument');
+ await assert.rejects(f.handlers.updateSchoolImageReference(f.req({kind:'student',id:'p1',storagePath:'schools/s/student-photos/c2/p1',base},'teacher')),e=>e.code==='permission-denied');
+ await assert.rejects(f.handlers.updateSchoolImageReference(f.req({kind:'staff',id:'h',storagePath:'schools/s/signatures/h',base},'teacher')),e=>e.code==='permission-denied');
 });
 test('teacher writes require active class and subject permissions',async()=>{
  const f=fixture();const input={field:'grades',key:'c1__Term 1__2026/2027',base:{},value:{p1:{math:{e:75}}}};
