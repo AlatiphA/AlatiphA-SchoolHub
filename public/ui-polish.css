@@ -1637,3 +1637,22 @@
 }
 @media(prefers-reduced-motion:reduce){.schoolhub-drawer,.topbar,#app{transition:none!important}}
 @media print{.schoolhub-drawer,.schoolhub-drawer-backdrop,.schoolhub-menu-btn{display:none!important}}
+
+/* Print table reports from the main page. Some mobile browsers print the parent page when asked to print an iframe. */
+#schoolhubTablePrintHost{display:none!important}
+@media print{
+ body.schoolhub-table-print-mode{background:#fff!important;color:#111!important}
+ body.schoolhub-table-print-mode > :not(#schoolhubTablePrintHost){display:none!important}
+ body.schoolhub-table-print-mode > #schoolhubTablePrintHost#schoolhubTablePrintHost{display:block!important;position:static!important;width:100%!important;background:#fff!important;color:#111!important}
+ #schoolhubTablePrintHost .broadsheet-heading{padding:0!important}
+ #schoolhubTablePrintHost .broadsheet-summary{display:block!important}
+ #schoolhubTablePrintHost .broadsheet-summary span{border:0!important;background:transparent!important;color:#111!important}
+ #schoolhubTablePrintHost :is(.broadsheet-document,.broadsheet-eyebrow,.broadsheet-heading p,.hint){color:#111!important}
+ #schoolhubTablePrintHost .broadsheet-table{width:100%!important;min-width:0!important;background:#fff!important;color:#111!important}
+ #schoolhubTablePrintHost .broadsheet-table :is(th,td){min-width:0!important;max-width:none!important;width:auto!important;border:1px solid #999!important;padding:1.5mm 1mm!important;color:#111!important}
+ #schoolhubTablePrintHost .broadsheet-table thead th{background:#e9eee7!important}
+ #schoolhubTablePrintHost .broadsheet-table tbody tr:nth-child(even){background:#f7f8f4!important}
+ #schoolhubTablePrintHost .broadsheet-table tbody tr:hover{background:transparent!important}
+ #schoolhubTablePrintHost .broadsheet-table td small{color:#111!important}
+ #schoolhubTablePrintHost .broadsheet-table .broadsheet-missing,#schoolhubTablePrintHost .broadsheet-table .broadsheet-missing small{color:#8a5836!important}
+}

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.253';
+const APP_VERSION = '40.1.254';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5663,29 +5663,36 @@ function renderStudentDetailsTable() {
 }
 
 function printTableDocument(title, bodyHtml, css, onError = 'Unable to open printing.') {
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:297mm;height:210mm;border:0';
+  if (typeof printTableDocument.activeCleanup === 'function') printTableDocument.activeCleanup();
+  const host = document.createElement('div');
+  host.id = 'schoolhubTablePrintHost';
+  host.innerHTML = bodyHtml;
+  const style = document.createElement('style');
+  style.media = 'print';
+  style.textContent = css;
+  const previousTitle = document.title;
   let finished = false;
+  let fallback;
   const cleanup = () => {
     if (finished) return;
     finished = true;
     clearTimeout(fallback);
-    frame.remove();
+    window.removeEventListener('afterprint', cleanup);
+    document.body.classList.remove('schoolhub-table-print-mode');
+    document.title = previousTitle;
+    host.remove();
+    style.remove();
+    if (printTableDocument.activeCleanup === cleanup) printTableDocument.activeCleanup = null;
   };
-  const fallback = setTimeout(cleanup, 600000);
-  frame.onload = () => {
-    try {
-      frame.contentWindow.addEventListener('afterprint', cleanup, { once: true });
-      frame.contentWindow.focus();
-      frame.contentWindow.print();
-    } catch (error) {
-      cleanup();
-      alert(onError);
-    }
-  };
-  frame.onerror = () => { cleanup(); alert(onError); };
-  frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>' + css + '</style></head><body>' + bodyHtml + '</body></html>';
-  document.body.appendChild(frame);
+  printTableDocument.activeCleanup = cleanup;
+  document.head.appendChild(style);
+  document.body.appendChild(host);
+  document.body.classList.add('schoolhub-table-print-mode');
+  document.title = title;
+  fallback = setTimeout(cleanup, 600000);
+  window.addEventListener('afterprint', cleanup, { once: true });
+  try { window.print(); }
+  catch (error) { cleanup(); alert(onError); }
 }
 
 function printDetailsTable(title, columns, records, valueFn, scopeText = '') {
