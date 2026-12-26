@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.256';
+const APP_VERSION = '40.1.257';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1976,7 +1976,12 @@ function showAboutDialog() {
   if (browserStatus) browserStatus.textContent = /SamsungBrowser/i.test(navigator.userAgent) ? 'Samsung Internet' : /Chrome/i.test(navigator.userAgent) ? 'Chrome' : 'Other';
   if (swStatus) {
     if (!('serviceWorker' in navigator)) swStatus.textContent = 'Unavailable';
-    else navigator.serviceWorker.getRegistration('./').then(r => { swStatus.textContent = r ? (r.active ? 'Active' : r.installing ? 'Installing' : r.waiting ? 'Waiting' : 'Registered') : 'Not registered'; }).catch(() => { swStatus.textContent = 'Unavailable'; });
+    else navigator.serviceWorker.getRegistration('./').then(async r => {
+      const shell = r?.active ? await readSchoolHubShellStatus(r) : null;
+      swStatus.textContent = shell && !shell.unavailable
+        ? `Active v${shell.version} · ${shell.cached}/${shell.expected} required files cached`
+        : r ? (r.active ? 'Active · offline files not verified' : r.installing ? 'Installing' : r.waiting ? 'Waiting' : 'Registered') : 'Not registered';
+    }).catch(() => { swStatus.textContent = 'Unavailable'; });
   }
   dialog.classList.remove('hidden');
   if (typeof window !== 'undefined') window.SchoolHubUpdates?.refresh();
@@ -2554,8 +2559,13 @@ async function checkHealth() {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('./') : null;
     const swError = localStorage.getItem(SCHOOLHUB_SW_ERROR_KEY) || '';
     const bgSync = !!(reg && reg.sync && typeof reg.sync.register === 'function');
-    if (swError) setStatusRow('healthServiceWorker', 'fail', '✗ Service worker: ' + swError);
-    else setStatusRow('healthServiceWorker', reg && reg.active ? 'ok' : 'warn', reg && reg.active ? `✓ Active · Background Sync ${bgSync ? 'available' : 'fallback mode'}` : reg ? '⚠ Registered but not active' : '⚠ Not registered');
+    const shell = reg?.active ? await readSchoolHubShellStatus(reg) : null;
+    const complete = shell && !shell.unavailable && shell.cached === shell.expected;
+    const shellDetail = shell ? `${shell.cached}/${shell.expected} required files cached` : 'offline files not verified';
+    if (swError) setStatusRow('healthServiceWorker', complete ? 'warn' : 'fail', '⚠ Update issue: ' + swError + (complete ? ' Current '+shellDetail+'.' : ''));
+    else if (complete) setStatusRow('healthServiceWorker', 'ok', `✓ Active v${shell.version} · ${shellDetail} · Background Sync ${bgSync ? 'available' : 'fallback mode'}`);
+    else if (reg?.active) setStatusRow('healthServiceWorker', shell && !shell.unavailable ? 'fail' : 'warn', `⚠ Active · ${shellDetail}`);
+    else setStatusRow('healthServiceWorker', 'warn', reg ? '⚠ Registered but not active' : '⚠ Not registered');
   } catch (e) { setStatusRow('healthServiceWorker', 'fail', '✗ Service worker check failed'); }
 
   if (!FIREBASE_ENABLED || !currentSchoolId) {
@@ -14891,6 +14901,21 @@ async function readControllingWorkerCacheVersion(registration) {
   });
 }
 
+async function readSchoolHubShellStatus(registration) {
+  const worker=navigator.serviceWorker?.controller || registration?.active;
+  if(!worker || typeof MessageChannel==='undefined')return null;
+  return new Promise(resolve=>{
+    const channel=new MessageChannel();let timer;
+    const finish=value=>{clearTimeout(timer);channel.port1.close();channel.port2.close();resolve(value);};
+    channel.port1.onmessage=event=>{
+      const result=event.data;
+      finish(result?.type==='SCHOOLHUB_SHELL_STATUS' && Number.isInteger(result.expected) && Number.isInteger(result.cached) ? result : null);
+    };
+    timer=setTimeout(()=>finish(null),3000);
+    try{worker.postMessage({type:'GET_SHELL_STATUS'},[channel.port2]);}catch(_){finish(null);}
+  });
+}
+
 function browserNotificationsEnabled() {
   try {
     return typeof Notification !== 'undefined'
@@ -15831,7 +15856,11 @@ function observeSchoolHubServiceWorker(registration) {
     worker.__schoolHubObserved = true;
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed' && navigator.serviceWorker.controller) markSchoolHubUpdateReady('installed');
-      if (worker.state === 'redundant') setServiceWorkerDiagnostic('A service worker update became redundant before activation.');
+      if (worker.state === 'redundant') {
+        let specific=false;
+        try{specific=!!localStorage.getItem(SCHOOLHUB_SW_ERROR_KEY);}catch(_){}
+        if(!specific)setServiceWorkerDiagnostic('A service worker update became redundant before activation.');
+      }
     });
   };
   watchWorker(registration.installing);
@@ -15890,6 +15919,12 @@ if ('serviceWorker' in navigator) {
     schoolHubServiceWorkerHadController = true;
   });
   navigator.serviceWorker.addEventListener('message', event => {
+    if (event.data?.type === 'SCHOOLHUB_SHELL_INSTALL_FAILED') {
+      const asset = String(event.data.asset || 'unknown asset').slice(0, 160);
+      const version = /^\d+\.\d+\.\d+$/.test(event.data.version || '') ? event.data.version : 'new version';
+      setServiceWorkerDiagnostic(`Version ${version} could not cache ${asset}. The current version remains available.`);
+      return;
+    }
     if (event.data && event.data.type === 'OPEN_NOTIFICATIONS') {
       queueNotificationTap(event.data);
       return;
