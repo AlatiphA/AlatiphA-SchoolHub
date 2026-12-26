@@ -16,6 +16,7 @@ function fixture(){
   isTeacher:()=>false,classIdsForCloudSync:()=>new Set(['class1']),isHeadTeacher:()=>true,
   isCurrentSession:(token,uid,school)=>token===ctx.sessionGeneration&&uid===ctx.currentUid&&school===ctx.currentSchoolId,
   stripImagesForCloud:(_,value)=>value,
+  safetyCall:(name,data)=>{assert.equal(name,'saveSchoolEntity');assert.equal(data.expectedSchoolId,'school');return enqueue(data);},
   fieldDefault:field=>['students','classes','staff','subjects'].includes(field)?[]:{},
   scheduleCloudPush:key=>timers.push(key),setLastSyncedNow:()=>{},
   firebase:{firestore:{FieldValue:{serverTimestamp:()=>0}}},
@@ -108,13 +109,19 @@ test('service-worker upgrade deletes only older SchoolHub caches',async()=>{
  assert.deepEqual(deleted,['schoolhub-cache-v39','schoolhub-cache-v40-student-layout-sync-4','schoolhub-cache-v40-bulk-staff-attendance-5-teacher-details-1']);
 });
 
-test('moving an exception to School Open clears both cloud calendar dates atomically',async()=>{
- const start=source.indexOf('          const batch =',source.indexOf('if (dateChanged) {'));
- const end=source.indexOf('          await batch.commit();',start)+'          await batch.commit();'.length;
- const records=new Map([['old',{type:'holiday'}],['new',{type:'midterm'}]]),removed=[];let commits=0;
- const firestore=()=>({batch:()=>({delete:key=>removed.push(key),set:()=>assert.fail('open day must not write an exception'),commit:async()=>{commits++;removed.forEach(key=>records.delete(key));}})});
- firestore.FieldValue={serverTimestamp:()=>0};
- const ctx={firebase:{firestore},schoolCalendarRef:key=>key,key:'new',originalKey:'old',type:'open'};
- vm.createContext(ctx);await vm.runInContext('(async()=>{'+source.slice(start,end)+'})()',ctx);
- assert.equal(commits,1);assert.equal(records.size,0);
+test('moving an exception to School Open submits both dates to one server transaction',async()=>{
+ const calls=[],records={old:{type:'holiday'},new:{type:'midterm'}};
+ const ctx={DB:{get:()=>records},KEYS:{schoolCalendar:'calendar'},currentSchoolId:'school',safetyCall:async(name,data)=>calls.push({name,data})};
+ vm.createContext(ctx);vm.runInContext(section('function saveCalendarChange(', '\nfunction staffRef('),ctx);
+ await ctx.saveCalendarChange('new',null,'old');
+ assert.equal(calls.length,1);assert.equal(calls[0].name,'changeSchoolCalendar');
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0].data)),{key:'new',base:{type:'midterm'},value:null,expectedSchoolId:'school',previousKey:'old',previousBase:{type:'holiday'}});
+});
+test('spreadsheet imports use per-record cloud baselines and stop after a conflict',async()=>{
+ const calls=[],ctx={currentSchoolId:'school',stripImagesForCloud:(_,record)=>record,safetyCall:async(name,data)=>{calls.push({name,data});if(data.key==='new')throw Error('conflict');}};
+ vm.createContext(ctx);vm.runInContext(section('async function saveEntityImport(', '\nfunction syncKeyedCollection('),ctx);
+ await assert.rejects(ctx.saveEntityImport('students',[{id:'old',name:'Updated'},{id:'new',name:'New'},{id:'later',name:'Later'}],[{id:'old',name:'Original'}]),/conflict/);
+ assert.equal(calls.length,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0].data)),{field:'students',key:'old',base:{id:'old',name:'Original'},value:{id:'old',name:'Updated'},expectedSchoolId:'school'});
+ assert.equal(calls[1].data.base,null);
 });

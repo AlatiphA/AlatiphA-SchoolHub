@@ -135,6 +135,71 @@ function register({onCall,HttpsError,db,admin}) {
   tx.update(school,{profile:next,schemaVersion:4,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
   return {saved:true};
  }));
+ exports.saveSchoolEntity=callable(async request=>{
+  const {field,key,base,value}=request.data||{};
+  const arrays=['students','staff','classes','subjects'];
+  if(![...arrays,'schoolCalendar'].includes(field)||typeof key!=='string'||!key||key.length>500
+    ||(field!=='schoolCalendar'&&key.includes('/'))||!object(value)||(base!==null&&!object(base))
+    ||Buffer.byteLength(JSON.stringify(value))>200000)fail('invalid-argument','Invalid school record.');
+  if(['photo','signature'].some(name=>Object.hasOwn(value,name)))fail('invalid-argument','Upload images through the protected image service.');
+  if(arrays.includes(field)&&(value.id!==undefined&&value.id!==key||base?.id!==undefined&&base.id!==key))fail('invalid-argument','Record identity cannot change.');
+  return db.runTransaction(async tx=>{
+   const u=await member(tx,request),school=db.collection('schools').doc(u.schoolId),id=field==='schoolCalendar'?encodeURIComponent(key):key;
+   const ref=school.collection(field).doc(id);
+   const [existing,marker]=await Promise.all([tx.get(ref),tx.get(school.collection('deletedRecords').doc(field+'__'+id))]);
+   if(!existing.exists&&base!==null)fail('failed-precondition','This record was removed on another device. Your local edit remains pending.');
+   if(!existing.exists&&marker.exists)fail('failed-precondition','This record was deleted. Use the explicit recovery process.');
+   const remote=existing.data()||{};
+   if(arrays.includes(field)&&remote.id!==undefined&&remote.id!==key)fail('failed-precondition','Cloud record identity needs recovery.');
+   if(field==='students'){
+    const source=String(remote.classId||value.classId||''),destination=String(value.classId||'');
+    if(!destination||!(await tx.get(school.collection('classes').doc(destination))).exists)fail('failed-precondition','Choose an existing class before saving this pupil.');
+    if(u.role!=='headteacher'&&(!(u.assignedClassIds||[]).includes(source)||source!==destination))fail('permission-denied','Class access or Head Teacher transfer required.');
+   }else if(u.role!=='headteacher')fail('permission-denied','Head Teacher access required.');
+   const clean=x=>Object.fromEntries(Object.entries(x||{}).filter(([name])=>name!=='updatedAt'));
+   let merged;
+   try{merged=mergeEdit(base===null?null:clean(base),clean(value),clean(remote),()=>{});}
+   catch(error){fail(error.message==='conflict'?'aborted':'invalid-argument',error.message==='conflict'?'Another device changed this record. Your local edit remains pending for review.':'Invalid school record field.');}
+   if(!object(merged))fail('failed-precondition','This record needs recovery before saving.');
+   if(arrays.includes(field))merged.id=key;
+   if(field==='students'){
+    if(!merged.classId||!(await tx.get(school.collection('classes').doc(merged.classId))).exists)fail('failed-precondition','The pupil class changed. Reload before saving.');
+    if(u.role!=='headteacher'&&merged.classId!==remote.classId&&existing.exists)fail('permission-denied','Only the Head Teacher can transfer a pupil.');
+   }
+   if(field==='staff'&&(existing.exists&&merged.userUid!==remote.userUid||!existing.exists&&merged.userUid))fail('permission-denied','Staff account links are managed separately.');
+   // Older cloud records may still contain inline images. Preserve those
+   // unchanged until their separate image migration has completed.
+   if(Buffer.byteLength(JSON.stringify(merged))>900000)fail('resource-exhausted','School record is too large.');
+   tx.set(ref,{...merged,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+   return {saved:true,value:merged};
+  });
+ });
+ exports.changeSchoolCalendar=callable(async request=>{
+  const {key,base,value,previousKey,previousBase}=request.data||{};
+  const validKey=k=>typeof k==='string'&&k.length>0&&k.length<=500;
+  if(!validKey(key)||(previousKey!==undefined&&(!validKey(previousKey)||previousKey===key))
+    ||(base!==null&&!object(base))||(value!==null&&!object(value))
+    ||(previousKey!==undefined&&previousBase!==null&&!object(previousBase))
+    ||Buffer.byteLength(JSON.stringify(request.data||{}))>20000)fail('invalid-argument','Invalid calendar change.');
+  return db.runTransaction(async tx=>{
+   const u=await member(tx,request,true),school=db.collection('schools').doc(u.schoolId);
+   const ref=school.collection('schoolCalendar').doc(encodeURIComponent(key));
+   const oldRef=previousKey===undefined?null:school.collection('schoolCalendar').doc(encodeURIComponent(previousKey));
+   const [snap,oldSnap]=await Promise.all([tx.get(ref),oldRef?tx.get(oldRef):Promise.resolve(null)]);
+   const clean=x=>x==null?null:Object.fromEntries(Object.entries(x).filter(([name])=>name!=='updatedAt'));
+   const remote=snap.exists?clean(snap.data()):null,original=clean(base);
+   if((original!==null&&!snap.exists)||(value===null&&snap.exists&&!equal(original,remote)))fail('aborted','Calendar date changed on another device. Reload and review before saving.');
+   if(oldRef&&(!oldSnap.exists||!equal(clean(oldSnap.data()),clean(previousBase))))fail('aborted','The original calendar date changed on another device. Reload and review before moving it.');
+   if(value!==null){
+    let merged;
+    try{merged=mergeEdit(original,clean(value),remote,()=>{});}catch(error){fail('aborted','Calendar date changed on another device. Reload and review before saving.');}
+    if(!object(merged))fail('invalid-argument','Invalid calendar date.');
+    tx.set(ref,{...merged,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+   }else if(snap.exists)tx.delete(ref);
+   if(oldRef)tx.delete(oldRef);
+   return {saved:true};
+  });
+ });
  exports.getMyStaffProfile=callable(async request=>db.runTransaction(async tx=>{
   const {u,record}=await linkedTeacher(tx,request);
   return {staffRecordId:u.staffId,profile:ownProfile(record)};

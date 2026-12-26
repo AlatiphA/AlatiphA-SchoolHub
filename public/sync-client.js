@@ -52,10 +52,11 @@ async function stageWorkerField(match,alreadyLocked=false){
       if(ids.length)jobs.push(workerJob(match,'__profile__',{changes:Object.fromEntries(ids.map(id=>[id,clean[id]])),base:Object.fromEntries(ids.map(id=>[id,bases[id]??null]))},'call','saveSchoolProfile','',Object.fromEntries(ids.map(id=>[id,value[id]])),order));
     }else if(['classes','subjects','staff','students'].includes(field)){
       if(field==='students'||isHeadTeacher())for(const record of dirtyArrayRecords(match.key,value,field==='students'?classIdsForCloudSync():null)){
-        const id=String(record.id);jobs.push(workerJob(match,id,stripImagesForCloud(field,record),'upsert','',id,{[id]:record},order));
+        const id=String(record.id),base=Object.hasOwn(bases,id)?bases[id]:null;
+        jobs.push(workerJob(match,id,{field,key:id,base:base===null?null:stripImagesForCloud(field,base),value:stripImagesForCloud(field,record)},'call','saveSchoolEntity','',{[id]:record},order));
       }
     }else if(field==='schoolCalendar'&&isHeadTeacher()){
-      for(const [id,record]of Object.entries(dirtyKeyedRecords(match.key,value,null)))jobs.push(workerJob(match,id,record,'upsert','',cloudKey(id),{[id]:record},order));
+      for(const [id,record]of Object.entries(dirtyKeyedRecords(match.key,value,null)))jobs.push(workerJob(match,id,{field,key:id,base:Object.hasOwn(bases,id)?bases[id]:null,value:record},'call','saveSchoolEntity','',{[id]:record},order));
     }
     if(currentUid!==uid||currentSchoolId!==school)return;
     await SchoolHubSyncQueue.replace(uid,school,lockKey,jobs);

@@ -20,7 +20,10 @@ test('partial staff sync never deletes cloud staff, including an empty local lis
     assert.equal(writes.length,count); assert.equal(deletes.length,0);
   }
 });
-test('staff push opts out of deletion by omission', () => {
-  const staffBranch=source.slice(source.indexOf("if (field === 'staff') {",source.indexOf('function pushFieldToCloud(')),source.indexOf("if (field === 'students') {",source.indexOf('function pushFieldToCloud(')));
-  assert.match(staffBranch,/preserveMissing: true/);
+test('staff push sends only dirty staff records through conflict protected saves', () => {
+  const branch=source.slice(source.indexOf('function performFieldPush('),source.indexOf('function syncableFields('));
+  assert.match(branch,/\['classes','subjects','staff','students'\]\.includes\(field\)/);
+  assert.match(branch,/dirtyArrayRecords\(match\.key, value/);
+  assert.match(branch,/safetyCall\('saveSchoolEntity'/);
+  assert.doesNotMatch(branch,/syncCollectionArray\(/);
 });

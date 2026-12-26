@@ -27,6 +27,53 @@ test('leaf merge clears a score without losing another device subject edit',()=>
  assert.deepEqual(mergeEdit(base,desired,remote,()=>{}),{p:{math:{},english:{e:75}}});
  assert.throws(()=>mergeEdit({e:60},{e:70},{e:80},()=>{}),/conflict/);
 });
+test('entity transaction merges independent student changes and retains same-field conflicts',async()=>{
+ const f=fixture(),base={id:'p1',name:'Pupil',classId:'c1',isActive:true};
+ await f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,name:'Updated'}},'teacher'));
+ const merged=await f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,phone:'0240000000'}},'head'));
+ assert.equal(merged.value.name,'Updated');assert.equal(merged.value.phone,'0240000000');
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,name:'Conflicting'}},'teacher')),e=>e.code==='aborted');
+ assert.equal(f.records.get('schools/s/students/p1').name,'Updated');
+});
+test('entity transaction enforces class, school membership, deletion and staff identity',async()=>{
+ const f=fixture(),base={id:'p1',name:'Pupil',classId:'c1',isActive:true};
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,classId:'c2'}},'teacher')),e=>e.code==='permission-denied');
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,name:'No'}},'disabled')),e=>e.code==='permission-denied');
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base,value:{...base,name:'No'},expectedSchoolId:'other'},'head')),e=>e.code==='failed-precondition');
+ f.records.delete('schools/s/students/p1');f.records.set('schools/s/deletedRecords/students__p1',{version:'deleted'});
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'students',key:'p1',base:null,value:base},'head')),e=>e.code==='failed-precondition');
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'staff',key:'h',base:{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'},value:{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET',userUid:'teacher'}},'head')),e=>e.code==='permission-denied');
+});
+test('class, subject, staff and calendar saves use the same conflict transaction',async()=>{
+ for(const [field,key,value] of [['classes','c1',{id:'c1',name:'Class 1'}],['subjects','math',{id:'math',name:'Mathematics'}],['staff','h',{name:'Head',role:'headteacher',bankAccount:'SECRET',ghanaCard:'SECRET'}],['schoolCalendar','Term 1__2026/2027__2026-12-02',{type:'open'}]]){
+  const f=fixture(),id=field==='schoolCalendar'?encodeURIComponent(key):key,ref='schools/s/'+field+'/'+id;
+  if(!f.records.has(ref))f.records.set(ref,value);
+  await assert.rejects(f.handlers.saveSchoolEntity(f.req({field,key,base:value,value:{...value,name:'Denied'}},'teacher')),e=>e.code==='permission-denied');
+  const saved=await f.handlers.saveSchoolEntity(f.req({field,key,base:value,value:{...value,name:'Changed'}},'head'));
+  assert.equal(saved.value.name,'Changed');assert.equal(f.records.get(ref).name,'Changed');
+  await assert.rejects(f.handlers.saveSchoolEntity(f.req({field,key,base:value,value:{...value,name:'Other'}},'head')),e=>e.code==='aborted');
+ }
+});
+test('calendar date changes merge independent edits and move atomically',async()=>{
+ const f=fixture(),key='Term 1__2026/2027__2026-12-02',next='Term 1__2026/2027__2026-12-03',path='schools/s/schoolCalendar/';
+ const base={term:'Term 1',year:'2026/2027',date:'2026-12-02',type:'holiday',note:'Old'};
+ f.records.set(path+encodeURIComponent(key),base);
+ await f.handlers.changeSchoolCalendar(f.req({key,base,value:{...base,note:'New'}},'head'));
+ await assert.rejects(f.handlers.changeSchoolCalendar(f.req({key,base,value:{...base,note:'Other'}},'head')),e=>e.code==='aborted');
+ assert.equal(f.records.get(path+encodeURIComponent(key)).note,'New');
+ await f.handlers.changeSchoolCalendar(f.req({key:next,base:null,value:{...base,date:'2026-12-03'},previousKey:key,previousBase:{...base,note:'New'}},'head'));
+ assert.equal(f.records.has(path+encodeURIComponent(key)),false);
+ assert.equal(f.records.get(path+encodeURIComponent(next)).date,'2026-12-03');
+});
+test('calendar changes reject stale deletion, changed source and unauthorized accounts',async()=>{
+ const f=fixture(),key='Term 1__2026/2027__2026-12-02',base={term:'Term 1',date:'2026-12-02',type:'holiday'};
+ const path='schools/s/schoolCalendar/'+encodeURIComponent(key);f.records.set(path,base);
+ await assert.rejects(f.handlers.changeSchoolCalendar(f.req({key,base,value:null},'teacher')),e=>e.code==='permission-denied');
+ await assert.rejects(f.handlers.changeSchoolCalendar(f.req({key,base,value:null,expectedSchoolId:'other'},'head')),e=>e.code==='failed-precondition');
+ f.records.set(path,{...base,note:'Edited elsewhere'});
+ await assert.rejects(f.handlers.changeSchoolCalendar(f.req({key,base,value:null},'head')),e=>e.code==='aborted');
+ assert(f.records.has(path));
+});
 test('teacher writes require active class and subject permissions',async()=>{
  const f=fixture();const input={field:'grades',key:'c1__Term 1__2026/2027',base:{},value:{p1:{math:{e:75}}}};
  await f.handlers.saveSchoolRecord(f.req(input,'teacher'));

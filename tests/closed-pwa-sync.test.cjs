@@ -10,6 +10,8 @@ function fixture(options={}){
  return {jobs,acks,calls,meta,api,ctx,add,run:()=>ctx.SchoolHubSyncWorker.run({api})};
 }
 test('closed PWA uploads through worker with no open windows',async()=>{const f=fixture();f.add();assert.equal(await f.run(),true);assert.equal(f.calls.length,1);assert.equal(f.jobs.size,0);assert.equal(f.acks.size,1);assert.equal(f.calls[0].data.expectedSchoolId,'s');});
+test('closed PWA calls conflict protected entity save',async()=>{const f=fixture(),job=f.add('student','students');job.name='saveSchoolEntity';job.data={field:'students',key:'student',base:{id:'student',name:'Old'},value:{id:'student',name:'New'}};await f.run();assert.equal(f.calls[0].name,'saveSchoolEntity');assert.equal(f.calls[0].data.expectedSchoolId,'s');assert.equal(f.jobs.size,0);});
+test('legacy direct upsert waits for the app to restage safely',async()=>{const f=fixture(),job=f.add('student','students');job.kind='upsert';await f.run();assert.equal(f.calls.length,0);assert.equal(f.jobs.size,1);assert.match(f.jobs.get('student').error,/Open SchoolHub/);});
 test('no matching signed-in session leaves jobs untouched',async()=>{const f=fixture();f.add();f.api.auth.currentUser.uid='other';assert.equal(await f.run(),false);assert.equal(f.calls.length,0);assert.equal(f.jobs.size,1);});
 test('sign out disables worker uploads without deleting queued saves',async()=>{const f=fixture();f.add();f.meta.enabled=false;assert.equal(await f.run(),false);assert.equal(f.jobs.size,1);});
 test('missing Web Locks falls back instead of racing a window upload',async()=>{const f=fixture();f.add();delete f.ctx.navigator.locks;assert.equal(await f.run(),false);assert.equal(f.jobs.size,1);});

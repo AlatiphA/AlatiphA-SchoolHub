@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.258';
+const APP_VERSION = '40.1.259';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -4548,7 +4548,7 @@ document.getElementById('addStudentBtn').addEventListener('click', async () => {
   try{
     let photoData='';
     if(photoFile){if(photoFile.type&&!photoFile.type.startsWith('image/'))throw new Error('Choose an image file for the student profile picture.');photoData=await fileToDataUrl(photoFile);if(!isDataImage(photoData))throw new Error('The selected profile picture is not a readable image.');if(!isCurrentSession(token,userId,schoolId))return;}
-    const localOnly=FIREBASE_ENABLED&&(navigator.onLine===false||offlineAuthenticatedMode);if(FIREBASE_ENABLED&&(!sessionReady||currentStatus!=='active'||cloudHydrationInProgress||!sessionDataReady))throw new Error('School data is still synchronizing.');if(FIREBASE_ENABLED&&currentSchoolId&&!localOnly){if(cloudHydrationInProgress||!sessionDataReady)throw new Error('School data is still synchronizing.');btn.textContent='Saving…';await schoolRef().collection('students').doc(String(record.id)).set(stripImagesForCloud('students',record));if(!isCurrentSession(token,userId,schoolId))return;setLastSyncedNow();}
+    const localOnly=FIREBASE_ENABLED&&(navigator.onLine===false||offlineAuthenticatedMode);if(FIREBASE_ENABLED&&(!sessionReady||currentStatus!=='active'||cloudHydrationInProgress||!sessionDataReady))throw new Error('School data is still synchronizing.');if(FIREBASE_ENABLED&&currentSchoolId&&!localOnly){if(cloudHydrationInProgress||!sessionDataReady)throw new Error('School data is still synchronizing.');btn.textContent='Saving…';await safetyCall('saveSchoolEntity',{field:'students',key:String(record.id),base:null,value:stripImagesForCloud('students',record),expectedSchoolId:currentSchoolId});if(!isCurrentSession(token,userId,schoolId))return;setLastSyncedNow();}
     let photoStoragePath='';
     if(photoFile){photoStoragePath=schoolAssetPath(photoFile,'student-photos',record.classId+'/'+record.id);await cacheLocalImageWithMeta(imageCacheKey('student',record.id),photoData,{storagePath:photoStoragePath,sourceUrl:'',updatedAt:new Date().toISOString()});if(!isCurrentSession(token,userId,schoolId))return;record.photo=photoData;record.photoUrl='';record.photoStoragePath=photoStoragePath;}
     recoverSyncJournal();const latest=DB.get(KEYS.students,[]),existing=latest.findIndex(x=>x.id===record.id);if(existing<0)latest.push(record);else latest[existing]=record;DB.set(KEYS.students,latest,{skipCloudSync:!localOnly});studentCreatePending.delete(createKey);studentSaved=true;document.getElementById('studentSearchInput').value='';nameInput.value='';dobInput.value='';newStudentAge.value='';document.getElementById('newStudentId').value='';document.getElementById('newStudentPhone').value='';parentEmailInput.value='';document.getElementById('newStudentGender').value='';if(document.getElementById('newStudentDisability'))document.getElementById('newStudentDisability').value='';if(document.getElementById('newStudentGuardian'))document.getElementById('newStudentGuardian').value='';if(document.getElementById('newStudentHouseGps'))document.getElementById('newStudentHouseGps').value='';if(newStudentPhotoInput)newStudentPhotoInput.value='';clearNewStudentPhotoPreview();renderStudents();renderClasses();addStudentForm.classList.remove('hidden');toggleAddStudentBtn.textContent='Collapse';toggleAddStudentBtn.setAttribute('aria-expanded','true');nameInput.focus({preventScroll:true});nameInput.scrollIntoView({block:'nearest',behavior:'smooth'});auditAction('create','student',record.id,`Added student: ${record.name}`);
@@ -4640,8 +4640,7 @@ async function bulkAddPeople(kind) {
       button.textContent = `Saving ${saved} of ${total}…`;
       if (FIREBASE_ENABLED && schoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        const ref = schoolRef().collection(kind);
-        await commitChunks(chunk.map(({record}) => batch => batch.set(ref.doc(String(record.id)), stripImagesForCloud(kind, record))));
+        await saveEntityImport(kind,chunk.map(({record})=>record),[]);
         if (!isCurrentSession(token, userId, schoolId)) return;
         setLastSyncedNow();
       }
@@ -4658,7 +4657,7 @@ async function bulkAddPeople(kind) {
     alert(`Added ${saved} ${staff ? 'staff member(s)' : 'student(s)'} and saved to SchoolHub.${plan.errors.length?'\n\nThese lines were not added. Fix them and try again; they remain in the box:\n'+plan.errors.join('\n'):''}`);
   } catch (error) {
     if (isCurrentSession(token, userId, schoolId)) {
-      const message = `Confirmed ${saved} of ${total} ${kind} saved. Remaining entries are kept below; click Add All to retry.\n\n` + (error.message || error);
+      const message = `Confirmed ${saved} of ${total} ${kind} saved locally. A server interruption may have saved additional rows. Keep the remaining entries below, reconnect, and review before retrying.\n\n` + (error.message || error);
       if (feedback) { feedback.textContent = message; feedback.classList.add('show'); }
       alert(message);
     }
@@ -5442,9 +5441,7 @@ async function saveStudentImportLegacy() {
   try {
     if (FIREBASE_ENABLED && currentSchoolId) {
       if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-      const ref = schoolRef().collection('students');
-      const ops = plan.changes.map(x => batch => batch.set(ref.doc(String(x.record.id)), stripImagesForCloud('students', x.record), {merge:true}));
-      await commitChunks(ops, 10);
+      await saveEntityImport('students',plan.changes.map(x=>x.record),latest);
       if (!isCurrentSession(p.token,p.uid,p.schoolId)) return;
       setLastSyncedNow();
     }
@@ -5454,7 +5451,7 @@ async function saveStudentImportLegacy() {
     alert(`Students import saved to SchoolHub. ${plan.changes.filter(x=>x.mode==='Add').length} added; ${plan.changes.filter(x=>x.mode==='Update').length} updated.`);
   } catch (e) {
     if (btn) { btn.disabled=false; btn.textContent='Save imported students'; }
-    alert('Students import was NOT saved to SchoolHub. Your existing student list has been left unchanged.\n\n' + (e.message || e));
+    alert('Student import stopped. Your local student list is unchanged; earlier rows may have reached the cloud. Reconnect and review before retrying.\n\n' + (e.message || e));
   }
 }
 
@@ -5555,9 +5552,7 @@ async function saveStudentImport() {
   try {
     if (FIREBASE_ENABLED && currentSchoolId) {
       if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-      const ref = schoolRef().collection('students');
-      const ops = changes.map(change => batch => batch.set(ref.doc(String(change.record.id)), stripImagesForCloud('students', change.record), {merge:true}));
-      await commitChunks(ops, 10);
+      await saveEntityImport('students',changes.map(change=>change.record),latest);
       if (!isCurrentSession(pending.token,pending.uid,pending.schoolId)) return;
       setLastSyncedNow();
     }
@@ -5583,7 +5578,7 @@ async function saveStudentImport() {
     }
   } catch (error) {
     if (button) { button.disabled=false; button.textContent='Import ' + changes.length + ' ready row(s)'; }
-    alert('Ready student rows were NOT saved to SchoolHub. Your existing student list has been left unchanged.\n\n' + (error.message || error));
+    alert('Student import stopped. Your local student list is unchanged; earlier rows may have reached the cloud. Reconnect and review before retrying.\n\n' + (error.message || error));
   }
 }
 
@@ -6389,7 +6384,9 @@ function showStaffImportPreview(rows) {
       try {
         if (FIREBASE_ENABLED && currentSchoolId) {
           if (!isHeadTeacher() || currentStatus !== 'active' || cloudHydrationInProgress || !sessionDataReady) throw new Error('The school workspace is not ready for a cloud staff import. Please wait for synchronization to finish and try again.');
-          await syncCollectionArray(schoolRef().collection('staff'), mergedStaff, staff => stripImagesForCloud('staff', staff), { preserveMissing: true });
+          const changedIds=new Set(checked.changes.map(change=>change.existingId).filter(Boolean));
+          const addedIds=new Set(mergedStaff.filter(item=>!latest.some(old=>old.id===item.id)).map(item=>item.id));
+          await saveEntityImport('staff',mergedStaff.filter(item=>changedIds.has(item.id)||addedIds.has(item.id)),latest);
           if (!isCurrentSession(pending.token, pending.uid, pending.schoolId)) return;
           setLastSyncedNow();
         }
@@ -6400,7 +6397,7 @@ function showStaffImportPreview(rows) {
         alert('Staff import saved to SchoolHub. ' + added + ' added; ' + (checked.changes.length-added) + ' updated.');
       } catch (error) {
         if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Save imported staff'; }
-        alert('Staff import was NOT saved to SchoolHub. Your existing staff list has been left unchanged.\n\n' + (error.message || error));
+        alert('Staff import stopped. Your local staff list is unchanged; earlier rows may have reached the cloud. Reconnect and review before retrying.\n\n' + (error.message || error));
       }
     });
   }
@@ -7752,7 +7749,7 @@ function renderSchoolCalendarTab() {
     try {
       if (FIREBASE_ENABLED && currentSchoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        await schoolCalendarRef(key).delete();
+        await saveCalendarChange(key, null);
         setLastSyncedNow();
       }
       const all = DB.get(KEYS.schoolCalendar, {});
@@ -7781,10 +7778,7 @@ function renderSchoolCalendarTab() {
     try {
       if (FIREBASE_ENABLED && currentSchoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        const batch = firebase.firestore().batch();
-        batch.set(schoolCalendarRef(key), { term, year, date, type, note, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-        if (previousKey && previousKey !== key) batch.delete(schoolCalendarRef(previousKey));
-        await batch.commit();
+        await saveCalendarChange(key, { term, year, date, type, note }, previousKey && previousKey !== key ? previousKey : undefined);
         setLastSyncedNow();
       }
       const all = DB.get(KEYS.schoolCalendar, {});
@@ -7848,7 +7842,7 @@ function renderSchoolCalendar() {
     try {
       if (FIREBASE_ENABLED && currentSchoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        await schoolCalendarRef(key).delete();
+        await saveCalendarChange(key, null);
         setLastSyncedNow();
       }
       const all = DB.get(KEYS.schoolCalendar, {});
@@ -7878,20 +7872,7 @@ function renderSchoolCalendar() {
     try {
       if (FIREBASE_ENABLED && currentSchoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        if (dateChanged) {
-          const batch = firebase.firestore().batch();
-          if (type !== 'open') {
-            batch.set(schoolCalendarRef(key), { term, year, date, type, note, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-          } else {
-            batch.delete(schoolCalendarRef(key));
-          }
-          batch.delete(schoolCalendarRef(originalKey));
-          await batch.commit();
-        } else if (type === 'open') {
-          await schoolCalendarRef(key).delete();
-        } else {
-          await schoolCalendarRef(key).set({ term, year, date, type, note, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge:true });
-        }
+        await saveCalendarChange(key, type === 'open' ? null : { term, year, date, type, note }, dateChanged ? originalKey : undefined);
         setLastSyncedNow();
       }
       if (dateChanged) delete all[originalKey];
@@ -7918,7 +7899,7 @@ function renderSchoolCalendar() {
     try {
       if (FIREBASE_ENABLED && currentSchoolId) {
         if (cloudHydrationInProgress || !sessionDataReady) throw new Error('School data is still synchronizing.');
-        await schoolCalendarRef(key).delete();
+        await saveCalendarChange(key, null);
         setLastSyncedNow();
       }
       const all = DB.get(KEYS.schoolCalendar, {});
@@ -12094,6 +12075,16 @@ function schoolCalendarRef(key) {
   return schoolRef().collection('schoolCalendar').doc(cloudKey(key));
 }
 
+function saveCalendarChange(key, value, previousKey) {
+  const records = DB.get(KEYS.schoolCalendar, {});
+  const data = {key,base:Object.hasOwn(records,key)?records[key]:null,value,expectedSchoolId:currentSchoolId};
+  if (previousKey !== undefined) {
+    data.previousKey=previousKey;
+    data.previousBase=Object.hasOwn(records,previousKey)?records[previousKey]:null;
+  }
+  return safetyCall('changeSchoolCalendar',data);
+}
+
 function staffRef(id) {
   return schoolRef().collection('staff').doc(id);
 }
@@ -13746,6 +13737,14 @@ function syncCollectionArray(ref, items, cleanFn, options) {
     options?.maxBatchSize || 220);
 }
 
+async function saveEntityImport(field, records, previous) {
+  const originals=new Map((previous||[]).filter(item=>item?.id!=null).map(item=>[String(item.id),item]));
+  for(const record of records){
+    const key=String(record.id),base=originals.get(key)||null;
+    await safetyCall('saveSchoolEntity',{field,key,base:base?stripImagesForCloud(field,base):null,value:stripImagesForCloud(field,record),expectedSchoolId:currentSchoolId});
+  }
+}
+
 function syncKeyedCollection(ref, entries, makeData, allowedClassIds) {
   // Legacy compatibility helper. It is intentionally UPSERT-ONLY.
   // Explicit Delete/Clear handlers own all cloud deletions.
@@ -13835,30 +13834,15 @@ function performFieldPush(match) {
     const changes=Object.fromEntries(pushedIds.map(id=>[id,clean[id]]));
     const base=Object.fromEntries(pushedIds.map(id=>[id,bases[id]??null]));
     promise=safetyCall('saveSchoolProfile',{changes,base});
-  } else if (field === 'classes') {
-    if (!isHeadTeacher()) return Promise.resolve();
-    const items = dirtyArrayRecords(match.key, value);
+  } else if (['classes','subjects','staff','students'].includes(field)) {
+    if (field !== 'students' && !isHeadTeacher()) return Promise.resolve();
+    const bases = syncBaseValues.get(match.key) || {};
+    const items = dirtyArrayRecords(match.key, value, field === 'students' ? classIdsForCloudSync() : null);
     pushedIds = items.map(item => String(item.id));
-    promise = syncCollectionArray(schoolRef().collection('classes'), items,
-      c => Object.assign({}, c, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }));
-  } else if (field === 'subjects') {
-    if (!isHeadTeacher()) return Promise.resolve();
-    const items = dirtyArrayRecords(match.key, value);
-    pushedIds = items.map(item => String(item.id));
-    promise = syncCollectionArray(schoolRef().collection('subjects'), items,
-      s => Object.assign({}, s, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }));
-  } else if (field === 'staff') {
-    if (!isHeadTeacher()) return Promise.resolve();
-    const items = dirtyArrayRecords(match.key, value);
-    pushedIds = items.map(item => String(item.id));
-    promise = syncCollectionArray(schoolRef().collection('staff'), items,
-      s => stripImagesForCloud('staff', s), { preserveMissing: true });
-  } else if (field === 'students') {
-    const allowed = classIdsForCloudSync();
-    const items = dirtyArrayRecords(match.key, value, allowed);
-    pushedIds = items.map(item => String(item.id));
-    promise = syncCollectionArray(schoolRef().collection('students'), items,
-      s => stripImagesForCloud('students', s), { maxBatchSize: 10 });
+    promise = Promise.all(items.map(item => {
+      const key = String(item.id), base = Object.hasOwn(bases,key) ? bases[key] : null;
+      return safetyCall('saveSchoolEntity', {field,key,base:base === null ? null : stripImagesForCloud(field,base),value:stripImagesForCloud(field,item),expectedSchoolId:currentSchoolId});
+    }));
   } else if (field === 'grades') {
     const allowed = classIdsForCloudSync();
     const entries = dirtyKeyedRecords(match.key, value, allowed);
@@ -13886,8 +13870,8 @@ function performFieldPush(match) {
     if (!isHeadTeacher()) return Promise.resolve();
     const entries = dirtyKeyedRecords(match.key, value, null);
     pushedIds = Object.keys(entries);
-    promise = syncKeyedCollection(schoolRef().collection('schoolCalendar'), entries,
-      (key, record) => Object.assign({}, record, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() }), null);
+    const bases = syncBaseValues.get(match.key) || {};
+    promise = Promise.all(pushedIds.map(key => safetyCall('saveSchoolEntity', {field,key,base:Object.hasOwn(bases,key)?bases[key]:null,value:entries[key],expectedSchoolId:currentSchoolId})));
   } else if (field === 'remarks') {
     const allowed = classIdsForCloudSync();
     const entries = dirtyKeyedRecords(match.key, value, allowed);

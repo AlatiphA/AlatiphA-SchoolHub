@@ -19,13 +19,14 @@
   function permanent(error){return /(?:^|\/)(invalid-argument|failed-precondition|aborted|permission-denied|unauthenticated|not-found|already-exists)$/.test(String(error?.code||''));}
   async function execute(job,api){
     if(job.kind==='call'){
-      if(!['saveSchoolRecord','saveSchoolProfile','updateSchoolFees','updateSchoolOperations'].includes(job.name))throw Error('Unknown background operation.');
+      if(!['saveSchoolRecord','saveSchoolProfile','saveSchoolEntity','updateSchoolFees','updateSchoolOperations'].includes(job.name))throw Error('Unknown background operation.');
       await api.functions.httpsCallable(job.name)({...job.data,expectedSchoolId:job.schoolId});return;
     }
-    if(job.kind!=='upsert'||!['classes','subjects','students','staff','schoolCalendar'].includes(job.field)||!job.recordId||job.recordId.includes('/'))throw Error('Invalid background upsert.');
-    const data={...job.data};
-    if(['classes','subjects','schoolCalendar'].includes(job.field))data.updatedAt=root.firebase.firestore.FieldValue.serverTimestamp();
-    await api.db.collection('schools').doc(job.schoolId).collection(job.field).doc(job.recordId).set(data,{merge:true});
+    // Older worker versions staged direct upserts without a cloud baseline.
+    // Keep those jobs for reopening and restaging through saveSchoolEntity;
+    // sending them now could overwrite another device's newer fields.
+    const error=Error('Open SchoolHub to review and retry this older pending record.');
+    error.code='failed-precondition';throw error;
   }
   async function run(options={}){
     const queue=root.SchoolHubSyncQueue;

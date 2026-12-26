@@ -22,13 +22,20 @@
  }
  function plan(base,local,cloud){const changes=[];merge(base,local,cloud,null,changes);return {base:clone(base),local:clone(local),cloud:clone(cloud),changes};}
  function resolve(review,choices){return merge(review.base,review.local,review.cloud,choices||{},null);}
- const supported=['settings','grades','attendance','teacherAttendance','remarks'];
+ const entityArrays=['students','staff','classes','subjects'];
+ const supported=['settings','grades','attendance','teacherAttendance','remarks',...entityArrays,'schoolCalendar'];
  let opened=null,reading=0;
  const element=id=>document.getElementById(id);
  const status=text=>{const el=element('syncReviewStatus');if(el)el.textContent=text;};
  function context(){return {token:sessionGeneration,uid:currentUid,school:currentSchoolId};}
  function active(c){return !!c.uid&&!!c.school&&isCurrentSession(c.token,c.uid,c.school)&&currentStatus==='active'&&sessionReady&&sessionDataReady&&!offlineAuthenticatedMode;}
- function allowed(field,key){return supported.includes(field)&&(isHeadTeacher()||(['grades','attendance','remarks'].includes(field)&&classIdsForCloudSync().has(key.split('__')[0])));}
+ function allowed(field,key){
+  if(!supported.includes(field))return false;
+  if(isHeadTeacher())return true;
+  if(['grades','attendance','remarks'].includes(field))return classIdsForCloudSync().has(key.split('__')[0]);
+  if(field==='students')return classIdsForCloudSync().has(DB.get(KEYS.students,[]).find(x=>String(x.id)===key)?.classId);
+  return false;
+ }
  function targets(){
   if(!currentUid||!currentSchoolId||currentStatus!=='active')return [];
   const rows=[];
@@ -42,6 +49,11 @@
  }
  function label(t){
   if(t.field==='settings')return 'School setup';
+  if(entityArrays.includes(t.field)){
+   const record=DB.get(t.rawKey,[]).find(x=>String(x.id)===t.key);
+   return ({students:'Pupil',staff:'Staff',classes:'Class',subjects:'Subject'})[t.field]+' · '+(record?.name||t.key);
+  }
+  if(t.field==='schoolCalendar')return 'School calendar · '+t.key.replaceAll('__',' · ');
   const parts=t.key.split('__'),classes=DB.get(KEYS.classes,[]),cls=classes.find(c=>String(c.id)===parts[0]);
   const names={attendance:'Pupil attendance',teacherAttendance:'Teacher attendance',grades:'Grades',remarks:'Remarks'};
   return names[t.field]+' · '+(t.field==='teacherAttendance'?parts.join(' · '):[cls?.name||parts[0],...parts.slice(1)].join(' · '));
@@ -56,13 +68,17 @@
   if(opened&&!active(opened.context)){opened=null;element('syncReviewPreview')?.replaceChildren();status('');}
  }
  function localSnapshot(t){
-  const value=DB.get(t.rawKey,{}),bases=syncBaseValues.get(t.rawKey)||{};
+  const value=DB.get(t.rawKey,entityArrays.includes(t.field)?[]:{}),bases=syncBaseValues.get(t.rawKey)||{};
   if(t.field==='settings'){
    const clean=stripImagesForCloud('settings',value),ids=dirtyIdsFor(t.rawKey).filter(id=>Object.hasOwn(clean,id)&&id!=='teacherName');
    return {local:Object.fromEntries(ids.map(id=>[id,clean[id]])),base:Object.fromEntries(ids.map(id=>[id,bases[id]??null])),ids};
   }
   const clean=x=>Object.fromEntries(Object.entries(x||{}).filter(([k])=>k!=='updatedAt'));
-  return {local:clean(value[t.key]),base:clean(bases[t.key]),ids:[t.key]};
+  if(entityArrays.includes(t.field)){
+   const record=value.find(x=>String(x.id)===t.key),base=bases[t.key];
+   return {local:record?clean(stripImagesForCloud(t.field,record)):null,base:base?clean(stripImagesForCloud(t.field,base)):null,ids:[t.key]};
+  }
+  return {local:clean(value[t.key]),base:bases[t.key]===null?null:clean(bases[t.key]),ids:[t.key]};
  }
  function unchanged(r){return active(r.context)&&allowed(r.target.field,r.target.key)&&dirtyIdsFor(r.target.rawKey).some(id=>r.snapshot.ids.includes(id))&&equal(localSnapshot(r.target),r.snapshot);}
  function describe(value){if(value===undefined)return '(removed)';if(value===null)return '(not set)';if(typeof value==='string'){const marks={P:'Present (P)',L:'Late (L)',A:'Absent (A)',E:'Excused (E)',O:'Other (O)',S:'Strike (S)','':'Not marked'};return Object.hasOwn(marks,value)?marks[value]:value;}return JSON.stringify(value);}
@@ -96,7 +112,7 @@
     const doc=await schoolRef().get({source:'server'});if(!doc.exists)throw Error('School profile is unavailable.');
     cloud=Object.fromEntries(snapshot.ids.map(id=>[id,doc.data()?.profile?.[id]??null]));
    }else{
-    const id=cloudKey(target.key),ref=schoolRef();
+    const id=entityArrays.includes(target.field)?target.key:cloudKey(target.key),ref=schoolRef();
     const [doc,marker]=await Promise.all([ref.collection(target.field).doc(id).get({source:'server'}),ref.collection('deletedRecords').doc(target.field+'__'+id).get({source:'server'})]);
     version=marker.exists?(marker.data().version||'legacy-deletion'):null;
     if(!doc.exists||version!==recordDeletionVersion(target.field,target.key))throw Error('This record was removed or cleared. Your local edit is retained; it cannot be restored through conflict review.');
@@ -116,9 +132,18 @@
    // Preserve the old draft before rebasing only this explicitly reviewed record.
    localStorage.setItem('arc_sync_review_backup__'+r.context.school+'__'+r.context.uid+'__'+Date.now(),JSON.stringify({field:r.target.field,key:r.target.key,savedAt:Date.now(),...r.snapshot,cloud:r.plan.cloud,resolved}));
    if(!unchanged(r))throw Error('The saved edit changed. Open a fresh review.');
-   const value=DB.get(r.target.rawKey,{}),bases={...(syncBaseValues.get(r.target.rawKey)||{})};
+   const value=DB.get(r.target.rawKey,entityArrays.includes(r.target.field)?[]:{}),bases={...(syncBaseValues.get(r.target.rawKey)||{})};
    if(r.target.field==='settings')for(const id of r.snapshot.ids){bases[id]=r.plan.cloud[id];if(resolved[id]===undefined)delete value[id];else value[id]=resolved[id];}
-   else {if(r.version!==recordDeletionVersion(r.target.field,r.target.key))throw Error('The record was cleared. Open a fresh review.');bases[r.target.key]=r.plan.cloud;value[r.target.key]=resolved;}
+   else {
+    if(r.version!==recordDeletionVersion(r.target.field,r.target.key))throw Error('The record was cleared. Open a fresh review.');
+    bases[r.target.key]=r.plan.cloud;
+    if(entityArrays.includes(r.target.field)){
+     const index=value.findIndex(x=>String(x.id)===r.target.key);
+     if(index<0||!resolved||resolved.id!==r.target.key)throw Error('The local record changed. Open a fresh review.');
+     const images=Object.fromEntries(Object.entries(value[index]).filter(([name])=>['photo','signature'].includes(name)));
+     value[index]={...images,...resolved};
+    }else value[r.target.key]=resolved;
+   }
    syncBaseValues.set(r.target.rawKey,bases);
    try { DB.set(r.target.rawKey,value); } catch(error) { sessionDataReady=false; throw Error('Local storage could not finish saving. Uploads are paused. Keep browser data intact and reopen after freeing space; the saved recovery journal is retained.'); } // Durable journal retains both choices and reviewed baseline.
    opened=null;element('syncReviewPreview').replaceChildren();status('Reviewed choices saved. Retrying with normal cloud conflict checks…');

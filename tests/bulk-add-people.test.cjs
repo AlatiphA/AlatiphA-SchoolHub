@@ -18,11 +18,10 @@ function fixture(kind = 'students') {
     requireHeadTeacher:()=>true, requireClassAccess:()=>true,
     isCurrentSession:(token,user,school)=>token===ctx.sessionGeneration && user===ctx.currentUid && school===ctx.currentSchoolId,
     schoolRef:()=>({collection:name=>({doc:id=>`${name}/${id}`})}), stripImagesForCloud:(_,record)=>record,
-    commitChunks:async ops=>{
+    saveEntityImport:async (collection,records)=>{
       calls++;
-      assert.ok(ops.length <= 10, 'bulk creates leave room for rules lookups');
-      const batch = [];
-      ops.forEach(op=>op({set:(path,record)=>batch.push([path,record])}));
+      assert.ok(records.length <= 10, 'bulk creates stay in bounded groups');
+      const batch = records.map(record=>[`${collection}/${record.id}`,record]);
       if (ctx.failAt === calls && !ctx.loseAck) throw Error('Network failed');
       batch.forEach(([path,record])=>cloud.set(path,record)); writes.push(batch);
       if (ctx.failAt === calls) throw Error('Acknowledgement lost');
