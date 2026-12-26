@@ -3,6 +3,28 @@
 (() => {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const callable = name => firebase.functions().httpsCallable(name);
+  let clearParentStatementPrint = null;
+
+  function printParentStatement(section) {
+    clearParentStatementPrint?.();
+    const card = section?.closest('.parent-learner-card');
+    document.querySelectorAll('.parent-print-target').forEach(node => node.classList.remove('parent-print-target'));
+    card?.classList.add('parent-print-target');
+    document.body.classList.add('parent-print-statement');
+    let fallback;
+    const cleanup = () => {
+      clearTimeout(fallback);
+      document.body.classList.remove('parent-print-statement');
+      card?.classList.remove('parent-print-target');
+      window.removeEventListener('afterprint', cleanup);
+      if (clearParentStatementPrint === cleanup) clearParentStatementPrint = null;
+    };
+    clearParentStatementPrint = cleanup;
+    fallback = setTimeout(cleanup, 600000);
+    window.addEventListener('afterprint', cleanup, { once: true });
+    try { window.print(); }
+    catch (error) { cleanup(); alert('Unable to open printing. Please try again.'); }
+  }
 
   async function refreshParentPortalManager() {
     const host = document.getElementById('parentPortalManager');
@@ -234,15 +256,7 @@
       </article>`;
     }).join('') || '<div class="parent-card"><p>No learner is currently linked to this account. Contact the school.</p></div>';
     cards.querySelectorAll('.parent-open-chat').forEach(button => button.addEventListener('click', () => window.openParentChat?.(button.dataset.studentId)));
-    cards.querySelectorAll('.parent-print-statement').forEach(button => button.addEventListener('click', () => {
-      const section = button.closest('.parent-finance');
-      document.querySelectorAll('.parent-print-target').forEach(node => node.classList.remove('parent-print-target'));
-      section?.closest('.parent-learner-card')?.classList.add('parent-print-target');
-      document.body.classList.add('parent-print-statement');
-      const cleanup = () => { document.body.classList.remove('parent-print-statement'); section?.closest('.parent-learner-card')?.classList.remove('parent-print-target'); window.removeEventListener('afterprint', cleanup); };
-      window.addEventListener('afterprint', cleanup);
-      window.print();
-    }));
+    cards.querySelectorAll('.parent-print-statement').forEach(button => button.addEventListener('click', () => printParentStatement(button.closest('.parent-finance'))));
     cards.querySelectorAll('.parent-report-download').forEach(button => button.addEventListener('click', async () => {
       button.disabled = true;
       button.textContent = 'Preparing PDF…';
@@ -389,7 +403,7 @@
     const user = firebase.auth().currentUser;
     if (user) loadParentData(user);
   });
-  document.getElementById('parentPrint').addEventListener('click', () => window.print());
+  document.getElementById('parentPrint').addEventListener('click', () => { clearParentStatementPrint?.(); window.print(); });
   document.getElementById('parentSignOut').addEventListener('click', () => firebase.auth().signOut());
 
   updateAuthMode();

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.254';
+const APP_VERSION = '40.1.255';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5663,6 +5663,7 @@ function renderStudentDetailsTable() {
 }
 
 function printTableDocument(title, bodyHtml, css, onError = 'Unable to open printing.') {
+  window.SchoolHubPrintAttendanceHost?.activeCleanup?.();
   if (typeof printTableDocument.activeCleanup === 'function') printTableDocument.activeCleanup();
   const host = document.createElement('div');
   host.id = 'schoolhubTablePrintHost';
@@ -5747,12 +5748,6 @@ renderStudents = function() {
 setTimeout(() => {
   installStudentTabUpgrade();
   renderStudentDetailsTable();
-  const staffPrint = document.getElementById('printStaffBtn');
-  if (staffPrint) {
-    const replacement = staffPrint.cloneNode(true);
-    staffPrint.parentNode.replaceChild(replacement, staffPrint);
-    replacement.addEventListener('click', printStaffDetailsTableOnly);
-  }
 }, 0);
 
 
@@ -6400,32 +6395,6 @@ function showStaffImportPreview(rows) {
   host.scrollIntoView({block:'start',behavior:'smooth'});
 }
 
-function printStaffDetails() {
-  if (!canManageStaffWorkspace()) return;
-  const columns = StaffTransfer.columns(STAFF_FIELDS);
-  const search = document.getElementById('staffSearch').value.trim().toLowerCase();
-  const staff = DB.get(KEYS.staff, []).filter(st => columns.some(f => String(st[f.key] || '').toLowerCase().includes(search)));
-  if (!staff.length) { alert('No staff to print. Clear your search or add staff first.'); return; }
-  document.getElementById('staffPrintFrame')?.remove();
-  const frame = document.createElement('iframe');
-  frame.id = 'staffPrintFrame';
-  frame.title = 'Staff print preview';
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1100px;height:800px;border:0';
-  const identity = columns.slice(0, 2), details = columns.slice(2);
-  const sections = [];
-  for (let i = 0; i < details.length; i += 5) {
-    const fields = identity.concat(details.slice(i, i + 5));
-    sections.push('<section><h1>' + escapeHtml(DB.get(KEYS.settings, {}).schoolName || 'School') + '</h1><h2>Staff details — Part ' + (i / 5 + 1) + '</h2><p>' + staff.length + ' staff · ' + escapeHtml(new Date().toLocaleDateString()) + (search ? ' · Search: ' + escapeHtml(search) : '') + '</p><table><thead><tr>' + fields.map(f => '<th>' + escapeHtml(f.label) + '</th>').join('') + '</tr></thead><tbody>' + staff.map(st => '<tr>' + fields.map(f => '<td>' + escapeHtml(String(st[f.key] || '—')) + '</td>').join('') + '</tr>').join('') + '</tbody></table></section>');
-  }
-  frame.onload = () => {
-    frame.contentWindow.addEventListener('afterprint', () => frame.remove(), { once: true });
-    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
-    catch (error) { frame.remove(); alert('Unable to open printing. Please try again.'); }
-  };
-  frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><title>Staff details</title><style>@page{size:A4 landscape;margin:12mm}body{font:11px Arial,sans-serif;color:#111}h1{font-size:20px;margin:0 0 6px}h2{font-size:15px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #aaa;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}section+section{break-before:page}</style></head><body>' + sections.join('') + '</body></html>';
-  document.body.appendChild(frame);
-}
-
 document.getElementById('checkStaffRecoveryBtn').addEventListener('click', async () => {
   if (!canManageStaffWorkspace()) return;
   const token = sessionGeneration, userId = currentUid, schoolId = currentSchoolId;
@@ -6486,7 +6455,7 @@ document.getElementById('checkStaffRecoveryBtn').addEventListener('click', async
     if (isCurrentSession(token, userId, schoolId)) host.textContent = 'Could not finish the recovery check: ' + error.message;
   }
 });
-document.getElementById('printStaffBtn').addEventListener('click', printStaffDetails);
+document.getElementById('printStaffBtn').addEventListener('click', printStaffDetailsTableOnly);
 document.getElementById('staffSearch').addEventListener('input', () => {
   staffListVisibleCount = STAFF_RESULTS_PAGE_SIZE;
   staffTableVisibleCount = STAFF_RESULTS_PAGE_SIZE;
@@ -7168,10 +7137,30 @@ function buildAttendanceReportPrintHost() {
   document.body.appendChild(host); return host;
 }
 
+function printAttendanceHost(host, onError = 'Unable to open the print dialog. Please try again.') {
+  if (typeof printAttendanceHost.activeCleanup === 'function') printAttendanceHost.activeCleanup();
+  document.body.classList.add('attendance-print-mode');
+  let finished = false;
+  let fallback;
+  const cleanup = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(fallback);
+    document.body.classList.remove('attendance-print-mode');
+    host.remove();
+    window.removeEventListener('afterprint', cleanup);
+    if (printAttendanceHost.activeCleanup === cleanup) printAttendanceHost.activeCleanup = null;
+  };
+  printAttendanceHost.activeCleanup = cleanup;
+  fallback = setTimeout(cleanup, 600000);
+  window.addEventListener('afterprint', cleanup, { once: true });
+  try { window.print(); }
+  catch (error) { cleanup(); alert(onError); }
+}
+window.SchoolHubPrintAttendanceHost = printAttendanceHost;
+
 function printAttendanceReport(){
-  const host=buildAttendanceReportPrintHost(); document.body.classList.add('attendance-print-mode');
-  const cleanup=()=>{document.body.classList.remove('attendance-print-mode');if(host.parentNode)host.parentNode.removeChild(host);window.removeEventListener('afterprint',cleanup);};
-  window.addEventListener('afterprint',cleanup,{once:true}); setTimeout(()=>{try{window.print();}catch(e){cleanup();alert('Unable to open the print dialog. Please try again.');}setTimeout(cleanup,15000);},100);
+  printAttendanceHost(buildAttendanceReportPrintHost());
 }
 
 async function downloadAttendanceReportPdf(){
@@ -8702,21 +8691,7 @@ async function downloadAttendancePrintLayoutPdf(options) {
 }
 
 function printAttendanceSummary() {
-  // Do not use window.open(). Mobile browsers may turn that into an
-  // about:blank page or block the print window. Print the report in-place.
-  const host = buildAttendancePrintHost();
-  document.body.classList.add('attendance-print-mode');
-  const cleanup = () => {
-    document.body.classList.remove('attendance-print-mode');
-    if (host && host.parentNode) host.parentNode.removeChild(host);
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup, { once: true });
-  setTimeout(() => {
-    try { window.print(); }
-    catch (e) { cleanup(); alert('Unable to open the print dialog. Please try again.'); }
-    setTimeout(cleanup, 15000);
-  }, 100);
+  printAttendanceHost(buildAttendancePrintHost());
 }
 
 async function downloadAttendanceSummaryPdf() {

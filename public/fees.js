@@ -584,11 +584,17 @@ function feeStatementHtml(statement,categoryMap,schoolName,{print=false,settings
 
 function bindFeePrintButton(overlay,logoReady){
  const button=overlay.querySelector('[data-print]'),token=sessionGeneration,userId=currentUid,schoolId=currentSchoolId;
- button.onclick=async()=>{
-  if(button.disabled)return;
-  const label=button.textContent;button.disabled=true;button.textContent='Preparing printout…';
-  try{await logoReady;if(overlay.isConnected&&isCurrentSession(token,userId,schoolId)&&canCollectSchoolFees()){button.textContent='Opening print preview…';window.print();}}
-  finally{button.disabled=false;button.textContent=label;}
+ const label=button.textContent;
+ button.disabled=true;button.textContent='Preparing printout…';
+ Promise.resolve(logoReady).catch(error=>console.warn('Fee logo unavailable for printing:',error)).then(()=>{
+  if(!overlay.isConnected)return;
+  button.textContent=label;
+  button.disabled=false;
+ });
+ button.onclick=()=>{
+  if(button.disabled||!overlay.isConnected||!isCurrentSession(token,userId,schoolId)||!canCollectSchoolFees())return;
+  window.SchoolHubPrintAttendanceHost?.activeCleanup?.();
+  window.print();
  };
 }
 
