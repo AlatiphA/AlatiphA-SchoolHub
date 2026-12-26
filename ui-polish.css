@@ -1504,7 +1504,7 @@
 .broadsheet-summary{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 0 18px}
 .broadsheet-summary span{border:1px solid #d7cfbd;border-radius:999px;padding:7px 14px;background:#f8f5eb;white-space:nowrap}
 .broadsheet-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid #d7cfbd;border-radius:12px}
-.broadsheet-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.9rem}
+.broadsheet-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:.9rem;color:#1b2c23}
 .broadsheet-table th,.broadsheet-table td{border-right:1px solid #e0dacd;border-bottom:1px solid #e0dacd;padding:13px 16px;min-width:104px;text-align:center;vertical-align:middle;white-space:normal}
 .broadsheet-table th:last-child,.broadsheet-table td:last-child{border-right:0}
 .broadsheet-table tbody tr:last-child th,.broadsheet-table tbody tr:last-child td{border-bottom:0}
@@ -1525,8 +1525,8 @@
 #app #view-reports>#reportReadinessPanel:not([hidden]){display:block;max-width:100%;font-size:14px;}
 #app #view-reports>#reportReadinessPanel h3{font-size:18px;}
 #app #view-reports>#reportReadinessPanel :is(p,div){max-width:72ch;}
-#app #view-reports>.broadsheet-panel{grid-column:1/-1;min-width:0;box-sizing:border-box;background:var(--surface-alt);color:var(--paper);border-color:var(--rule);}
-#app #view-reports>.broadsheet-panel>.hint{max-width:72ch;color:var(--muted);font-size:14px;line-height:1.5;}
+#app #view-reports>.broadsheet-panel{grid-column:1/-1;min-width:0;box-sizing:border-box;}
+#app #view-reports>.broadsheet-panel>.hint{max-width:72ch;color:#42564b;font-size:14px;line-height:1.5;}
 #app #view-reports>.broadsheet-panel .broadsheet-actions{margin-bottom:0;}
 #app #view-reports>.broadsheet-panel .broadsheet-actions button{width:auto;min-width:0;}
 #app #view-reports>#reportShareQueue>.hint{font-size:14px;line-height:1.5;}
