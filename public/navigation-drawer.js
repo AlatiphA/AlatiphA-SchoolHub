@@ -10,6 +10,31 @@
   const profileMenu = document.querySelector('.topbar .profile-menu');
   if (!drawer || !toggle || !closeButton || !backdrop || !nav || !profileHost || !profileMenu) return;
   profileHost.append(profileMenu);
+  const profileButton = document.getElementById('profileBtn');
+  const identity = drawer.querySelector('.schoolhub-drawer-identity');
+  if (profileButton && identity) profileButton.prepend(identity);
+  const extras = document.getElementById('schoolHubDrawerExtras');
+  const installButton = document.getElementById('schoolHubDrawerInstall');
+  const syncBadge = document.getElementById('syncStatusBtn');
+  function refreshInstallVisibility() {
+    if (installButton) installButton.hidden = window.SchoolHubInstall?.isInstalled?.() ??
+      (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
+  }
+  function showSyncState() {
+    if (!syncBadge) return;
+    const visible = !syncBadge.classList.contains('hidden');
+    const waiting = visible && typeof pendingSyncCountForCurrentSchool === 'function' && pendingSyncCountForCurrentSchool() > 0;
+    const attention = waiting || (visible && syncBadge.dataset.state === 'error');
+    toggle.classList.toggle('has-sync-alert', attention);
+    toggle.title = attention ? 'Sync needs your attention' : '';
+    const state = document.getElementById('schoolHubDrawerSyncState');
+    if (state) state.textContent = visible ? syncBadge.textContent : '';
+  }
+  if (syncBadge && typeof MutationObserver === 'function') {
+    new MutationObserver(showSyncState).observe(syncBadge, {attributes:true, childList:true, characterData:true, subtree:true});
+  }
+  showSyncState();
+  window.addEventListener('appinstalled', () => { if (installButton) installButton.hidden = true; });
 
   const groups = [
     ['Main navigation', ['home', 'students', 'attendance', 'grades', 'remarks', 'reports']],
@@ -71,8 +96,10 @@
         }
         nav.append(section);
       }
+      if (extras) nav.append(extras);
       renderedDestinations = visibilityKey;
     }
+    refreshInstallVisibility();
     nav.querySelectorAll('button[data-view]').forEach(button => {
       const active = button.dataset.view === activeView;
       button.classList.toggle('active', active);
@@ -107,6 +134,7 @@
 
   function close({focus = true, save = true} = {}) {
     document.getElementById('profileDropdown').classList.add('hidden');
+    if (profileButton) profileButton.setAttribute('aria-expanded', 'false');
     drawer.inert = true;
     drawer.setAttribute('aria-hidden', 'true');
     drawer.removeAttribute('role');

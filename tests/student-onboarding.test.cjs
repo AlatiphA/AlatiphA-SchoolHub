@@ -23,6 +23,10 @@ test('template download and import use the existing workbook handlers exactly on
 test('three onboarding methods are ordered and Excel controls are outside the export/print toolbar',()=>{
  const single=html.indexOf('id="addStudentForm"'),bulk=html.indexOf('id="bulkStudentForm"'),excel=html.indexOf('id="studentExcelForm"');assert(single<bulk&&bulk<excel);
  for(const id of ['studentTemplateBtn','importStudentsBtn','studentImportInput','studentImportPreview']){assert.equal([...html.matchAll(new RegExp('id="'+id+'"','g'))].length,1);assert(html.indexOf('id="'+id+'"')>excel);}
- const install=source.slice(source.indexOf('function installStudentTabUpgrade()'),source.indexOf('function studentClassName('));assert(!install.includes('id="studentTemplateBtn"'));assert(!install.includes('id="importStudentsBtn"'));assert(install.includes('id="exportStudentsBtn"'));assert(install.includes('id="printStudentsBtn"'));
+ const install=source.slice(source.indexOf('function installStudentTabUpgrade()'),source.indexOf('function studentClassName('));assert(!install.includes('id="studentTemplateBtn"'));assert(!install.includes('id="importStudentsBtn"'));
+ const table=source.slice(source.indexOf('function renderStudentDetailsTable()'),source.indexOf('function printTableDocument('));
+ assert(table.includes('id="exportStudentsBtn"'));assert(table.includes('id="printStudentsBtn"'));
+ assert(table.indexOf('studentDetailsTableHtml(pageRows)')<table.indexOf('id="exportStudentsBtn"'));
+ assert(table.indexOf('id="exportStudentsBtn"')<table.indexOf('id="printStudentsBtn"'));
  assert(html.includes('id="bulkStudentForm" class="stack student-onboarding-panel hidden"'));assert(html.includes('id="studentExcelForm" class="stack student-onboarding-panel hidden"'));
 });

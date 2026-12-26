@@ -1605,7 +1605,7 @@
   .schoolhub-drawer-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .schoolhub-drawer-account{flex:none;max-height:min(60dvh,560px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--rule);background:var(--surface)}
   .schoolhub-drawer-identity{display:flex;align-items:center;gap:10px;min-width:0;margin-bottom:8px}
-  .schoolhub-drawer-identity>div{min-width:0}
+  .schoolhub-drawer-identity-text{min-width:0}
   .schoolhub-drawer-identity :is(strong,span,small){display:block;overflow-wrap:anywhere}
   .schoolhub-drawer-identity strong{font-size:14px}
   .schoolhub-drawer-identity span,.schoolhub-drawer-identity small{color:var(--muted);font-size:12px;line-height:1.4}
@@ -1613,9 +1613,15 @@
   #schoolHubDrawerProfileHost .profile-menu{width:100%}
   #schoolHubDrawerProfileHost .profile-btn{box-sizing:border-box;width:100%;min-height:44px;justify-content:space-between;border-radius:10px;padding:8px 12px}
   #schoolHubDrawerProfileHost .profile-btn-label{flex:1;text-align:left;font-size:13px;font-weight:600}
+  #schoolHubDrawerProfileHost .profile-btn .schoolhub-drawer-identity{flex:1;margin:0;text-align:left}
+  #schoolHubDrawerProfileHost .profile-btn>svg:not(.chevron),#schoolHubDrawerProfileHost .profile-btn-label{display:none}
   #schoolHubDrawerProfileHost .profile-dropdown{position:static;box-sizing:border-box;width:100%;min-width:0;max-width:none;max-height:none;margin:8px 0;box-shadow:none;border-radius:12px;padding:10px}
-  .schoolhub-drawer-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
-  .schoolhub-drawer-tools button{min-height:40px;padding:7px;border:1px solid var(--rule);border-radius:9px;background:var(--surface-alt);color:var(--paper);font:600 12px 'IBM Plex Sans',sans-serif;cursor:pointer}
+  .schoolhub-drawer-extras{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
+  .schoolhub-drawer-extras h2{margin:12px 12px 6px;color:var(--muted);font:700 11px 'IBM Plex Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+  #schoolHubDrawerInstall[hidden]{display:none}
+  #schoolHubDrawerSyncState{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400;text-align:right}
+  #schoolHubMenuBtn.has-sync-alert{position:relative}
+  #schoolHubMenuBtn.has-sync-alert::after{content:"";position:absolute;top:4px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--gold)}
   body.schoolhub-drawer-open #schoolHubFloatingPill{display:none}
 }
 @media screen and (min-width:1100px){

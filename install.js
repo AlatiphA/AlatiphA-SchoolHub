@@ -70,7 +70,8 @@
       if (deferredPrompt) return requestInstall();
       showBanner(true);
     },
-    available() { return !isStandalone() && (!!deferredPrompt || isIOS); }
+    available() { return !isStandalone() && (!!deferredPrompt || isIOS); },
+    isInstalled: isStandalone
   };
 
   injectStyles();

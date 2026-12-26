@@ -165,10 +165,10 @@ test('pupil photo manifests follow the same class permissions as photos',async()
 });
 test('storage enforces pupil class and head-only school assets',async()=>{
   const storage=env.authenticatedContext('teacher').storage(), bytes=new Uint8Array([1,2,3]);
-  await assertSucceeds(uploadBytes(ref(storage,'schools/s/student-photos/c1/p.jpg'),bytes));
-  await assertFails(uploadBytes(ref(storage,'schools/s/student-photos/c2/p.jpg'),bytes));
-  await assertFails(uploadBytes(ref(storage,'schools/s/signatures/head.png'),bytes));
-  await assertSucceeds(uploadBytes(ref(env.authenticatedContext('head').storage(),'schools/s/signatures/head.png'),bytes));
+  await assertSucceeds(uploadBytes(ref(storage,'schools/s/student-photos/c1/p1'),bytes,{contentType:'image/png'}));
+  await assertFails(uploadBytes(ref(storage,'schools/s/student-photos/c2/p2'),bytes,{contentType:'image/png'}));
+  await assertFails(uploadBytes(ref(storage,'schools/s/signatures/head.png'),bytes,{contentType:'image/png'}));
+  await assertSucceeds(uploadBytes(ref(env.authenticatedContext('head').storage(),'schools/s/signatures/head.png'),bytes,{contentType:'image/png'}));
   await assertFails(getBytes(ref(env.authenticatedContext('outsider').storage(),'schools/s/signatures/head.png')));
 });
 
@@ -446,7 +446,9 @@ test('authenticated image reader survives token revocation and blocks former tea
 
 test('metadata protection revokes reintroduced tokens and prevents clients forging its marker',async()=>{
  const assert=require('node:assert/strict'),{updateMetadata}=require('firebase/storage'),admin=require('../functions/node_modules/firebase-admin'),app=admin.initializeApp({projectId:'demo-schoolhub-audit'},'private-metadata-audit');
- const blob='schools/s/student-photos/c1/token-write-test',head=env.authenticatedContext('head').storage(),uploaded=await uploadBytes(ref(head,blob),new Uint8Array([1,2,3]),{contentType:'image/png'}),originalHost=process.env.STORAGE_EMULATOR_HOST;process.env.STORAGE_EMULATOR_HOST='http://'+process.env.FIREBASE_STORAGE_EMULATOR_HOST;
+  const blob='schools/s/student-photos/c1/token-write-test';
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'schools/s/students/token-write-test'),{id:'token-write-test',classId:'c1'}));
+  const head=env.authenticatedContext('head').storage(),uploaded=await uploadBytes(ref(head,blob),new Uint8Array([1,2,3]),{contentType:'image/png'}),originalHost=process.env.STORAGE_EMULATOR_HOST;process.env.STORAGE_EMULATOR_HOST='http://'+process.env.FIREBASE_STORAGE_EMULATOR_HOST;
  try{
   await updateMetadata(ref(head,blob),{customMetadata:{firebaseStorageDownloadTokens:'synthetic-public-again'}});
   const publicURL='http://'+process.env.FIREBASE_STORAGE_EMULATOR_HOST+'/v0/b/'+encodeURIComponent(uploaded.ref.bucket)+'/o/'+encodeURIComponent(blob)+'?alt=media&token=synthetic-public-again';assert.equal((await fetch(publicURL)).status,200);

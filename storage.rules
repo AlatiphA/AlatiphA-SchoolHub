@@ -12,6 +12,11 @@ service firebase.storage {
           || (resource != null && incoming.schoolhubPrivateTokenHash == previous.get('schoolhubPrivateTokenHash', ''))));
     }
 
+    function validImage() {
+      return request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif|heic|heif)');
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -35,6 +40,10 @@ service firebase.storage {
         && myUser().status == 'active';
     }
 
+    function isStaff(schoolId) {
+      return isMember(schoolId) && myUser().role in ['headteacher', 'teacher'];
+    }
+
     function isHeadTeacher(schoolId) {
       return signedIn()
         && serviceAllowed(schoolId)
@@ -54,19 +63,22 @@ service firebase.storage {
     }
 
     match /schools/{schoolId}/student-photos/{classId}/{fileName} {
-      allow read: if isMember(schoolId)
+      allow get: if isMember(schoolId)
         && (
           isHeadTeacher(schoolId)
           || isCurrentAssignedStudent(schoolId, fileName)
         );
-      allow write: if noDownloadTokenWrite() && (isHeadTeacher(schoolId) || (isActiveTeacherForStorage(schoolId)
+      // Folder listings expose object names, including photos left under a
+      // former class path. Individual reads use the current Student record.
+      allow list: if isHeadTeacher(schoolId);
+      allow create, update: if validImage() && noDownloadTokenWrite()
+        && firestore.exists(/databases/(default)/documents/schools/$(schoolId)/students/$(fileName))
+        && (isHeadTeacher(schoolId) || (isActiveTeacherForStorage(schoolId)
         && classId in myUser().assignedClassIds
-        && (!firestore.exists(/databases/(default)/documents/schools/$(schoolId)/students/$(fileName))
-          || isCurrentAssignedStudent(schoolId, fileName))));
+        && isCurrentAssignedStudent(schoolId, fileName)));
       allow delete: if isHeadTeacher(schoolId) || (isActiveTeacherForStorage(schoolId)
         && classId in myUser().assignedClassIds
-        && (!firestore.exists(/databases/(default)/documents/schools/$(schoolId)/students/$(fileName))
-          || isCurrentAssignedStudent(schoolId, fileName)));
+        && isCurrentAssignedStudent(schoolId, fileName));
     }
 
     function isActiveTeacherForStorage(schoolId) {
@@ -78,10 +90,18 @@ service firebase.storage {
         && myUser().assignedClassIds is list;
     }
 
-    match /schools/{schoolId}/{assetType}/{fileName} {
-      allow read: if assetType != 'backups' && assetType != 'backup-uploads' && isMember(schoolId);
-      allow write: if assetType != 'backups' && assetType != 'backup-uploads' && noDownloadTokenWrite() && isHeadTeacher(schoolId);
-      allow delete: if assetType != 'backups' && assetType != 'backup-uploads' && isHeadTeacher(schoolId);
+    match /schools/{schoolId}/logos/{fileName} {
+      allow get: if isStaff(schoolId);
+      allow list: if isHeadTeacher(schoolId);
+      allow create, update: if isHeadTeacher(schoolId) && validImage() && noDownloadTokenWrite();
+      allow delete: if isHeadTeacher(schoolId);
+    }
+
+    match /schools/{schoolId}/signatures/{fileName} {
+      allow get: if isStaff(schoolId);
+      allow list: if isHeadTeacher(schoolId);
+      allow create, update: if isHeadTeacher(schoolId) && validImage() && noDownloadTokenWrite();
+      allow delete: if isHeadTeacher(schoolId);
     }
 
     match /schools/{schoolId}/backup-uploads/{fileName} {
