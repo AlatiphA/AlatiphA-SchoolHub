@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.247';
+const APP_VERSION = '40.1.248';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5031,6 +5031,13 @@ const STUDENT_TRANSFER_FIELDS = [
   {key:'houseGps', label:'House No. / GhanaPost GPS'},
   {key:'className', label:'Class'}
 ];
+const STUDENT_DETAILS_COLUMNS = [
+  {key:'name', label:'Full Name'}, {key:'admissionId', label:'Student ID'},
+  {key:'gender', label:'Sex'}, {key:'dob', label:'DOB'}, {key:'age', label:'Age'},
+  {key:'disability', label:'Disability'}, {key:'guardianName', label:'Parent/Guardian'},
+  {key:'parentPhone', label:'Phone'}, {key:'parentEmail', label:'Parent/Guardian Email'},
+  {key:'houseGps', label:'House No. / GhanaPost GPS'}, {key:'className', label:'Class'}
+];
 let pendingStudentImport = null;
 
 function installStudentOnboardingControls() {
@@ -5078,19 +5085,12 @@ function installStudentTabUpgrade() {
   }
 
   const search = document.getElementById('studentSearchInput');
-  if (search && !document.getElementById('studentDataToolbar')) {
-    const toolbar = document.createElement('div');
-    toolbar.id = 'studentDataToolbar';
-    toolbar.className = 'staff-data-actions student-data-actions';
-    toolbar.innerHTML = `
-      <button type="button" id="exportStudentsBtn">Export to Excel</button>
-      <button type="button" id="printStudentsBtn">Print / Save as PDF</button>
-      <p class="hint" style="width:100%">Search, Excel export and Print use the selected class and any search text. ${isTeacher() ? 'Teachers can select only their assigned classes.' : 'Choose All classes to include every class you can access.'} Clear Search to include every pupil in that selection.</p>
-      <p id="studentSearchCount" class="hint" style="width:100%" aria-live="polite"></p>`;
-    const toolbarAnchor = search.parentNode;
-    toolbarAnchor.parentNode.insertBefore(toolbar, toolbarAnchor.nextSibling);
-    document.getElementById('exportStudentsBtn').addEventListener('click', () => exportStudentsWorkbook(false));
-    document.getElementById('printStudentsBtn').addEventListener('click', printStudentsDetailsTable);
+  if (search && !document.getElementById('studentSearchCount')) {
+    const count = document.createElement('p');
+    count.id = 'studentSearchCount';
+    count.className = 'hint student-search-count';
+    count.setAttribute('aria-live', 'polite');
+    search.closest('.student-results-filters').after(count);
   }
 }
 
@@ -5107,6 +5107,12 @@ function studentTransferValue(st, key) {
   if (key === 'className') return studentClassName(st);
   if (key === 'gender') return st.gender === 'M' ? 'Male' : (st.gender === 'F' ? 'Female' : st.gender || '');
   return st[key] || '';
+}
+function studentDetailsValue(st, key) {
+  if (key === 'age') return String(calculateStudentAge(st.dob) || '—');
+  if (key === 'className') return studentClassName(st) || '—';
+  if (key === 'gender') return st.gender === 'M' ? 'Male' : st.gender === 'F' ? 'Female' : (st.gender || '—');
+  return String(st[key] ?? '').trim() || '—';
 }
 
 function normalizeRecoveryClassName(value) {
@@ -5242,18 +5248,20 @@ async function checkStudentRecovery() {
 
 function exportStudentsWorkbook(templateOnly) {
   if (typeof XLSX === 'undefined') { alert('Spreadsheet tools are still loading. Please reconnect and try again.'); return; }
-  const rows = [STUDENT_TRANSFER_FIELDS.map(f => f.label)];
+  const columns = templateOnly ? STUDENT_TRANSFER_FIELDS : STUDENT_DETAILS_COLUMNS;
+  const rows = [columns.map(f => f.label)];
   if (!templateOnly) {
     const students = currentStudentTableRows();
     if (!students.length) { alert('No students match the selected class and search.'); return; }
-    students.forEach(st => rows.push(STUDENT_TRANSFER_FIELDS.map(f => String(studentTransferValue(st, f.key)))));
+    students.forEach(st => rows.push(columns.map(f => studentDetailsValue(st, f.key))));
   }
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   Object.keys(sheet).filter(k => k[0] !== '!').forEach(k => { sheet[k].t = 's'; sheet[k].z = '@'; delete sheet[k].f; });
-  sheet['!cols'] = STUDENT_TRANSFER_FIELDS.map(f => ({wch: Math.max(16, f.label.length + 4)}));
+  sheet['!cols'] = columns.map(f => ({wch: Math.max(16, f.label.length + 4)}));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Students');
-  const help = XLSX.utils.aoa_to_sheet([
+  if (templateOnly) {
+    const help = XLSX.utils.aoa_to_sheet([
     ['Student import instructions'],
     ['Full Name, Student ID, Sex, Date of Birth and Class are required.'],
     ['Student ID is the matching key. Existing IDs update; new IDs add students.'],
@@ -5262,8 +5270,9 @@ function exportStudentsWorkbook(templateOnly) {
     ['Blank optional cells preserve existing details when updating.'],
     ['No student is deleted by an import. Preview changes before saving.']
   ]);
-  help['!cols'] = [{wch:105}];
-  XLSX.utils.book_append_sheet(book, help, 'Instructions');
+    help['!cols'] = [{wch:105}];
+    XLSX.utils.book_append_sheet(book, help, 'Instructions');
+  }
   XLSX.writeFile(book, templateOnly ? 'SchoolHub_students_template.xlsx' : 'SchoolHub_students_' + new Date().toISOString().slice(0,10) + '.xlsx');
 }
 
@@ -5591,6 +5600,11 @@ function currentStudentTableRows() {
     return [st.name,st.admissionId,st.guardianName,st.parentPhone,st.parentEmail,st.houseGps,st.disability,studentClassName(st)].join(' ').toLowerCase().includes(query);
   });
 }
+function studentDetailsTableHtml(rows) {
+  const headings = STUDENT_DETAILS_COLUMNS.map(column => `<th>${escapeHtml(column.label)}</th>`).join('');
+  const body = rows.map(st => `<tr>${STUDENT_DETAILS_COLUMNS.map(column => `<td>${escapeHtml(studentDetailsValue(st, column.key))}</td>`).join('')}<td class="student-table-actions">${rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student')}${rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student')}</td></tr>`).join('');
+  return `<table class="grades-table student-details-table"><thead><tr>${headings}<th>Actions</th></tr></thead><tbody>${body || '<tr><td colspan="12" class="empty">No students to display.</td></tr>'}</tbody></table>`;
+}
 
 function renderStudentDetailsTableLegacy() {
   installStudentTabUpgrade();
@@ -5608,11 +5622,7 @@ function renderStudentDetailsTableLegacy() {
   panel.innerHTML = `<div class="staff-data-toolbar"><strong>Student details table</strong><button type="button" id="toggleStudentTableBtn" aria-controls="studentDetailsTableWrap" aria-expanded="${studentTableVisible}">${studentTableVisible?'Hide table':'Show table'}</button></div>
     <div id="studentDetailsTableWrap" ${studentTableVisible?'':'hidden'}>
       <p class="hint">Scroll sideways to see all student details.</p>
-      <div class="table-scroll" tabindex="0"><table class="grades-table student-details-table"><thead><tr>
-      <th>Full Name</th><th>Student ID</th><th>Sex</th><th>DOB</th><th>Age</th><th>Disability</th><th>Parent/Guardian</th><th>Phone</th><th>Parent/Guardian Email</th><th>House No. / GhanaPost GPS</th><th>Class</th><th>Actions</th>
-      </tr></thead><tbody>` +
-      (rows.length ? rows.map(st => `<tr><td>${escapeHtml(st.name||'—')}</td><td>${escapeHtml(st.admissionId||'—')}</td><td>${escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—')}</td><td>${escapeHtml(st.dob||'—')}</td><td>${escapeHtml(calculateStudentAge(st.dob)||'—')}</td><td>${escapeHtml(st.disability||'—')}</td><td>${escapeHtml(st.guardianName||'—')}</td><td>${escapeHtml(st.parentPhone||'—')}</td><td>${escapeHtml(st.parentEmail||'—')}</td><td>${escapeHtml(st.houseGps||'—')}</td><td>${escapeHtml(studentClassName(st)||'—')}</td><td class="student-table-actions">${rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student')}${rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student')}</td></tr>`).join('') : '<tr><td colspan="12" class="empty">No students to display.</td></tr>') +
-      '</tbody></table></div></div>';
+      <div class="table-scroll" tabindex="0">${studentDetailsTableHtml(rows)}</div></div>`;
   document.getElementById('toggleStudentTableBtn').onclick = () => { studentTableVisible=!studentTableVisible; renderStudentDetailsTable(); };
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
   panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
@@ -5632,20 +5642,13 @@ function renderStudentDetailsTable() {
   }
   const rows = currentStudentTableRows();
   const pageRows = rows.slice(0, studentDetailsTableVisibleCount);
-  const rowMarkup = pageRows.map(st => '<tr><td>' + escapeHtml(st.name||'—') + '</td><td>' + escapeHtml(st.admissionId||'—') +
-    '</td><td>' + escapeHtml(st.gender==='M'?'Male':st.gender==='F'?'Female':'—') + '</td><td>' + escapeHtml(st.dob||'—') +
-    '</td><td>' + escapeHtml(calculateStudentAge(st.dob)||'—') + '</td><td>' + escapeHtml(st.disability||'—') +
-    '</td><td>' + escapeHtml(st.guardianName||'—') + '</td><td>' + escapeHtml(st.parentPhone||'—') +
-    '</td><td>' + escapeHtml(st.parentEmail||'—') + '</td><td>' + escapeHtml(st.houseGps||'—') + '</td><td>' + escapeHtml(studentClassName(st)||'—') +
-    '</td><td class="student-table-actions">' + rowActionIcon('view', 'table-view-student', 'data-id', st.id, 'student') + rowActionIcon('edit', 'table-edit-student', 'data-id', st.id, 'student') + '</td></tr>').join('');
   const toolbar = '<div class="staff-data-toolbar"><strong>Student details table</strong><button type="button" id="toggleStudentTableBtn" aria-controls="studentDetailsTableWrap" aria-expanded="' +
     studentTableVisible + '">' + (studentTableVisible?'Hide table':'Show table') + '</button></div>';
   const table = studentTableVisible
-    ? '<div id="studentDetailsTableWrap"><p class="hint">Scroll sideways to see all student details.</p><div class="table-scroll" tabindex="0"><table class="grades-table student-details-table"><thead><tr>' +
-      '<th>Full Name</th><th>Student ID</th><th>Sex</th><th>DOB</th><th>Age</th><th>Disability</th><th>Parent/Guardian</th><th>Phone</th><th>Parent/Guardian Email</th><th>House No. / GhanaPost GPS</th><th>Class</th><th>Actions</th>' +
-      '</tr></thead><tbody>' + (rowMarkup || '<tr><td colspan="12" class="empty">No students to display.</td></tr>') + '</tbody></table></div>' +
+    ? '<div id="studentDetailsTableWrap"><p class="hint">Scroll sideways to see all student details.</p><div class="table-scroll" tabindex="0">' + studentDetailsTableHtml(pageRows) + '</div>' +
       (rows.length > pageRows.length ? '<p class="hint student-details-pagination-status" role="status">Showing ' + pageRows.length + ' of ' + rows.length + ' matching students in this table.</p><button type="button" id="studentDetailsTableMoreBtn">Show ' +
-        Math.min(STUDENT_RESULTS_PAGE_SIZE, rows.length - pageRows.length) + ' more students</button>' : '') + '</div>'
+        Math.min(STUDENT_RESULTS_PAGE_SIZE, rows.length - pageRows.length) + ' more students</button>' : '') +
+      '<div class="student-table-export"><p class="hint">Excel and Print include all matching students in the selected class and search, including rows not yet shown above.</p><div class="student-table-export-actions"><button type="button" id="exportStudentsBtn">Export to Excel</button><button type="button" id="printStudentsBtn">Print / Save as PDF</button></div></div></div>'
     : '';
   panel.innerHTML = toolbar + table;
   document.getElementById('toggleStudentTableBtn').onclick = () => { studentTableVisible=!studentTableVisible; renderStudentDetailsTable(); };
@@ -5653,6 +5656,8 @@ function renderStudentDetailsTable() {
     studentDetailsTableVisibleCount += STUDENT_RESULTS_PAGE_SIZE;
     renderStudentDetailsTable();
   });
+  panel.querySelector('#exportStudentsBtn')?.addEventListener('click', () => exportStudentsWorkbook(false));
+  panel.querySelector('#printStudentsBtn')?.addEventListener('click', printStudentsDetailsTable);
   panel.querySelectorAll('.table-view-student').forEach(b => b.onclick=()=>showStudentDetails(b.dataset.id));
   panel.querySelectorAll('.table-edit-student').forEach(b => b.onclick=()=>{editingStudentId=b.dataset.id; renderStudents(); settleRecordRow('studentList', editingStudentId, 'edit');});
 }
@@ -5698,10 +5703,9 @@ function printStudentsDetailsTable() {
   const classes = getAccessibleClasses();
   if (selectedClass !== '__all__' && !classes.some(item => item.id === selectedClass)) { alert('This class is not available to your account.'); return; }
   const className = selectedClass === '__all__' ? 'All accessible classes' : classes.find(item => item.id === selectedClass)?.name || 'Selected class';
-  const students = currentStudentTableRows().sort((a,b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true }));
-  const cols = STUDENT_TRANSFER_FIELDS.slice(0,-1).concat([{key:'age',label:'Age'},STUDENT_TRANSFER_FIELDS.slice(-1)[0]]);
+  const students = currentStudentTableRows();
   const query = String(document.getElementById('studentSearchInput')?.value || '').trim();
-  printDetailsTable('Student details · ' + className, cols, students, (st,key)=>key==='age'?calculateStudentAge(st.dob):studentTransferValue(st,key), 'All matching learners in ' + className + (query ? ' · Search: ' + query : '') + ' · Includes rows beyond the screen display limit');
+  printDetailsTable('Student details · ' + className, STUDENT_DETAILS_COLUMNS, students, studentDetailsValue, 'All matching learners in ' + className + (query ? ' · Search: ' + query : '') + ' · Includes rows beyond the screen display limit');
 }
 
 /* Replace Staff screen-print behavior with a clean Staff Details table printout. */

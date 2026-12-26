@@ -20,8 +20,8 @@ for (const size of [2, 70]) test(`student print includes all ${size} current lea
     getAccessibleClasses: () => [{ id: 'a', name: 'KG One' }, { id: 'b', name: 'KG Two' }],
     getAccessibleStudents: () => students,
     currentStudentTableRows: () => students.filter(student => student.classId === 'a'),
-    STUDENT_TRANSFER_FIELDS: [{ key: 'name', label: 'Full Name' }, { key: 'admissionId', label: 'Student ID' }, { key: 'classId', label: 'Class' }],
-    studentTransferValue: (student, key) => student[key], calculateStudentAge: () => '',
+    STUDENT_DETAILS_COLUMNS: [{ key: 'name', label: 'Full Name' }, { key: 'admissionId', label: 'Student ID' }, { key: 'classId', label: 'Class' }],
+    studentDetailsValue: (student, key) => student[key],
     escapeHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
     alert: message => alerts.push(message),
     setTimeout: () => 1, clearTimeout: () => {}
@@ -54,8 +54,8 @@ test('student print respects the complete filtered set and cleans up after print
     DB: {get: () => ({schoolName: 'School'})}, KEYS: {settings: 'settings'},
     getAccessibleClasses: () => [{id: 'a', name: 'Class A'}],
     currentStudentTableRows: () => students.filter(student => student.name.includes('7')),
-    STUDENT_TRANSFER_FIELDS: [{key: 'name', label: 'Full Name'}, {key: 'classId', label: 'Class'}],
-    studentTransferValue: (student, key) => student[key], calculateStudentAge: () => '',
+    STUDENT_DETAILS_COLUMNS: [{key: 'name', label: 'Full Name'}, {key: 'classId', label: 'Class'}],
+    studentDetailsValue: (student, key) => student[key],
     escapeHtml: value => String(value), alert: message => alerts.push(message),
     setTimeout: () => 1, clearTimeout: () => {}
   };
