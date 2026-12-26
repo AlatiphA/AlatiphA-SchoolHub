@@ -32,11 +32,15 @@ for (const size of [2, 70]) test(`student print includes all ${size} current lea
   assert.equal(alerts.length, 0);
   assert.equal(frames.length, 1);
   const html = frames[0].srcdoc;
-  assert.equal((html.match(/<table>/g) || []).length, 1);
+  assert.equal((html.match(/<table\b/g) || []).length, 1);
   assert.equal((html.match(/<tr>/g) || []).length, size + 1);
   assert.match(html, new RegExp(`All matching learners in KG One`));
   assert.match(html, new RegExp(`Learner ${size}`));
   assert.doesNotMatch(html, /Other class learner/);
+  assert.match(html, /class="broadsheet-heading"/);
+  assert.match(html, /\.broadsheet-heading\{text-align:center/);
+  assert.match(html, /\.student-print-table thead th\{[^}]*text-align:center/);
+  assert.match(html, /<colgroup><col style="width:/);
   assert.match(html, /thead\{display:table-header-group\}/);
   assert.match(html, /@page\{size:A4 landscape;margin:8mm\}/);
   assert.doesNotMatch(html, /1200px|broadsheet-scroll|table-view-student/);

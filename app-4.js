@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.250';
+const APP_VERSION = '40.1.251';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5704,8 +5704,20 @@ function printStudentsDetailsTable() {
   if (selectedClass !== '__all__' && !classes.some(item => item.id === selectedClass)) { alert('This class is not available to your account.'); return; }
   const className = selectedClass === '__all__' ? 'All accessible classes' : classes.find(item => item.id === selectedClass)?.name || 'Selected class';
   const students = currentStudentTableRows();
+  if (!students.length) { alert('No records to print.'); return; }
   const query = String(document.getElementById('studentSearchInput')?.value || '').trim();
-  printDetailsTable('Student details · ' + className, STUDENT_DETAILS_COLUMNS, students, studentDetailsValue, 'All matching learners in ' + className + (query ? ' · Search: ' + query : '') + ' · Includes rows beyond the screen display limit');
+  const school = DB.get(KEYS.settings, {}).schoolName || 'School';
+  const widths = {name:16,admissionId:8,gender:4,dob:8,age:4,disability:9,guardianName:12,parentPhone:9,parentEmail:14,houseGps:9,className:7};
+  const totalWidth = STUDENT_DETAILS_COLUMNS.reduce((sum, column) => sum + (widths[column.key] || 8), 0);
+  const columns = STUDENT_DETAILS_COLUMNS.map(column => `<col style="width:${((widths[column.key] || 8) / totalWidth * 100).toFixed(2)}%">`).join('');
+  const headings = STUDENT_DETAILS_COLUMNS.map(column => `<th scope="col">${escapeHtml(column.label)}</th>`).join('');
+  const rows = students.map(student => `<tr>${STUDENT_DETAILS_COLUMNS.map((column, index) => {
+    const value = escapeHtml(studentDetailsValue(student, column.key));
+    return index === 0 ? `<th scope="row">${value}</th>` : `<td>${value}</td>`;
+  }).join('')}</tr>`).join('');
+  const body = `<div class="student-print-document"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(school)}</span><h4>Student details</h4><p>All matching learners in ${escapeHtml(className)} · ${escapeHtml(new Date().toLocaleDateString())}</p>${query ? `<p>Search: ${escapeHtml(query)}</p>` : ''}</div><div class="broadsheet-summary"><span><strong>${students.length}</strong> learners</span><span>All matching rows, including those beyond the screen display limit</span></div><table class="student-print-table"><colgroup>${columns}</colgroup><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const css = '@page{size:A4 landscape;margin:8mm}html,body{margin:0;padding:0}body{font:8pt Arial,sans-serif;color:#111}.broadsheet-heading{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-eyebrow{font-weight:700;text-transform:uppercase;letter-spacing:.04em}.broadsheet-heading h4{font-size:15pt;margin:1mm 0}.broadsheet-heading p{margin:1mm 0}.broadsheet-summary{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-summary span{display:inline-block;margin:0 3mm}.student-print-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:7pt}.student-print-table th,.student-print-table td{border:1px solid #999;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;white-space:normal;line-height:1.2}.student-print-table thead th{background:#e9eee7;font-weight:700;text-align:center}.student-print-table tbody th{text-align:left;font-weight:600}.student-print-table tbody tr:nth-child(even){background:#f7f8f4}.student-print-table thead{display:table-header-group}.student-print-table tr{break-inside:avoid;page-break-inside:avoid}';
+  printTableDocument('Student details · ' + className, body, css);
 }
 
 /* Replace Staff screen-print behavior with a clean Staff Details table printout. */

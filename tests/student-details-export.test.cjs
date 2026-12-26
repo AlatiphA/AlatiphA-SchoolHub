@@ -24,7 +24,8 @@ test('student table, Excel and print share the same filtered rows and column ord
     alert:message => {throw Error(message)},
     STUDENT_TRANSFER_FIELDS:[{key:'name',label:'Full Name'}],
     XLSX:{utils:{aoa_to_sheet:rows => ({rows}),book_new:() => ({sheets:[]}),book_append_sheet:(book,sheet,name) => book.sheets.push({sheet,name})},writeFile:book => downloads.push(book)},
-    printDetailsTable:(title,columns,rows,valueFn) => {printed={title,columns,rows,valueFn}}
+    DB:{get:()=>({schoolName:'Test School'})},KEYS:{settings:'settings'},
+    printTableDocument:(title,body,css) => {printed={title,body,css}}
   };
   vm.createContext(context);
   for (const [start,end] of [
@@ -42,7 +43,8 @@ test('student table, Excel and print share the same filtered rows and column ord
 
   const excelRows = downloads[0].sheets[0].sheet.rows;
   assert.deepEqual(screenHeaders.slice(0,-1), Array.from(excelRows[0]));
-  assert.deepEqual(screenHeaders.slice(0,-1), Array.from(printed.columns, column => column.label));
+  const printHeaders = [...printed.body.matchAll(/<th scope="col">(.*?)<\/th>/g)].map(match => match[1]);
+  assert.deepEqual(screenHeaders.slice(0,-1), printHeaders);
   assert.equal(screenHeaders.at(-1), 'Actions');
   assert.equal(screenHeaders[4], 'Age');
   assert.equal(screenHeaders[7], 'Phone');
@@ -51,8 +53,9 @@ test('student table, Excel and print share the same filtered rows and column ord
   assert.equal(excelRows[1][4], '11');
   assert.equal(excelRows[1][7], '0240000000');
   assert.equal(excelRows[2][7], '—');
-  assert.deepEqual(Array.from(printed.rows, row => row.name), ['Zara','Ama']);
-  assert.equal(printed.valueFn(students[0], 'age'), excelRows[1][4]);
+  assert(printed.body.indexOf('Zara') < printed.body.indexOf('Ama'));
+  assert.match(printed.body, /<td>11<\/td>/);
+  assert.match(printed.body, /<td>0240000000<\/td>/);
   assert.match(html, /<td>0240000000<\/td>/);
   assert.equal(downloads[0].sheets.length, 1);
 });
