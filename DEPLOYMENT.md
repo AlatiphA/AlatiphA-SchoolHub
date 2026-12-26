@@ -1,5 +1,8 @@
 # SchoolHub safety release
 
+This document records the historical September 2026 safety release. For the
+current release and Hosting verification procedure, use `RELEASES.md`.
+
 Target: `alatipha-schoolhub`. **Deployed successfully on 23 September 2026 after explicit user approval.** All four functions are ACTIVE; Hosting and Firestore/Storage rules were released. Live file hashes and unauthenticated rejection checks passed. The commands below document how to reproduce this release. Source changes remain uncommitted in the working tree.
 
 Use Node 22 for the Functions project, an authenticated Firebase CLI, and Java 21+ for emulator tests. The four new callables use `us-central1`: `saveSchoolRecord`, `getSchoolReportStaff`, `applySchoolYearChange`, and `migrateSchoolLegacy`. Existing billing functions are excluded from deployment.
