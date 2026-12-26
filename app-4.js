@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.257';
+const APP_VERSION = '40.1.258';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -240,15 +240,18 @@ const DB = {
   },
   set(key, val, options) {
     const clean = stripImagesForLocalStorage(key, val);
-    let oldClean = null;
-    try {
-      const previousRaw = localStorage.getItem(key);
-      oldClean = previousRaw === null ? null : JSON.parse(previousRaw);
-    } catch (e) {}
     const payload = JSON.stringify(clean);
     const outbound = !(options && options.skipCloudSync);
     try {
       recoverSyncJournal();
+      // A malformed saved collection is recovery evidence, not an empty
+      // collection. Never replace its original bytes with a later write.
+      const previousRaw = localStorage.getItem(key);
+      let oldClean = null;
+      if (previousRaw !== null) {
+        try { oldClean = JSON.parse(previousRaw); }
+        catch (_) { throw new Error('Saved local data is unreadable. Keep this device and its browser storage for recovery.'); }
+      }
       if (outbound) {
         markSyncDirty(key, oldClean, clean, true);
         // One durable intent contains both the value and queue; replay after interruption.
