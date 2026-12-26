@@ -236,43 +236,12 @@
 
 /* v40 Students desktop responsiveness
    Students-only. Keep Staff and Attendance untouched. */
-#app #view-students > #studentDataToolbar,
 #app #view-students > #studentDetailsTablePanel{
   grid-column:1 / -1;
   width:100%;
   max-width:none;
   min-width:0;
   box-sizing:border-box;
-}
-
-#app #view-students > #studentDataToolbar{
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:10px;
-  align-items:stretch;
-  justify-content:stretch;
-  margin:14px 0 18px;
-}
-
-#app #view-students > #studentDataToolbar > button{
-  width:100%;
-  max-width:none;
-  min-width:0;
-  min-height:44px;
-}
-
-#app #view-students > #studentDataToolbar > #checkStudentRecoveryBtn{
-  grid-column:1 / -1;
-  justify-self:start;
-  width:auto;
-  min-width:190px;
-}
-
-#app #view-students > #studentDataToolbar > #studentImportPreview,
-#app #view-students > #studentDataToolbar > #studentRecoveryPreview{
-  grid-column:1 / -1;
-  width:100%;
-  min-width:0;
 }
 
 #app #view-students #studentDetailsTableWrap,
@@ -300,36 +269,9 @@
   overflow-wrap:anywhere;
 }
 
-@media(max-width:900px){
-  #app #view-students > #studentDataToolbar{
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-}
-
 @media(max-width:600px){
   #app #view-students:not(.hidden){
     display:block;
-  }
-
-  #app #view-students > #studentDataToolbar{
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    gap:8px;
-    width:100%;
-  }
-
-  #app #view-students > #studentDataToolbar > button,
-  #app #view-students > #studentDataToolbar > #checkStudentRecoveryBtn{
-    width:190px;
-    max-width:100%;
-    min-width:0;
-  }
-
-  #app #view-students > #studentDataToolbar > #studentImportPreview,
-  #app #view-students > #studentDataToolbar > #studentRecoveryPreview{
-    width:100%;
-    align-self:stretch;
   }
 
   #app #view-students .student-details-table{
@@ -898,9 +840,14 @@
 #app .student-results-pagination[hidden]{display:none;}
 #app .student-results-pagination .hint{margin:0;text-align:center;}
 #app .student-results-pagination button{min-height:44px;max-width:100%;}
+#app .student-search-count{grid-column:1/-1;margin:4px 0 12px;}
 #app .student-details-pagination-status{margin:14px 0 8px;}
 #app #studentDetailsTableMoreBtn{min-height:44px;margin-bottom:12px;}
-#app #view-students > #studentDataToolbar{grid-template-columns:repeat(2,minmax(0,1fr));}
+#app .student-table-export{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule);}
+#app .student-table-export>.hint{margin:0 0 12px;}
+#app .student-table-export-actions{display:flex;flex-wrap:wrap;gap:10px;}
+#app .student-table-export-actions>button{min-height:44px;width:auto;max-width:100%;}
+@media(max-width:600px){#app .student-table-export-actions{display:grid;grid-template-columns:minmax(0,1fr);}#app .student-table-export-actions>button{width:100%;}}
 @media(max-width:600px){#app #view-students .student-onboarding-panel{padding:14px;}#app .student-onboarding-actions{flex-direction:column;align-items:stretch;}#app .student-onboarding-actions>button{width:100%;}#app #view-students .student-add-toolbar .hint{max-width:none;}#app .student-import-review-actions{flex-direction:column;align-items:stretch;}#app .student-import-review-actions button{width:100%;}}
 
 /* Class enrolment summary keeps a full reading width on small screens. */
@@ -1379,50 +1326,6 @@
   min-width:0;
   box-sizing:border-box;
 }
-#app #view-students > #studentDataToolbar{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  align-items:stretch;
-  justify-content:stretch;
-  gap:10px;
-  width:100%;
-  min-width:0;
-  box-sizing:border-box;
-}
-#app #view-students > #studentDataToolbar > button{
-  width:100%;
-  max-width:none;
-  min-width:0;
-  min-height:44px;
-  white-space:normal;
-}
-#app #view-students > #studentDataToolbar > .hint,
-#app #view-students > #studentDataToolbar > #studentImportPreview,
-#app #view-students > #studentDataToolbar > #studentRecoveryPreview,
-#app #view-students > #studentDataToolbar > #checkStudentRecoveryBtn{
-  grid-column:1 / -1;
-}
-#app #view-students > #studentDataToolbar > .hint{
-  width:100%;
-  margin:0;
-}
-@media(max-width:600px){
-  #app #view-students > #studentDataToolbar{
-    display:grid;
-    grid-template-columns:repeat(2,minmax(0,1fr));
-    flex-direction:initial;
-    align-items:stretch;
-    gap:8px;
-  }
-  #app #view-students > #studentDataToolbar > button{
-    width:100%;
-    min-width:0;
-    padding-inline:8px;
-    font-size:14px;
-    line-height:1.35;
-  }
-}
-
 /* School Calendar: month grid and key dates share Attendance calendar records. */
 #app #schoolCalendarTabWrap .school-calendar-view{display:grid;gap:18px;min-width:0;}
 #app #schoolCalendarTabWrap .school-calendar-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(280px,1.25fr);gap:12px;align-items:end;min-width:0;}
