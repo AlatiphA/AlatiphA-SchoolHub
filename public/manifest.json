@@ -1,7 +1,10 @@
 {
   "name": "AlatiphA SchoolHub",
   "short_name": "SchoolHub",
-  "description": "Multi-teacher school report card system with roles and cloud sync.",
+  "description": "Manage student records, attendance, grades, reports and fees, with offline access and secure cloud sync for signed-in schools.",
+  "categories": ["education", "productivity"],
+  "lang": "en-GH",
+  "dir": "ltr",
   "id": "/",
   "start_url": "./index.html",
   "scope": "./",
@@ -9,6 +12,22 @@
   "background_color": "#16241C",
   "theme_color": "#16241C",
   "orientation": "portrait",
+  "screenshots": [
+    {
+      "src": "screenshot-mobile-demo.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "SchoolHub home screen with demonstration records"
+    },
+    {
+      "src": "screenshot-desktop-demo.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "SchoolHub student list with demonstration records"
+    }
+  ],
   "icons": [
     {
       "src": "icon-192.png",
