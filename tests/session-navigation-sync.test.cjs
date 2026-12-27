@@ -70,7 +70,7 @@ test('account switch during token refresh cannot flush old data or mutate new se
  const f=fixture();let release;f.user.getIdToken=()=>new Promise(r=>release=r);const p=f.c.runSchoolHubBackgroundSync('online');f.c.sessionGeneration++;f.c.currentUid='other';release();await p;assert.equal(f.writes.length,0);assert.equal(f.reads(),0);
 });
 test('visible retry works without native Background Sync; hidden pages do not poll',async()=>{
- const listeners={},calls=[],c={document:{visibilityState:'visible',addEventListener:(n,fn)=>listeners[n]=fn},window:{addEventListener:(n,fn)=>listeners[n]=fn},navigator:{onLine:true},currentUid:'u',sessionReady:true,offlineAuthenticatedMode:false,hasPendingSchoolHubSync:()=>true,runSchoolHubBackgroundSync:async s=>calls.push(s),setInterval:fn=>c.tick=fn};vm.createContext(c);vm.runInContext(client,c);
+ const listeners={},calls=[],c={document:{visibilityState:'visible',addEventListener:(n,fn)=>listeners[n]=fn},window:{addEventListener:(n,fn)=>listeners[n]=fn},navigator:{onLine:true},currentUid:'u',sessionReady:true,offlineAuthenticatedMode:false,hasPendingSchoolHubSync:()=>true,runSchoolHubBackgroundSync:async s=>calls.push(s),setInterval:(fn,ms)=>{if(ms===60000)c.tick=fn;}};vm.createContext(c);vm.runInContext(client,c);
  c.tick();listeners.focus();listeners.pageshow({persisted:true});await Promise.resolve();assert.deepEqual(calls,['foreground-retry','app-focus','app-resume']);c.document.visibilityState='hidden';c.tick();assert.equal(calls.length,3);
 });
 test('fee queue remains untouched while account recovery is pending',async()=>{

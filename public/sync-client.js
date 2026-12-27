@@ -132,3 +132,37 @@ setInterval(()=>{
 setInterval(()=>{
   if(!offlineAuthenticatedMode&&typeof hasPendingSchoolHubSync==='function'&&hasPendingSchoolHubSync())recoverVisibleSession('foreground-retry');
 },60000);
+
+// Some installed Android browsers keep navigator.onLine=false after mobile data
+// returns, so neither the online event nor Firebase's guarded retry can run.
+// release.json is never service-worker cached. A successful uncached fetch is
+// proof that Hosting is reachable, but it does not authorize any queued write.
+let offlineProbeBusy=false,offlineProbeNextAt=0;
+const OFFLINE_PROBE_REOPEN_KEY='schoolhub-connectivity-reopen-v1';
+async function probeOfflineConnection(){
+  if(navigator.onLine!==false||!offlineAuthenticatedMode){
+    if(navigator.onLine!==false&&!offlineAuthenticatedMode)try{sessionStorage.removeItem(OFFLINE_PROBE_REOPEN_KEY);}catch(_){}
+    return false;
+  }
+  if(document.visibilityState!=='visible'||!currentUid||!sessionReady||offlineProbeBusy||Date.now()<offlineProbeNextAt||typeof fetch!=='function')return false;
+  offlineProbeBusy=true;offlineProbeNextAt=Date.now()+20000;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const response=await fetch('./release.json?connectivity='+Date.now(),{cache:'no-store',signal:controller.signal});
+    if(!response.ok)return false;
+    const release=await response.json();
+    if(!/^\d+\.\d+\.\d+$/.test(release?.version||'')||!/^[a-f0-9]{64}$/.test(release?.fingerprint||''))return false;
+    if(navigator.onLine!==false){recoverVisibleSession('foreground-retry');return false;}
+    if(!offlineAuthenticatedMode||document.visibilityState!=='visible'||!currentUid||!sessionReady)return false;
+    // Never interrupt an unfinished form or dialog. Saved offline queues survive
+    // reopening, and normal account verification still precedes their upload.
+    if(window.SchoolHubAutomaticSync?.editing?.()!==false)return false;
+    const previous=Number(sessionStorage.getItem(OFFLINE_PROBE_REOPEN_KEY)||0);
+    if(previous&&Date.now()-previous<15*60*1000)return false;
+    sessionStorage.setItem(OFFLINE_PROBE_REOPEN_KEY,String(Date.now()));
+    window.location.reload();
+    return true;
+  }catch(_){return false;}
+  finally{clearTimeout(timer);offlineProbeBusy=false;}
+}
+setInterval(()=>{probeOfflineConnection().catch(()=>{});},20000);
