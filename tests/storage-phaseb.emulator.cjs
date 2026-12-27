@@ -99,3 +99,15 @@ test('published report PDFs stay behind server-mediated report access', async ()
     await assertFails(uploadBytes(ref(storage(uid),report),png,{contentType:'application/pdf'}));
   }
 });
+
+test('reserved admissions documents reject client reads, listings and uploads', async () => {
+  const object=path('admission-documents','application-one/original.pdf');
+  await env.withSecurityRulesDisabled(ctx=>uploadBytes(ref(ctx.storage(),object),new Uint8Array([37,80,68,70]),{contentType:'application/pdf'}));
+  for(const uid of ['head','teacher','parent','disabled','outsider']){
+    const client=storage(uid);
+    await assertFails(getBytes(ref(client,object)));
+    await assertFails(listAll(ref(client,path('admission-documents','application-one'))));
+    await assertFails(uploadBytes(ref(client,object),png,{contentType:'application/pdf'}));
+    await assertFails(deleteObject(ref(client,object)));
+  }
+});

@@ -136,6 +136,10 @@ service cloud.firestore {
     match /manualPaymentReferences/{id} { allow read, write: if false; }
     match /manualPaymentAudit/{id} { allow read, write: if false; }
 
+    // A public code identifies a school but grants no client access. Only the
+    // admissions service can resolve it or change the mapping.
+    match /admissionPublicCodes/{code} { allow read, write: if false; }
+
     match /joinCodes/{code} {
       allow get: if signedIn();
       allow list: if false;
@@ -224,6 +228,18 @@ service cloud.firestore {
       }
       // Outgoing mail credentials are encrypted and accessed only by trusted Functions.
       match /mailConfig/{configId} { allow read, write: if false; }
+      // Admissions foundation is server-owned. Public applicants cannot read
+      // private school settings or application data through Firestore.
+      match /admissionConfig/{configId} { allow read, write: if false; }
+      match /admissionClasses/{configId} { allow read, write: if false; }
+      match /admissionAudit/{eventId} { allow read, write: if false; }
+      match /admissionReferences/{reference} { allow read, write: if false; }
+      match /admissionRequests/{requestId} { allow read, write: if false; }
+      match /admissionRateLimits/{bucketId} { allow read, write: if false; }
+      match /admissionApplications/{applicationId} {
+        allow read, write: if false;
+        match /{nested=**} { allow read, write: if false; }
+      }
       match /profileRecovery/{backupId} {
         allow read: if isHeadTeacher(schoolId);
         allow write: if false;

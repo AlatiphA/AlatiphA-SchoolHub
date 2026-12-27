@@ -42,7 +42,7 @@ function worker(fetchAsset){
 
 test('all mandatory bundles are local and the removed entries are absent',()=>{
   const w=worker();
-  assert.equal(w.required.length,98);
+  assert.equal(w.required.length,99);
   assert.equal(new Set(w.required).size,w.required.length);
   assert(w.required.every(asset=>asset.startsWith('./')));
   assert(!w.required.includes('./'));
@@ -110,4 +110,15 @@ test('root navigation and a local bundle use the installed cache with no network
     w.handlers.fetch({request:{method:'GET',url,mode:url===origin?'navigate':'no-cors'},respondWith:promise=>{response=promise;}});
     assert.equal(await (await response).text(),'file');
   }
+});
+
+test('public admissions navigation stays outside the private app shell cache',async()=>{
+  const w=worker();
+  await w.install();
+  let intercepted=false;
+  w.handlers.fetch({request:{method:'GET',url:origin+'admissions.html?school='+'A'.repeat(32),mode:'navigate'},
+    respondWith:()=>{intercepted=true;}});
+  assert.equal(intercepted,false);
+  assert(!w.required.includes('./admissions.html'));
+  assert(w.required.includes('./admissions-settings.js'));
 });

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.269';
+const APP_VERSION = '40.1.274';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1381,6 +1381,7 @@ function showView(name) {
   if (name === 'school-calendar') renderSchoolCalendarTab();
   if (name === 'communications' && typeof window.renderSchoolCommunications === 'function') window.renderSchoolCommunications();
   if (name === 'outgoing-mail' && typeof window.renderSchoolMailSettings === 'function') window.renderSchoolMailSettings();
+  if (name === 'setup') window.renderAdmissionsSetup?.();
   if (name === 'grades') renderGradesClassSelect();
   if (name === 'remarks') renderRemarksClassSelect();
   if (name === 'reports') renderReportsClassSelect();

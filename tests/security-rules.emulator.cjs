@@ -36,6 +36,20 @@ before(async () => {
   });
 });
 after(async()=>{if(env)await env.cleanup();});
+test('admissions settings, code lookup, applications and audit remain server-only',async()=>{
+ const paths=['admissionPublicCodes/OPAQUE','schools/s/admissionConfig/main',
+  'schools/s/admissionClasses/class-one','schools/s/admissionAudit/event-one',
+  'schools/s/admissionReferences/reference-one','schools/s/admissionRequests/request-one',
+  'schools/s/admissionRateLimits/bucket-one','schools/s/admissionApplications/app-one',
+  'schools/s/admissionApplications/app-one/statusHistory/event-one'];
+ await env.withSecurityRulesDisabled(async ctx=>{for(const path of paths)await setDoc(doc(ctx.firestore(),path),{schoolId:'s',private:true});});
+ for(const uid of ['head','teacher','parent','disabled','outsider']){
+  const db=env.authenticatedContext(uid).firestore();
+  for(const path of paths){await assertFails(getDoc(doc(db,path)));await assertFails(setDoc(doc(db,path),{private:false}));await assertFails(deleteDoc(doc(db,path)));}
+ }
+ const anonymous=env.unauthenticatedContext().firestore();
+ for(const path of paths){await assertFails(getDoc(doc(anonymous,path)));await assertFails(setDoc(doc(anonymous,path),{private:false}));}
+});
 test('operations documents are server-owned even for heads; teachers cannot read financial registers',async()=>{
  for(const collectionName of ['opItems','opAssets','opLiabilities','opRequests','opHistory','opSettlements','opCodes','opReceipts','opCounters','opStocktakes','weeklySupervision','supervisionReceipts','supervisionHistory']){
   const path='schools/s/'+collectionName+'/security-test';await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),path),{cost:100,createdBy:'teacher'}));

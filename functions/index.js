@@ -382,3 +382,7 @@ const communicationsMail = require('./communications-mail');
 if(communicationsMail)Object.assign(exports,communicationsMail.register({onCall,HttpsError,db,admin,mailKey:schoolMailKey}));
 const completeBackup = require('./complete-backup');
 if (completeBackup) Object.assign(exports, completeBackup.register({ onCall, onRequest, HttpsError, db, admin }));
+const admissionsFoundation = require('./admissions-foundation');
+if (admissionsFoundation) Object.assign(exports, admissionsFoundation.register({ onCall, HttpsError, db, admin }));
+const admissionsPublic = require('./admissions-public');
+if (admissionsPublic) Object.assign(exports, admissionsPublic.register({ onCall, HttpsError, db, admin }));

@@ -74,8 +74,8 @@ function register({onCall,onDocumentWritten,HttpsError,db,admin}){
    if(j.phase==='members'){
     const page=await db.collection('users').where('schoolId','==',schoolId).limit(50).get();
     for(const member of page.docs)await db.runTransaction(async tx=>{const r=db.doc('users/'+member.id),s=await tx.get(r);if(s.data()?.schoolId===schoolId)tx.update(r,{schoolId:'',status:'removed',staffId:'',assignedClassIds:[],assignedSubjectIds:[]});});await next(page.docs.length?'members':'joinCodes');
-   }else if(['joinCodes','messageJobs'].includes(j.phase)){
-    const page=await db.collection(j.phase).where('schoolId','==',schoolId).limit(50).get();for(const d of page.docs)await db.recursiveDelete(db.doc(j.phase+'/'+d.id));await next(page.docs.length?j.phase:j.phase==='joinCodes'?'messageJobs':'user-data');
+   }else if(['joinCodes','messageJobs','admissionPublicCodes'].includes(j.phase)){
+    const page=await db.collection(j.phase).where('schoolId','==',schoolId).limit(50).get();for(const d of page.docs)await db.recursiveDelete(db.doc(j.phase+'/'+d.id));await next(page.docs.length?j.phase:j.phase==='joinCodes'?'messageJobs':j.phase==='messageJobs'?'admissionPublicCodes':'user-data');
    }else if(j.phase==='user-data'){
     const all=await db.collection('users').listDocuments(),page={docs:all.filter(r=>!j.cursor||r.id>j.cursor).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).slice(0,25)};
     for(const user of page.docs)for(const [col,field]of [['notifications','schoolId'],['schoolRegistrations','result.schoolId']]){let docs;do{docs=await db.collection(`users/${user.id}/${col}`).where(field,'==',schoolId).limit(50).get();for(const d of docs.docs)await db.recursiveDelete(db.doc(`users/${user.id}/${col}/${d.id}`));}while(docs.docs.length===50);}

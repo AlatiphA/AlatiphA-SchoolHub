@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#20382d">
+  <title>School admissions · AlatiphA SchoolHub</title>
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="stylesheet" href="admissions.css">
+</head>
+<body>
+  <main class="admissions-shell">
+    <header class="admissions-header"><a href="./"><img src="icon-192.png" alt=""><span>AlatiphA SchoolHub</span></a><span>School admissions</span></header>
+    <section class="admissions-intro"><p class="eyebrow">One child per application</p><h1 id="schoolName">School admissions</h1><p id="schoolInstructions"></p><p id="admissionYear"></p></section>
+    <p id="pageStatus" role="status" aria-live="polite">Checking the school’s admission period…</p>
+    <section id="admissionFormDownloads" class="card" hidden aria-labelledby="admissionFormDownloadsTitle">
+      <h2 id="admissionFormDownloadsTitle">Download a blank application form</h2>
+      <p class="hint">Choose a PDF you can fill in a compatible PDF viewer, or a clear form to print and complete by hand. Downloading a form does not submit an application or reserve a place.</p>
+      <div class="download-actions"><button id="downloadFillableForm" type="button">Download fillable PDF</button><button id="downloadPrintableForm" type="button">Download printable PDF</button></div>
+      <p id="pdfStatus" class="hint" role="status" aria-live="polite"></p>
+      <p class="hint">PDF form support varies by phone and viewer. If fields do not save after you fill them, use the printable form. Open the downloaded PDF in a PDF viewer to print it. Return the saved PDF through the school’s approved email or WhatsApp contact, or hand in the printed form at the school office.</p>
+    </section>
+    <form id="applicationForm" hidden>
+      <section class="card"><h2>1. Child and class</h2>
+        <label>Class applied for<select id="classOption" required><option value="">Choose a class</option></select></label>
+        <label>Child’s full name<input id="childName" type="text" autocomplete="name" maxlength="200" required></label>
+        <div class="two-cols"><label>Sex<select id="childGender" required><option value="">Choose</option><option value="M">Male</option><option value="F">Female</option></select></label><label>Date of birth<input id="childDob" type="date" required></label></div>
+        <p id="childAge" class="hint"></p>
+        <div class="two-cols"><label>Previous school (optional)<input id="previousSchool" type="text" maxlength="200"></label><label>Previous class (optional)<input id="previousClass" type="text" maxlength="100"></label></div>
+      </section>
+      <section class="card"><h2>2. Support needs</h2><p class="hint">Leave the category blank if it has not been reviewed. “None” is an explicit choice.</p>
+        <label>Disability category (optional)<select id="disabilityCategory"><option value="">Not provided</option><option>None</option><option>Visual</option><option>Hearing</option><option>Speech</option><option>Physical</option><option>Intellectual</option><option>Autism</option><option>Chronic Health (e.g. Epilepsy)</option><option>Multiple Disabilities</option><option>Other</option></select></label>
+        <label>Additional support details (optional)<textarea id="supportDetails" maxlength="1000" rows="3"></textarea></label>
+      </section>
+      <section class="card"><h2>3. Parent or guardian</h2>
+        <label>Full name<input id="guardianName" type="text" autocomplete="name" maxlength="200" required></label>
+        <label>Relationship to child<select id="guardianRelationship" required><option value="">Choose</option><option value="mother">Mother</option><option value="father">Father</option><option value="guardian">Guardian</option><option value="other">Other</option></select></label>
+        <div class="two-cols"><label>Primary phone number<input id="guardianPhone" type="tel" autocomplete="tel" maxlength="30" placeholder="0241234567 or +233241234567" required></label><label>Alternative phone (optional)<input id="alternativePhone" type="tel" autocomplete="tel" maxlength="30"></label></div>
+        <label>Email address (optional)<input id="guardianEmail" type="email" autocomplete="email" maxlength="254"></label>
+        <label>Residential address<input id="guardianAddress" type="text" autocomplete="street-address" maxlength="500" required></label>
+        <label>Occupation (optional)<input id="guardianOccupation" type="text" maxlength="120"></label>
+      </section>
+      <section class="card"><h2>4. Optional documents</h2><p class="hint">Images or PDFs only. Each file must be under 2 MB; up to five files may be attached. Files stay private to the school.</p>
+        <label>Passport photograph<input id="passportPhoto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label>Birth certificate<input id="birthCertificate" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+        <label>Previous-school report<input id="previousReport" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+        <label>Transfer certificate<input id="transferCertificate" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+        <label>Other supporting document<input id="otherDocument" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+      </section>
+      <section class="card"><h2>5. Review and submit</h2>
+        <details><summary>Read the school admissions privacy notice</summary><p id="schoolPrivacyNotice"></p></details>
+        <label class="declaration"><input id="declaration" type="checkbox" required><span>I am the parent or authorised guardian. The details are accurate, and I have read the school admissions privacy notice.</span></label>
+        <p class="hint">Submitting sends this application to the school for review. It does not enrol the child or reserve a place. A connection is required; SchoolHub will not queue the form offline.</p>
+        <button id="submitApplication" type="submit">Submit application</button>
+      </section>
+    </form>
+    <section id="confirmation" class="card" hidden><h2>Application submitted</h2><p>Keep this reference and contact the school if you need help. Status checking will be available in a later release.</p><p class="reference" id="applicationReference"></p><button id="anotherApplication" type="button">Apply for another child</button></section>
+    <footer><a href="privacy.html">SchoolHub privacy</a><span>Applications are reviewed by the school. Submission is not enrolment.</span></footer>
+  </main>
+  <script src="firebase-config.js"></script>
+  <script src="vendor/cdn/firebase/13.4.0/firebase-app-compat.js"></script>
+  <script src="vendor/cdn/firebase/13.4.0/firebase-functions-compat.js"></script>
+  <script src="feature-libraries.js"></script>
+  <script src="admissions-form-pdf.js"></script>
+  <script src="admissions.js"></script>
+</body>
+</html>

@@ -109,5 +109,11 @@ service firebase.storage {
       allow create, update: if isHeadTeacher(schoolId) && fileName.matches('^[A-Za-z0-9_-]+_[A-Za-z0-9_-]+[.]json[.]gz$') && request.resource.size < 96 * 1024 * 1024 && noDownloadTokenWrite();
       allow delete: if isHeadTeacher(schoolId);
     }
+
+    // Phase 1 reserves this private namespace. Later admissions upload and
+    // download functions must authorize every object; no client token URLs.
+    match /schools/{schoolId}/admission-documents/{applicationId}/{fileName} {
+      allow read, write: if false;
+    }
   }
 }
