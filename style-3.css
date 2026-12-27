@@ -956,8 +956,8 @@ html.sessionRestoring #sessionRestoreGate{
 .rtp-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0}.rtp-meta span{height:22px;background:#fff;border-radius:4px;border:1px solid #d7ded9}.rtp-table{background:#fff;border-radius:5px;overflow:hidden;border:1px solid #d7ded9}.rtp-table b{display:block;height:12px;border-bottom:1px solid #d7ded9}.rtp-table b:first-child{height:20px;background:var(--rt-primary);border:0}.rtp-bottom{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:7px}.rtp-bottom span{height:27px;background:#fff;border-radius:4px;border:1px solid #d7ded9}.rtp-footer{position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--rt-dark);border-top:2px solid var(--rt-accent)}
 .report-theme-card-body{padding:14px}.report-theme-card-body h3{margin:0 0 6px;font-size:1.12rem;color:var(--paper);font-weight:800}.report-theme-card-body h3 small{display:block;margin-top:3px;color:var(--muted);font-weight:600;font-size:.92rem}.report-theme-card-body p{margin:0;min-height:45px;color:var(--muted);font-size:.84rem;line-height:1.4}
 .report-theme-actions{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:12px}.report-theme-actions button{display:inline-flex;flex:0 0 auto!important;width:auto!important;min-width:88px;min-height:34px;height:34px;padding:7px 12px;border-radius:9px;font-size:13px;line-height:1;white-space:nowrap;align-items:center;justify-content:center}.report-theme-actions .report-theme-apply{min-width:82px;min-height:34px;height:34px;padding:7px 14px;color:var(--on-accent);background:var(--gold);border:none}.report-theme-preview-btn{border:1px solid var(--rule);background:var(--surface);color:var(--paper);font-weight:700}
-.report-themes-launch #reportThemesBtn::after{content:'⌄';display:inline-block;margin-left:10px;transition:transform .18s ease}
-.report-themes-launch #reportThemesBtn[aria-expanded="true"]::after{transform:rotate(180deg)}
+.report-themes-launch #reportThemesBtn::after{content:'';display:inline-block;width:7px;height:7px;margin-left:10px;vertical-align:3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .18s ease}
+.report-themes-launch #reportThemesBtn[aria-expanded="true"]::after{vertical-align:0;transform:rotate(225deg)}
 .report-theme-dialog{width:min(760px,100%);max-width:760px;max-height:calc(100dvh - 28px);overflow:auto;box-sizing:border-box;text-align:left}
 .report-theme-image-view{max-height:min(62dvh,680px);overflow:auto;border:1px solid var(--rule);border-radius:12px;background:var(--surface-alt);text-align:left}
 .report-theme-image-view>p{margin:16px;color:var(--muted)}
@@ -1005,8 +1005,8 @@ html.sessionRestoring #sessionRestoreGate{
 .teacher-edit-panel > label :is(input,select){margin-top:7px;}
 .teacher-edit-panel > fieldset{margin:0;min-width:0;}
 .teacher-edit-panel > strong + .teacher-assignment-list{margin-top:-8px;}
-.teacher-assignment-list{display:flex;flex-direction:column;gap:6px;margin:0;}
-.teacher-assignment-list .checkbox-row{padding:6px 4px;min-height:44px;}
+.teacher-assignment-list{display:flex;flex-direction:column;gap:0;margin:0;}
+.teacher-assignment-list .checkbox-row{margin:0;padding:2px 4px;min-height:40px;}
 .teacher-assignment-list .checkbox-row input{margin-right:1px;}
 @media (max-width:560px){
   .teacher-collapsed-row{gap:8px;}

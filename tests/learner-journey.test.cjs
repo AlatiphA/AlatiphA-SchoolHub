@@ -28,7 +28,7 @@ function fixture(head = true) {
     getOrSyncReportImage: async () => '', currentSchoolId: 'school', console
   };
   vm.createContext(context);
-  vm.runInContext(source, context);
+  const disabilityHelpers = fs.readFileSync('app-4.js','utf8'); vm.runInContext(disabilityHelpers.slice(disabilityHelpers.indexOf('const DISABILITY_CATEGORIES'), disabilityHelpers.indexOf('const STUDENT_DETAILS_COLUMNS')), context); vm.runInContext(source, context);
   return { context, content };
 }
 

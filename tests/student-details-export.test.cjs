@@ -27,7 +27,7 @@ test('student table, Excel and print share the same filtered rows and column ord
     DB:{get:()=>({schoolName:'Test School'})},KEYS:{settings:'settings'},
     printTableDocument:(title,body,css) => {printed={title,body,css}}
   };
-  vm.createContext(context);
+  vm.createContext(context); const disabilityHelpers = fs.readFileSync('app-4.js','utf8'); vm.runInContext(disabilityHelpers.slice(disabilityHelpers.indexOf('const DISABILITY_CATEGORIES'), disabilityHelpers.indexOf('const STUDENT_DETAILS_COLUMNS')), context);
   for (const [start,end] of [
     ['const STUDENT_DETAILS_COLUMNS', 'let pendingStudentImport'],
     ['function studentDetailsValue(st, key)', 'function normalizeRecoveryClassName'],

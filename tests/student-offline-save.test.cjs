@@ -11,7 +11,7 @@ function fixture(values=new Map(),opts={}){
  alert:m=>c.messages.push(m),messages:[],KEYS:{students:'students'},FIREBASE_ENABLED:true,currentUid:'teacher',currentSchoolId:'school',currentStatus:'active',sessionGeneration:1,sessionReady:true,sessionDataReady:true,cloudHydrationInProgress:false,editingStudentId:'test',
  getAccessibleClasses:()=>[{id:'c4'},{id:'c5'}],requireClassAccess:id=>id==='c4'&&!opts.denied,isCurrentSession:(g,u,s)=>g===c.sessionGeneration&&u===c.currentUid&&s===c.currentSchoolId,
  schoolRef(){cloudCalls++;throw Error('Form must not send direct cloud writes');},auditAction(){if(opts.auditFails)throw Error('audit failed');},renderStudents(){renders++;},renderClasses(){},settleRecordRow:(list,id,mode)=>settled.push({list,id,mode}),list:{querySelectorAll:s=>s==='.save-student'?[btn]:[]}};
- vm.createContext(c);vm.runInContext(storageCode+'\nglobalThis.db=DB;',c);vm.runInContext(handlerCode,c);
+ vm.createContext(c);const helperSource=require('node:fs').readFileSync('app-4.js','utf8');vm.runInContext(helperSource.slice(helperSource.indexOf('const DISABILITY_CATEGORIES'),helperSource.indexOf('const STUDENT_DETAILS_COLUMNS')),c);vm.runInContext(storageCode+'\nglobalThis.db=DB;',c);vm.runInContext(handlerCode,c);
  return {c,btn,fields,values,settled,click:()=>callback(),get:()=>c.db.get('students',[]),renders:()=>renders,cloudCalls:()=>cloudCalls,scheduled:()=>scheduled};
 }
 test('offline pupil edit returns immediately with local data and durable pending intent, without cloud confirmation',async()=>{

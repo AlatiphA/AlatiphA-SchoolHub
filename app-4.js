@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.265';
+const APP_VERSION = '40.1.269';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -4226,11 +4226,10 @@ function renderStudents() {
         <input type="text" class="edit-student-id" value="${st.admissionId ? escapeHtml(st.admissionId) : ''}" placeholder="Student ID (optional)">
         <label>Disability
           <select class="edit-student-disability">
-            <option value="">Select</option>
-            <option value="No" ${st.disability === 'No' ? 'selected' : ''}>No</option>
-            <option value="Yes" ${st.disability === 'Yes' ? 'selected' : ''}>Yes</option>
+            ${disabilityOptions(studentDisability(st))}
           </select>
         </label>
+        ${studentDisability(st) === 'Yes' ? '<p class="hint">Earlier record says Yes. Please choose the correct category when you know it.</p>' : ''}
         <label>Parent/Guardian
           <input type="text" class="edit-student-guardian" value="${st.guardianName ? escapeHtml(st.guardianName) : ''}" placeholder="Parent/Guardian">
         </label>
@@ -4420,7 +4419,7 @@ function renderStudents() {
       const classId=li.querySelector('.edit-student-class').value;
       if(!classId||!getAccessibleClasses().some(c=>c.id===classId)||!requireClassAccess(classId))return;
       if(admissionId&&students.some(x=>x.id!==current.id&&String(x.admissionId||'').trim().toLowerCase()===admissionId.toLowerCase())){alert('Another student already uses this Student ID. Student IDs must be unique.');return;}
-      const updated=Object.assign({},current,{name,dob,gender,admissionId,classId,parentPhone:li.querySelector('.edit-student-phone').value.trim(),parentEmail,disability:li.querySelector('.edit-student-disability')?.value||'',guardianName:li.querySelector('.edit-student-guardian')?.value.trim()||'',houseGps:li.querySelector('.edit-student-house-gps')?.value.trim()||''});
+      const updated=Object.assign({},current,{name,dob,gender,admissionId,classId,parentPhone:li.querySelector('.edit-student-phone').value.trim(),parentEmail,...disabilityFields(li.querySelector('.edit-student-disability')?.value),guardianName:li.querySelector('.edit-student-guardian')?.value.trim()||'',houseGps:li.querySelector('.edit-student-house-gps')?.value.trim()||''});
       const token=sessionGeneration,userId=currentUid,schoolId=currentSchoolId,oldText=btn.textContent;btn.disabled=true;btn.textContent='Saving…';
       let savedLocally=false;
       try {
@@ -4520,7 +4519,7 @@ document.getElementById('addStudentBtn').addEventListener('click', async () => {
   const admissionId=document.getElementById('newStudentId').value.trim(),students=DB.get(KEYS.students,[]);if(admissionId&&students.some(x=>String(x.admissionId||'').trim().toLowerCase()===admissionId.toLowerCase())){validation.textContent='Another student already uses this Student ID. Student IDs must be unique.';validation.classList.add('show');return;}
   const createKey=JSON.stringify([sessionGeneration,currentUid,currentSchoolId,classId]);
   const createId=studentCreatePending.get(createKey)||uid();studentCreatePending.set(createKey,createId);
-  const record={id:createId,classId,name,dob,gender,admissionId,parentPhone:document.getElementById('newStudentPhone').value.trim(),parentEmail,disability:document.getElementById('newStudentDisability')?.value||'',guardianName:document.getElementById('newStudentGuardian')?.value.trim()||'',houseGps:document.getElementById('newStudentHouseGps')?.value.trim()||''};
+  const record={id:createId,classId,name,dob,gender,admissionId,parentPhone:document.getElementById('newStudentPhone').value.trim(),parentEmail,...disabilityFields(document.getElementById('newStudentDisability')?.value),guardianName:document.getElementById('newStudentGuardian')?.value.trim()||'',houseGps:document.getElementById('newStudentHouseGps')?.value.trim()||''};
   const photoFile=newStudentPhotoInput?.files?.[0]||null,btn=document.getElementById('addStudentBtn'),oldText=btn.textContent,token=sessionGeneration,userId=currentUid,schoolId=currentSchoolId;let studentSaved=false;btn.disabled=true;btn.textContent=photoFile?'Preparing photo…':'Saving…';
   try{
     let photoData='';
@@ -4685,7 +4684,7 @@ async function showStudentDetails(studentId) {
     ['Date of Birth', st.dob || '—'],
     ['Age', calculateStudentAge(st.dob) || '—'],
     ['Class', cls ? cls.name : '—'],
-    ['Disability', st.disability || '—'],
+    ['Disability', disabilityLabel(studentDisability(st)) || '—'],
     ['Parent/Guardian', st.guardianName || '—'],
     ['Parent/Guardian phone', st.parentPhone || '—'],
     ['Parent/Guardian Email', st.parentEmail || '—'],
@@ -5020,6 +5019,41 @@ const STUDENT_TRANSFER_FIELDS = [
   {key:'houseGps', label:'House No. / GhanaPost GPS'},
   {key:'className', label:'Class'}
 ];
+const DISABILITY_CATEGORIES = ['None','Visual','Hearing','Speech','Physical','Intellectual','Autism','Chronic Health (e.g. Epilepsy)','Multiple Disabilities','Other'];
+const DISABILITY_LEGACY_YES = 'Yes (category not reviewed)';
+// Stored 'Yes' and 'No' come from the old dropdown. They are displayed differently but never rewritten.
+function disabilityLabel(value) {
+  return value === 'Yes' ? DISABILITY_LEGACY_YES : value === 'No' ? 'None' : String(value || '');
+}
+// The category lives in its own field, which older app versions carry along untouched.
+// The old field keeps Yes/No; if an older app changes it, that newer answer wins.
+function studentDisability(st) {
+  const category = st?.disabilityCategory;
+  return category && st.disability === (category === 'None' ? 'No' : 'Yes') ? category : String(st?.disability || '');
+}
+function disabilityFields(selected) {
+  const category = DISABILITY_CATEGORIES.includes(selected) ? selected : '';
+  return {disability: category ? (category === 'None' ? 'No' : 'Yes') : String(selected || ''), disabilityCategory: category};
+}
+function disabilityOptions(current) {
+  const value = String(current || '');
+  const options = DISABILITY_CATEGORIES.map(name => [name === 'None' && value === 'No' ? 'No' : name, name]);
+  if (value && !options.some(option => option[0] === value)) options.unshift([value, disabilityLabel(value)]);
+  return '<option value="">Select</option>' + options.map(([key, label]) => `<option value="${escapeHtml(key)}" ${key === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('');
+}
+function importedDisability(raw, current) {
+  const text = String(raw || '').trim().toLowerCase();
+  if (!text) return {value: ''};
+  let value = DISABILITY_CATEGORIES.find(name => name.toLowerCase() === text) || '';
+  if (text === 'yes' || text === 'y' || text === DISABILITY_LEGACY_YES.toLowerCase()) value = 'Yes';
+  if (text === 'no' || text === 'n') value = 'No';
+  if (!value) return {issue: 'Disability must be one of: ' + DISABILITY_CATEGORIES.join(', ') + '.'};
+  const reviewed = current && !['Yes','No','None'].includes(current) && DISABILITY_CATEGORIES.includes(current);
+  if (reviewed && value === 'Yes') return {value: ''};
+  if (reviewed && value === 'No') return {issue: 'This student already has a disability category. Change it in the student record.'};
+  if (current === 'No' && value === 'None') return {value: 'No'};
+  return {value};
+}
 const STUDENT_DETAILS_COLUMNS = [
   {key:'name', label:'Full Name'}, {key:'admissionId', label:'Student ID'},
   {key:'gender', label:'Sex'}, {key:'dob', label:'DOB'}, {key:'age', label:'Age'},
@@ -5065,7 +5099,7 @@ function installStudentTabUpgrade() {
     host.className = 'student-extra-fields';
     host.innerHTML = `
       <label>Disability
-        <select id="newStudentDisability"><option value="">Select</option><option value="No">No</option><option value="Yes">Yes</option></select>
+        <select id="newStudentDisability">${disabilityOptions('')}</select>
       </label>
       <label>Parent/Guardian <input type="text" id="newStudentGuardian" placeholder="Parent/Guardian"></label>
       <label>Parent/Guardian Email (optional) <input type="email" id="newStudentParentEmail" maxlength="254" autocomplete="email" placeholder="parent@example.com"></label>
@@ -5098,6 +5132,7 @@ function studentTransferValue(st, key) {
   return st[key] || '';
 }
 function studentDetailsValue(st, key) {
+  if (key === 'disability') return disabilityLabel(studentDisability(st));
   if (key === 'age') return String(calculateStudentAge(st.dob) || '—');
   if (key === 'className') return studentClassName(st) || '—';
   if (key === 'gender') return st.gender === 'M' ? 'Male' : st.gender === 'F' ? 'Female' : (st.gender || '—');
@@ -5270,7 +5305,7 @@ function exportStudentsWorkbook(templateOnly) {
     ['Full Name, Student ID, Sex, Date of Birth and Class are required.'],
     ['Student ID is the matching key. Existing IDs update; new IDs add students.'],
     ['Class must exactly match an existing SchoolHub class name.'],
-    ['Sex accepts Male/Female or M/F. Disability accepts Yes/No.'],
+    ['Sex accepts Male/Female or M/F. Disability accepts None, Visual, Hearing, Speech, Physical, Intellectual, Autism, Chronic Health (e.g. Epilepsy), Multiple Disabilities or Other.'],
     ['Blank optional cells preserve existing details when updating.'],
     ['No student is deleted by an import. Preview changes before saving.']
   ]);
@@ -5360,12 +5395,6 @@ function planStudentImport(rows, destinationClassId) {
     const parentEmail=String(v.parentEmail||'').trim();
     if(parentEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentEmail))issues.push('Parent/Guardian Email must be a valid email address, or blank.');
     if(parentEmail.length>254)issues.push('Parent/Guardian Email must not exceed 254 characters.');
-    let disability = String(v.disability || '').trim();
-    if (disability) {
-      const d = disability.toLowerCase();
-      disability = d === 'yes' || d === 'y' ? 'Yes' : (d === 'no' || d === 'n' ? 'No' : '');
-      if (!disability) issues.push('Disability must be Yes or No.');
-    }
     const classIdFromFile = studentClassIdByName(String(v.className || '').trim());
     const classId = destinationClassId === undefined ? classIdFromFile : destinationClassId;
     if (v.className && !classIdFromFile) issues.push('Class "' + v.className + '" does not exist in SchoolHub.');
@@ -5374,12 +5403,15 @@ function planStudentImport(rows, destinationClassId) {
     if (duplicates.length > 1) issues.push('Student ID ' + sid + ' matches multiple existing students. Correct those records first.');
     const current = byAdmission.get(key);
     if (current && !canAccessClass(current.classId)) issues.push('You cannot update this student’s current class.');
+    const imported = importedDisability(v.disability, studentDisability(current));
+    if (imported.issue) issues.push(imported.issue);
+    const disability = imported.value;
     const rowIssues = Array.from(new Set(issues));
     if (rowIssues.length) return {row:item.row, values:v, source:item, status:'needs-correction', issues:rowIssues, change:null};
     const merged = current ? Object.assign({}, current) : {id:uid()};
     merged.name = String(v.name).trim(); merged.admissionId = sid; merged.gender = gender; merged.dob = v.dob; merged.classId = classId;
     ['guardianName','parentPhone','parentEmail','houseGps'].forEach(k => { if (v[k]) merged[k] = v[k]; });
-    if (disability) merged.disability = disability;
+    if (disability) Object.assign(merged, disabilityFields(disability));
     return {row:item.row, values:v, source:item, status:'ready', issues:[], change:{mode:current ? 'Update' : 'Add', record:merged}};
   });
   return {
@@ -5601,7 +5633,7 @@ function currentStudentTableRows() {
   return getAccessibleStudents().filter(st => {
     if (!selectedClass || (selectedClass !== '__all__' && st.classId !== selectedClass)) return false;
     if (!query) return true;
-    return [st.name,st.admissionId,st.guardianName,st.parentPhone,st.parentEmail,st.houseGps,st.disability,studentClassName(st)].join(' ').toLowerCase().includes(query);
+    return [st.name,st.admissionId,st.guardianName,st.parentPhone,st.parentEmail,st.houseGps,disabilityLabel(studentDisability(st)),studentClassName(st)].join(' ').toLowerCase().includes(query);
   });
 }
 function studentDetailsTableHtml(rows) {
