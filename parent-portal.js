@@ -21,7 +21,9 @@
     };
     clearParentStatementPrint = cleanup;
     fallback = setTimeout(cleanup, 600000);
-    window.addEventListener('afterprint', cleanup, { once: true });
+    // Samsung Internet may fire afterprint when preview opens, before capture.
+    if (!/SamsungBrowser/i.test(typeof navigator === 'undefined' ? '' : navigator.userAgent || ''))
+      window.addEventListener('afterprint', cleanup, { once: true });
     try { window.print(); }
     catch (error) { cleanup(); alert('Unable to open printing. Please try again.'); }
   }

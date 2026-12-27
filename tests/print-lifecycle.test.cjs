@@ -49,6 +49,24 @@ test('attendance print failure restores the main page',()=>{
   assert.equal(error,'Print unavailable');
 });
 
+test('Samsung early afterprint keeps the attendance report until fallback',()=>{
+  const classes=new Set(),listeners=new Map(),timers=[];
+  const context={navigator:{userAgent:'SamsungBrowser/26.0'},
+    document:{body:{classList:{add:value=>classes.add(value),remove:value=>classes.delete(value)}}},
+    window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),print(){listeners.get('afterprint')?.();}},
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},alert(){throw Error('Print failed');}
+  };
+  vm.createContext(context);vm.runInContext(helper,context);
+  const host={remove(){this.removed=true;}};
+  context.printAttendanceHost(host);
+  assert.equal(listeners.has('afterprint'),false);
+  assert.equal(classes.has('attendance-print-mode'),true);
+  assert.equal(host.removed,undefined);
+  timers[0].fn();
+  assert.equal(host.removed,true);
+  assert.equal(classes.has('attendance-print-mode'),false);
+});
+
 test('parent statement selection resets before another print and after completion',()=>{
   const source=fs.readFileSync('parent-portal.js','utf8');
   const helper=source.slice(source.indexOf('let clearParentStatementPrint = null;'),source.indexOf('async function refreshParentPortalManager()'));
@@ -72,4 +90,24 @@ test('parent statement selection resets before another print and after completio
   assert.equal(second.values.has('parent-print-target'),false);
   assert.equal(bodyClasses.has('parent-print-statement'),false);
   assert.match(source,/getElementById\('parentPrint'\)\.addEventListener\('click', \(\) => \{ clearParentStatementPrint\?\.\(\); window\.print\(\); \}\)/);
+});
+
+test('Samsung early afterprint keeps the selected parent statement until fallback',()=>{
+  const source=fs.readFileSync('parent-portal.js','utf8');
+  const helper=source.slice(source.indexOf('let clearParentStatementPrint = null;'),source.indexOf('async function refreshParentPortalManager()'));
+  const listeners=new Map(),classes=new Set(),cardClasses=new Set(),timers=[];
+  const card={classList:{add:value=>cardClasses.add(value),remove:value=>cardClasses.delete(value)}};
+  const context={navigator:{userAgent:'SamsungBrowser/26.0'},
+    document:{body:{classList:{add:value=>classes.add(value),remove:value=>classes.delete(value)}},querySelectorAll:()=>[]},
+    window:{addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name),print(){listeners.get('afterprint')?.();}},
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},alert(){throw Error('Print failed');}
+  };
+  vm.createContext(context);vm.runInContext(helper,context);
+  context.printParentStatement({closest:()=>card});
+  assert.equal(listeners.has('afterprint'),false);
+  assert.equal(classes.has('parent-print-statement'),true);
+  assert.equal(cardClasses.has('parent-print-target'),true);
+  timers[0].fn();
+  assert.equal(cardClasses.has('parent-print-target'),false);
+  assert.equal(classes.has('parent-print-statement'),false);
 });

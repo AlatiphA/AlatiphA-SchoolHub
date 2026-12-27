@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.261';
+const APP_VERSION = '40.1.262';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5692,7 +5692,11 @@ function printTableDocument(title, bodyHtml, css, onError = 'Unable to open prin
   document.body.classList.add('schoolhub-table-print-mode');
   document.title = title;
   fallback = setTimeout(cleanup, 600000);
-  window.addEventListener('afterprint', cleanup, { once: true });
+  // Samsung Internet can dispatch afterprint when its preview opens, before
+  // the PDF/print renderer captures this document. Keep the hidden print host
+  // until the fallback timer or the next print request in that browser.
+  if (!/SamsungBrowser/i.test(typeof navigator === 'undefined' ? '' : navigator.userAgent || ''))
+    window.addEventListener('afterprint', cleanup, { once: true });
   try { window.print(); }
   catch (error) { cleanup(); alert(onError); }
 }
@@ -7167,7 +7171,9 @@ function printAttendanceHost(host, onError = 'Unable to open the print dialog. P
   };
   printAttendanceHost.activeCleanup = cleanup;
   fallback = setTimeout(cleanup, 600000);
-  window.addEventListener('afterprint', cleanup, { once: true });
+  // Samsung Internet may signal afterprint before capturing the print view.
+  if (!/SamsungBrowser/i.test(typeof navigator === 'undefined' ? '' : navigator.userAgent || ''))
+    window.addEventListener('afterprint', cleanup, { once: true });
   try { window.print(); }
   catch (error) { cleanup(); alert(onError); }
 }

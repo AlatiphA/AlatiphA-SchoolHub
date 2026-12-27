@@ -87,3 +87,24 @@ test('student print respects the complete filtered set and cleans up after print
   assert.equal(context.document.title, 'SchoolHub');
   assert.equal(alerts.length, 0);
 });
+
+test('Samsung early afterprint retains the student print document until fallback', () => {
+  const hosts=[],styles=[],classes=new Set(),listeners={},timers=[];
+  const context={
+    navigator:{userAgent:'Mozilla/5.0 SamsungBrowser/26.0 Chrome/122.0'},
+    document:{title:'SchoolHub',createElement:()=>({remove(){this.removed=true;}}),head:{appendChild:node=>styles.push(node)},body:{classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)},appendChild:node=>hosts.push(node)}},
+    window:{addEventListener:(name,fn)=>listeners[name]=fn,removeEventListener:name=>delete listeners[name],print(){listeners.afterprint?.();}},
+    setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},alert(){throw Error('Print failed');}
+  };
+  vm.createContext(context);vm.runInContext(printSource,context);
+  context.printTableDocument('Student details','<table><tr><td>Only this table</td></tr></table>','@page{size:A4 landscape}');
+  assert.equal(listeners.afterprint,undefined);
+  assert.equal(hosts[0].removed,undefined);
+  assert.equal(classes.has('schoolhub-table-print-mode'),true);
+  assert.equal(context.document.title,'Student details');
+  assert.equal(timers[0].ms,600000);
+  timers[0].fn();
+  assert.equal(hosts[0].removed,true);
+  assert.equal(styles[0].removed,true);
+  assert.equal(context.document.title,'SchoolHub');
+});
