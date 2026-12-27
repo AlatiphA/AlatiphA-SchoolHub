@@ -31,8 +31,20 @@
     return transaction(['jobs'],'readwrite',tx=>{
       const store=tx.objectStore('jobs');store.getAll().onsuccess=e=>{
         const prior=e.target.result.filter(x=>x.uid===uid&&x.schoolId===schoolId&&x.lockKey===lockKey),wanted=new Set(jobs.map(x=>x.id));
-        for(const old of prior)if(!wanted.has(old.id))store.delete(old.id);
-        for(const job of jobs){const old=prior.find(x=>x.id===job.id);store.put(old&&old.signature===job.signature?{...old,error:job.error||old.error||''}:job);}
+        // Older installed PWAs may have saved a direct-write job in IndexedDB
+        // without a surviving local outbox entry. Never erase its only copy.
+        // A matching new callable job replaces it after the local edit is restaged.
+        for(const old of prior)if(!wanted.has(old.id)&&old.kind!=='upsert')store.delete(old.id);
+        for(const job of jobs){
+          const old=prior.find(x=>x.id===job.id);
+          if(old?.kind==='upsert'&&JSON.stringify(old.sentValues||{})!==JSON.stringify(job.sentValues||{})){
+            // The local record no longer matches this older saved snapshot.
+            // Keep both copies; a newer callable job must not erase the old edit.
+            const archiveId=old.id+'::legacy-review::'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+            store.put({...old,id:archiveId,error:old.error||'Older saved record needs recovery review.'});
+          }
+          store.put(old&&old.signature===job.signature?{...old,error:job.error||old.error||''}:job);
+        }
       };
     });
   }

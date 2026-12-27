@@ -1,5 +1,5 @@
 // AlatiphA SchoolHub service worker: cache static assets only.
-const RELEASE_VERSION = '40.1.260';
+const RELEASE_VERSION = '40.1.261';
 const CACHE_NAME = 'schoolhub-cache-v40-private-images-1-release-' + RELEASE_VERSION;
 // Install a complete cold-start shell before retiring the previous cache.
 // Runtime-only library caching loses Firebase when an update activates after
@@ -15,6 +15,7 @@ const VENDOR_SHELL = [
  './vendor/cdn/xlsx/0.18.5/xlsx.full.min.js'
 ];
 const APP_SHELL = ['./complete-backup.js','./secret-visibility.js','./secret-visibility.css','./school-mail-settings.js','./automatic-workspace-sync.js','./live-calendar-sync.js','./service-access.js','./owner-access.js','./manual-billing.js','./owner-admin.js','./owner-admin.css','./owner-account-security.js','./push-messaging.js','./push-messaging.css','./messaging.html','./index.html','./parent.html','./parent-portal.js','./parent-portal.css','./school-chat.js','./school-chat.css','./faq.html','./faq-filter.js','./privacy.html','./terms.html','./complete-user-guide.html','./install.js','./style-3.css','./ui-polish.css','./communications.css','./communications.js','./app-4.js','./app-updates.js','./private-images.js','./offline-drafts.js','./staff-transfer.js','./staff-qualifications.js','./account-security.js','./fees.js','./fees-collector.js','./school-operations.js','./live-class-sync.js','./live-student-sync.js','./live-grade-sync.js','./live-attendance-sync.js','./record-edit-dialogs.js','./email-verification.js','./staff-add-draft.js','./lesson-observations.js','./weekly-supervision.js','./weekly-supervision.css','./school-operations.css','./sync-queue.js','./sync-client.js','./sync-review.js','./sync-worker.js','./firebase-config.js','./manifest.json','./icon.svg','./icon-192.png','./icon-512.png','./icon-512-maskable.png','./apple-touch-icon.png'];
+APP_SHELL.unshift('./feature-libraries.js');
 APP_SHELL.unshift('./support-chat.js','./support-chat.css','./owner-support.js');
 APP_SHELL.unshift('./chat-outbox.js');
 APP_SHELL.unshift('./report-pdf-preview.js','./vendor/pdfjs/pdf.min.mjs','./vendor/pdfjs/pdf.worker.min.mjs');

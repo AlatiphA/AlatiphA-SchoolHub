@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16241C">
+<meta name="description" content="Manage school records, attendance, grades, reports and fees with secure sync and offline access.">
 <title>AlatiphA SchoolHub</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -43,7 +44,7 @@
 
 <div id="sessionRestoreGate" aria-live="polite" aria-busy="true">
   <div class="lock-box session-restore-box">
-    <img src="icon.svg" alt="AlatiphA SchoolHub" class="lock-seal">
+    <img src="icon-192.png" alt="AlatiphA SchoolHub" class="lock-seal">
     <h2>Restoring your session…</h2>
     <p class="hint">Please wait while SchoolHub securely restores your signed-in session.</p>
   </div>
@@ -51,7 +52,7 @@
 
 <div id="authGate">
   <div class="lock-box auth-card">
-    <a class="auth-brand" href="./"><img src="icon.svg" alt="" width="36" height="36"><span>AlatiphA SchoolHub</span></a>
+    <a class="auth-brand" href="./"><img src="icon-192.png" alt="" width="36" height="36"><span>AlatiphA SchoolHub</span></a>
     <h2 id="authHeading">Welcome back</h2>
     <p id="authSubtitle" class="auth-subtitle">Sign in to your school account.</p>
     <div id="authFormFields">
@@ -97,7 +98,7 @@
 
 <div id="schoolChoiceGate">
   <div class="lock-box">
-    <img src="icon.svg" alt="" class="lock-seal">
+    <img src="icon-192.png" alt="" class="lock-seal">
     <h2>Register or Join a School</h2>
 
     <div class="school-choice-section">
@@ -124,7 +125,7 @@
 
 <div id="pendingGate">
   <div class="lock-box">
-    <img src="icon.svg" alt="" class="lock-seal">
+    <img src="icon-192.png" alt="" class="lock-seal">
     <h2 id="pendingGateTitle">Waiting for Approval</h2>
     <p id="pendingGateDescription" class="hint">Your request to join this school has been sent. Your Head Teacher needs to approve you and assign your classes before you can get in — check back after they've had a chance to do that.</p>
     <div class="notification-gate-actions">
@@ -138,7 +139,7 @@
 
 <div id="disabledGate">
   <div class="lock-box">
-    <img src="icon.svg" alt="" class="lock-seal">
+    <img src="icon-192.png" alt="" class="lock-seal">
     <h2>Access Disabled</h2>
     <p class="hint">Your school or account access has been restricted. Contact your Head Teacher or the SchoolHub owner. Your data is safe — contact them if you believe this is a mistake.</p>
     <div class="notification-gate-actions"><button type="button" id="disabledNotificationsBtn" class="btn-text">Notifications</button></div>
@@ -149,7 +150,7 @@
 
 <div id="lockOverlay">
   <div class="lock-box">
-    <img src="icon.svg" alt="" class="lock-seal">
+    <img src="icon-192.png" alt="" class="lock-seal">
     <h2>Enter PIN</h2>
     <input type="password" inputmode="numeric" pattern="[0-9]*" id="lockPinInput" maxlength="8" placeholder="PIN">
     <button id="lockUnlockBtn" class="btn-primary">Unlock</button>
@@ -164,7 +165,7 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
     <span class="brand">
-      <img src="icon.svg" alt="" class="seal">
+      <img src="icon-192.png" alt="" class="seal">
       <span id="brandText">AlatiphA SchoolHub</span>
     </span>
   </div>
@@ -201,7 +202,7 @@
 
 <div id="schoolHubDrawerBackdrop" class="schoolhub-drawer-backdrop" hidden></div>
 <aside id="schoolHubDrawer" class="schoolhub-drawer" aria-label="SchoolHub navigation" aria-hidden="true" inert>
-  <div class="schoolhub-drawer-header"><img src="icon.svg" alt="" width="36" height="36"><strong>AlatiphA SchoolHub</strong><button id="schoolHubDrawerClose" type="button" aria-label="Close navigation">&times;</button></div>
+  <div class="schoolhub-drawer-header"><img src="icon-192.png" alt="" width="36" height="36"><strong>AlatiphA SchoolHub</strong><button id="schoolHubDrawerClose" type="button" aria-label="Close navigation">&times;</button></div>
   <nav id="schoolHubDrawerNav" class="schoolhub-drawer-nav" aria-label="SchoolHub pages"><div id="schoolHubDrawerExtras" class="schoolhub-drawer-extras"><button id="schoolHubDrawerInstall" type="button" class="schoolhub-drawer-link" data-drawer-action="profileInstallBtn">Install App</button><h2>Troubleshooting</h2><button type="button" class="schoolhub-drawer-link" data-drawer-action="profileSyncCenterBtn">Sync Center <span id="schoolHubDrawerSyncState" aria-live="polite"></span></button><button type="button" class="schoolhub-drawer-link" data-drawer-action="profileSystemHealthBtn">System Health</button></div></nav>
   <div class="schoolhub-drawer-account"><span class="schoolhub-drawer-identity"><span id="schoolHubDrawerAvatar" class="schoolhub-drawer-avatar" aria-hidden="true">SH</span><span class="schoolhub-drawer-identity-text"><strong id="schoolHubDrawerName">SchoolHub account</strong><span id="schoolHubDrawerRole"></span><small id="schoolHubDrawerEmail"></small></span></span><div id="schoolHubDrawerProfileHost"></div></div>
 </aside>
@@ -1562,11 +1563,11 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.260</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.261</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
-    <div class="about-seal-wrap"><img src="icon.svg" alt="AlatiphA SchoolHub" class="about-seal"></div>
+    <div class="about-seal-wrap"><img src="icon-192.png" alt="AlatiphA SchoolHub" class="about-seal"></div>
     <div class="about-details">
       <div><span>Developer</span><strong id="aboutDeveloper">Abdul-Latif Ahmed</strong></div>
       <div><span>Browser</span><strong id="aboutBrowserStatus">Checking…</strong></div>
@@ -1590,9 +1591,7 @@
   </div>
 </div>
 
-<script src="vendor/cdn/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="vendor/cdn/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="vendor/cdn/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="feature-libraries.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-app-compat.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-auth-compat.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-firestore-compat.js"></script>

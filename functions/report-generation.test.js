@@ -7,6 +7,7 @@ function fixture({ theme = 'premium', failDraw = false, failOutput = false, enou
   const deductions = [], downloads = [], requests = [];
   const context = vm.createContext({
     window: { jspdf: { jsPDF: class { addPage() {} output() { if (failOutput) throw Error('serialization failed'); return {}; } } } },
+    sessionGeneration: 1, currentUid: 'head', currentSchoolId: 'school', isCurrentSession: () => true,
     DB: { get: () => ({}) }, KEYS: { settings: 'settings', grades: 'grades' },
     gradeKey: () => 'grade', reportReadinessFor: result => ({ status: result.entries?.length ? 'ready' : 'no-scores', missing: [] }),
     gradingWeights: () => ({ class: 50, exam: 50 }),

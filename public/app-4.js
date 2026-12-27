@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.260';
+const APP_VERSION = '40.1.261';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -2177,9 +2177,15 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
   if (version !== syncPendingRenderVersion || uid !== currentUid || schoolId !== currentSchoolId || generation !== sessionGeneration) return;
   const byRecord = new Map();
   for (const job of jobs) if (job.uid === uid && job.schoolId === schoolId && job.rawKey) {
-    for (const id of Object.keys(job.sentValues || {})) byRecord.set(job.field + ':' + job.rawKey + ':' + id, job);
+    for (const id of Object.keys(job.sentValues || {})) {
+      const key=job.field+':'+job.rawKey+':'+id;
+      if(job.kind!=='upsert'||!byRecord.has(key))byRecord.set(key,job);
+    }
   }
-  const total = items.length + operations + fees.count;
+  const listed=new Set(items.map(item=>item.field+':'+item.key+':'+item.id));
+  const legacy=jobs.filter(job=>job.uid===uid&&job.schoolId===schoolId&&job.kind==='upsert'
+    && (String(job.id).includes('::legacy-review::')||!Object.keys(job.sentValues||{}).some(id=>listed.has(job.field+':'+job.rawKey+':'+id))));
+  const total = items.length + operations + fees.count + legacy.length;
   const now = Date.now();
   const onlineSince = syncPendingOnlineStart(uid, schoolId);
   const alerted = readSyncPendingAlerts(uid, schoolId);
@@ -2197,6 +2203,8 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
   let stalledCount = 0;
   summary.textContent = !uid || !schoolId ? 'Sign in to view pending school data.' : total ? `${total} saved item${total === 1 ? '' : 's'} awaiting cloud confirmation.` : 'No pending school data edits on this device.';
   list.replaceChildren();
+  const technical=document.getElementById('syncPendingData');
+  if(technical&&legacy.length)technical.textContent += `\n${legacy.length} older saved record(s) exist only in the browser background queue. Keep browser data intact and request recovery review before clearing this device.`;
   for (const item of items) pendingTokens.add(JSON.stringify(['school', item.key, item.id]));
   for (const item of items.slice(0, 100)) {
     const row = document.createElement('li');
@@ -2221,6 +2229,13 @@ async function renderPendingSyncItems(items, operations = 0, fees = {count:0,err
     list.append(row);
   }
   if (items.length > 100) { const more = document.createElement('li'); more.textContent = `${items.length - 100} more saved records. See Technical details.`; list.append(more); }
+  for(const job of legacy.slice(0,100)){
+    const row=document.createElement('li');
+    const title=document.createElement('strong');title.textContent='Older saved '+String(job.field||'school')+' record';
+    const state=document.createElement('span');state.className='sync-item-state sync-item-error';
+    state.textContent='Needs recovery review. This browser copy has been retained; do not clear site data.';
+    row.append(title,state);list.append(row);
+  }
   let operationEntries = [], feeEntries = [];
   try { if (operations && typeof operationsQueueRead === 'function') operationEntries = operationsQueueRead(); } catch (_) { /* Show recovery status below. */ }
   try { if (fees.count) feeEntries = JSON.parse(localStorage.getItem('schoolhub_fee_queue_' + schoolId + '_' + uid) || '[]'); } catch (_) { /* Show recovery status below. */ }
@@ -2603,7 +2618,7 @@ async function checkHealth() {
   }
 
   setStatusRow('healthRole', currentRole && currentStatus === 'active' ? 'ok' : currentRole ? 'warn' : 'warn', currentRole ? `✓ ${currentRole} (${currentStatus || 'unknown'})` : '⚠ No active role');
-  setStatusRow('healthReport', typeof window.jspdf !== 'undefined' || typeof window.jsPDF !== 'undefined' ? 'ok' : 'warn', (typeof window.jspdf !== 'undefined' || typeof window.jsPDF !== 'undefined') ? '✓ jsPDF library available' : '⚠ jsPDF library not detected');
+  setStatusRow('healthReport', window.SchoolHubLibraries || window.jspdf?.jsPDF ? 'ok' : 'warn', window.SchoolHubLibraries || window.jspdf?.jsPDF ? '✓ PDF tools load when needed and are cached for offline use' : '⚠ PDF tools are unavailable');
   const screenTiming = document.getElementById('healthScreenTiming');
   if (screenTiming) screenTiming.textContent = screenRenderSummary();
 
@@ -5224,7 +5239,16 @@ async function checkStudentRecovery() {
 }
 
 function exportStudentsWorkbook(templateOnly) {
-  if (typeof XLSX === 'undefined') { alert('Spreadsheet tools are still loading. Please reconnect and try again.'); return; }
+  if (typeof XLSX === 'undefined') {
+    if (exportStudentsWorkbook.loading) return;
+    exportStudentsWorkbook.loading = true;
+    const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+    window.SchoolHubLibraries.loadXlsx().then(() => {
+      if(isCurrentSession(token,uid,school))exportStudentsWorkbook(templateOnly);
+    }).catch(error => alert('Could not open spreadsheet tools: ' + error.message))
+      .finally(() => { exportStudentsWorkbook.loading = false; });
+    return;
+  }
   const columns = templateOnly ? STUDENT_TRANSFER_FIELDS : STUDENT_DETAILS_COLUMNS;
   const rows = [columns.map(f => f.label)];
   if (!templateOnly) {
@@ -5547,14 +5571,18 @@ async function saveStudentImport() {
   }
 }
 
-function handleStudentImportFile(e) {
+async function handleStudentImportFile(e) {
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;
   if (file.size > 5*1024*1024) { alert('Import file is too large. Maximum size is 5 MB.'); return; }
-  if (typeof XLSX === 'undefined') { alert('Spreadsheet tools are still loading.'); return; }
+  const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+  try { if(typeof XLSX==='undefined')await window.SchoolHubLibraries.loadXlsx(); }
+  catch(error){ alert('Could not open spreadsheet tools: ' + error.message); return; }
+  if(!isCurrentSession(token,uid,school))return;
   const reader = new FileReader();
   reader.onload = () => {
+    if(!isCurrentSession(token,uid,school))return;
     try {
       const book = XLSX.read(reader.result, {type:'array', cellDates:true});
       showStudentImportPreview(readStudentWorkbook(book));
@@ -6271,7 +6299,16 @@ document.addEventListener('keydown', event => {
 /* ---------- Staff spreadsheet controls ---------- */
 function exportStaffWorkbook(templateOnly = false) {
   if (!canManageStaffWorkspace()) return;
-  if (typeof XLSX === 'undefined') { alert('Spreadsheet tools are still loading. Please reconnect and try again.'); return; }
+  if (typeof XLSX === 'undefined') {
+    if(exportStaffWorkbook.loading)return;
+    exportStaffWorkbook.loading=true;
+    const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+    window.SchoolHubLibraries.loadXlsx().then(() => {
+      if(isCurrentSession(token,uid,school)&&canManageStaffWorkspace())exportStaffWorkbook(templateOnly);
+    }).catch(error => alert('Could not open spreadsheet tools: ' + error.message))
+      .finally(() => { exportStaffWorkbook.loading=false; });
+    return;
+  }
   const fields = StaffTransfer.columns(STAFF_FIELDS);
   const staff = templateOnly ? [] : DB.get(KEYS.staff, []);
   const rows = [fields.map(f => f.label), ...staff.map(st => fields.map(f => String(st[f.key] || '')))];
@@ -6456,7 +6493,7 @@ document.getElementById('staffImportFile').addEventListener('change', async even
   try {
     if (file.size > 5 * 1024 * 1024) throw new Error('Choose a spreadsheet smaller than 5 MB.');
     if (!/\.(xlsx|xls|csv)$/i.test(file.name)) throw new Error('Choose an Excel or CSV file.');
-    if (typeof XLSX === 'undefined') throw new Error('Spreadsheet tools are still loading. Please reconnect and try again.');
+    if (typeof XLSX === 'undefined') await window.SchoolHubLibraries.loadXlsx();
     const bytes = await file.arrayBuffer();
     if (!isCurrentSession(token, userId, schoolId) || !canManageStaffWorkspace()) return;
     const book = XLSX.read(bytes, { type:'array', cellDates:true, raw:true });
@@ -8576,6 +8613,9 @@ async function downloadAttendancePrintLayoutPdf(options) {
   }
 
   try {
+    const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+    if(!window.jspdf?.jsPDF||typeof window.html2canvas!=='function')await window.SchoolHubLibraries.loadPdf();
+    if(!isCurrentSession(token,uid,school))return;
     if (!window.jspdf || !window.jspdf.jsPDF) {
       throw new Error('PDF library is not available. Please refresh SchoolHub and try again.');
     }
@@ -8923,7 +8963,11 @@ function subjectColumnHeaders(sub, simple) {
   return simple ? [`${sub.name} - Exam (100)`] : [`${sub.name} - Class (60)`, `${sub.name} - Exam (100)`];
 }
 
-document.getElementById('exportGradesXlsxBtn').addEventListener('click', () => {
+document.getElementById('exportGradesXlsxBtn').addEventListener('click', async () => {
+  const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+  try { if(typeof XLSX==='undefined')await window.SchoolHubLibraries.loadXlsx(); }
+  catch(error){ alert('Could not open spreadsheet tools: ' + error.message); return; }
+  if(!isCurrentSession(token,uid,school))return;
   const classId = document.getElementById('gradesClassSelect').value;
   if (!classId) { alert('Add a class first.'); return; }
   const settings = DB.get(KEYS.settings, {});
@@ -8965,9 +9009,13 @@ document.getElementById('exportGradesXlsxBtn').addEventListener('click', () => {
   XLSX.writeFile(wb, `${namePart}_${termPart}_${yearPart}_grades.xlsx`);
 });
 
-document.getElementById('importGradesXlsxInput').addEventListener('change', e => {
+document.getElementById('importGradesXlsxInput').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
+  const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+  try { if(typeof XLSX==='undefined')await window.SchoolHubLibraries.loadXlsx(); }
+  catch(error){ alert('Could not open spreadsheet tools: ' + error.message); e.target.value=''; return; }
+  if(!isCurrentSession(token,uid,school)){e.target.value='';return;}
   const classId = document.getElementById('gradesClassSelect').value;
   if (!classId) { alert('Select a class first.'); e.target.value = ''; return; }
   const settings = DB.get(KEYS.settings, {});
@@ -8980,6 +9028,7 @@ document.getElementById('importGradesXlsxInput').addEventListener('change', e =>
 
   const reader = new FileReader();
   reader.onload = evt => {
+    if(!isCurrentSession(token,uid,school)){e.target.value='';return;}
     let workbook;
     try {
       const data = new Uint8Array(evt.target.result);
@@ -9051,6 +9100,7 @@ document.getElementById('importGradesXlsxInput').addEventListener('change', e =>
       });
     }
 
+    if(!isCurrentSession(token,uid,school)){e.target.value='';return;}
     allGrades[key] = classGrades;
     DB.set(KEYS.grades, allGrades);
     renderGradesTable();
@@ -11752,6 +11802,7 @@ async function downloadGeneratedReport(doc, filename, count, reportType = 'paid'
 let reportGenerationBusy = false;
 async function generateSinglePDF(result, positions, numOnRoll, classInfo, studentRemarks, settingsOverride, shareOptions) {
   if (!enforceGuestTrial() || reportGenerationBusy) return;
+  const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
   reportGenerationBusy = true;
   try {
   if (!await requireParentReportAccess(classInfo?.id||result.student.classId)) return;
@@ -11761,6 +11812,8 @@ async function generateSinglePDF(result, positions, numOnRoll, classInfo, studen
   const readiness = reportReadinessFor(result, reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades[result.student.id], settings.reportLayout === 'simple');
   if (readiness.status === 'no-scores') { alert('This learner has no Class/SBA or Exam scores in the selected subjects. Enter a score before generating a report.'); return; }
   if(!confirmParentReportCompleteness([result], reportSubjectsForClass(reportClassId, settings.currentTerm, settings.currentYear), classGrades, settings.reportLayout === 'simple'))return;
+  if(!window.jspdf?.jsPDF)await window.SchoolHubLibraries.loadJspdf();
+  if(!isCurrentSession(token,uid,school))throw new Error('School session changed during report preparation.');
   const Pdf = reportPdfConstructor();
   const doc = new Pdf({compress:true});
   if (reportUsesCredits(settings) && !await ensureCreditsAvailable(1, 'generating a premium report card')) return;
@@ -11857,6 +11910,8 @@ async function generateBatchPDF(results, positions, numOnRoll, classInfo, remark
   });
   const photoMs=reportBatchClock()-photoStart,photoHits=Math.max(0,(typeof optimizeReportImage==='function'?(optimizeReportImage.cache?.photoHits||0):0)-photoHitsBefore);
   if (typeof confirmReportAssetIssues === 'function' && !confirmReportAssetIssues(assetIssues)) {reportBatchTimingStatus('Batch cancelled after checking report images.');return;}
+  if(!window.jspdf?.jsPDF)await window.SchoolHubLibraries.loadJspdf();
+  valid();
   const Pdf = reportPdfConstructor();
   const doc = new Pdf({compress:true});
   const pageStart=reportBatchClock();
@@ -13137,7 +13192,7 @@ function remarkEntriesForClass(classId, remarks) {
 
 function migrateLegacySchoolDocument() {
   if (!isHeadTeacher() || !currentSchoolId) return Promise.resolve(false);
-  return safetyCall('migrateSchoolLegacy', {}).then(result => result.migrated);
+  return safetyCall('migrateSchoolLegacy', {expectedSchoolId:currentSchoolId}).then(result => result.migrated);
 }
 
 function pullSubcollection(name, allowedIds) {
@@ -13795,9 +13850,13 @@ function fieldDefault(field) {
 }
 
 function pushAllFieldsNow() {
-  return Promise.all(syncableFields().map(f => pushFieldToCloud(f))).then(() =>
-    schoolRef().set({ schemaVersion: CLOUD_SCHEMA_VERSION, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true })
-  ).then(() => setLastSyncedNow());
+  const token=sessionGeneration, uid=currentUid, school=currentSchoolId;
+  return Promise.all(syncableFields().map(f => pushFieldToCloud(f))).then(() => {
+    if(!isCurrentSession(token,uid,school))return;
+    // The server finalizes the school schema after all pending fields succeed.
+    // A direct document merge could bypass the guarded profile workflow.
+    return migrateLegacySchoolDocument();
+  }).then(() => {if(isCurrentSession(token,uid,school))setLastSyncedNow();});
 }
 
 async function flushPendingCloudWrites() {
