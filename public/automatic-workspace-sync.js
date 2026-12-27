@@ -13,8 +13,8 @@
   if(navigator.onLine===false||info.offline)return result('Offline','offline','Saved work stays on this device. Updates resume after connection and account verification.');
   if(info.pending)return result(info.pending+' pending','pending',editing()?'Saved on this device. Background refresh pauses while you edit; close or save the open form to resume it.':'Saved on this device; waiting for cloud confirmation.');
   if(editing())return result('Paused while editing','paused','Finish or save your edits, or close the open dialog/menu, to resume automatic updates.');
-  if(info.waiting||info.checking&&!info.quietRecovery)return result('Reconnecting','pending','Checking school access before receiving or sending updates.');
-  if(info.loading)return result('Connecting','pending','Loading and verifying school data before updates can be confirmed.');
+  if(info.waiting||info.reconnecting||info.checking&&!info.quietRecovery)return result('Reconnecting','pending','Checking school access before receiving or sending updates.');
+  if(info.loading&&!info.quietRecovery)return result('Connecting','pending','Loading and verifying school data before updates can be confirmed.');
   if(lastFailure)return result('Updates paused','paused','The last refresh failed. Saved work is retained; SchoolHub will retry automatically.');
   return result('Connected','saved','Automatic updates are connected. Other areas refresh about every 30 seconds while visible.'+(lastChecked?' Last successful refresh: '+new Date(lastChecked).toLocaleTimeString()+'.':''));
  }

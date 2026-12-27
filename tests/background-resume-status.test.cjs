@@ -14,6 +14,7 @@ test('failed verification retains offline state and saved pending count',()=>{co
 test('completed check shows up to date',()=>{const f=fixture(true,false,false,false);assert.equal(f.badge.textContent,'Up to date');assert(f.banner.classes.has('hidden'));assert.equal(f.badge.dataset.state,'saved');});
 
 test('online unverified session without pending edits is waiting, never up to date',()=>{const f=fixture(true,true,false,false);assert.equal(f.badge.textContent,'Saved on device');assert.equal(f.badge.dataset.state,'saved');assert(f.banner.classes.has('hidden'));assert.match(f.badge.title,/verification/);});
+test('automatic badge receives a reconnecting state when network is online but account is unverified',()=>{const f=fixture(true,true,false,false);let seen;f.c.sessionReady=true;f.c.cloudHydrationInProgress=false;f.c.window={SchoolHubAutomaticSync:{status:info=>{seen=info;return {label:'Reconnecting',state:'pending',detail:'Checking school access.'};}}};f.c.updateOfflineModeBanner();assert.equal(seen.offline,false);assert.equal(seen.waiting,true);assert.equal(f.badge.textContent,'Reconnecting');});
 test('network offline pending changes keep offline wording and their pending count',()=>{const f=fixture(false,true,false,true,2);assert.equal(f.badge.textContent,'2 pending');assert.equal(f.title.textContent,'Offline Mode');assert.match(f.detail.textContent,/2 pending changes/);});
 
 test('routine wake checks do not hide pending changes or sync errors',()=>{

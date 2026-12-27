@@ -133,18 +133,20 @@ setInterval(()=>{
   if(!offlineAuthenticatedMode&&typeof hasPendingSchoolHubSync==='function'&&hasPendingSchoolHubSync())recoverVisibleSession('foreground-retry');
 },60000);
 
-// Some installed Android browsers keep navigator.onLine=false after mobile data
-// returns, so neither the online event nor Firebase's guarded retry can run.
-// release.json is never service-worker cached. A successful uncached fetch is
-// proof that Hosting is reachable, but it does not authorize any queued write.
+// Mobile browsers can miss a network transition or report it before Firebase
+// is reachable. release.json is never service-worker cached, so an uncached
+// response can start account verification or clear a stale offline browser
+// state. This check never authorizes a queued write on its own.
 let offlineProbeBusy=false,offlineProbeNextAt=0;
 const OFFLINE_PROBE_REOPEN_KEY='schoolhub-connectivity-reopen-v1';
 async function probeOfflineConnection(){
-  if(navigator.onLine!==false||!offlineAuthenticatedMode){
+  if(!offlineAuthenticatedMode){
     if(navigator.onLine!==false&&!offlineAuthenticatedMode)try{sessionStorage.removeItem(OFFLINE_PROBE_REOPEN_KEY);}catch(_){}
     return false;
   }
   if(document.visibilityState!=='visible'||!currentUid||!sessionReady||offlineProbeBusy||Date.now()<offlineProbeNextAt||typeof fetch!=='function')return false;
+  if(typeof offlineReconnectInProgress!=='undefined'&&offlineReconnectInProgress)return false;
+  const uid=currentUid;
   offlineProbeBusy=true;offlineProbeNextAt=Date.now()+20000;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
   try{
@@ -152,7 +154,10 @@ async function probeOfflineConnection(){
     if(!response.ok)return false;
     const release=await response.json();
     if(!/^\d+\.\d+\.\d+$/.test(release?.version||'')||!/^[a-f0-9]{64}$/.test(release?.fingerprint||''))return false;
-    if(navigator.onLine!==false){recoverVisibleSession('foreground-retry');return false;}
+    if(navigator.onLine!==false){
+      if(offlineAuthenticatedMode&&currentUid===uid&&sessionReady)await runSchoolHubBackgroundSync('online');
+      return true;
+    }
     if(!offlineAuthenticatedMode||document.visibilityState!=='visible'||!currentUid||!sessionReady)return false;
     // Never interrupt an unfinished form or dialog. Saved offline queues survive
     // reopening, and normal account verification still precedes their upload.

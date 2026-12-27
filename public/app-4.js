@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.264';
+const APP_VERSION = '40.1.265';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -547,7 +547,7 @@ function updateOfflineModeBanner(message) {
       : checking ? 'Checking your account and safely syncing saved changes. Open Sync Center.'
       : pending ? pending + ' record change(s) saved on this device and waiting for cloud confirmation. Open Sync Center.'
       : offline ? 'Offline. No pending record changes. Open Sync Center.' : 'No pending record changes on this device. Open Sync Center.';
-    const automatic=typeof window==='undefined'?null:window.SchoolHubAutomaticSync?.status?.({failed,writeFailed,hydrationFailed,reviewRequired,pending,offline,checking,waiting,quietRecovery,loading:!sessionReady||!sessionDataReady||cloudHydrationInProgress});
+    const automatic=typeof window==='undefined'?null:window.SchoolHubAutomaticSync?.status?.({failed,writeFailed,hydrationFailed,reviewRequired,pending,offline:navigator.onLine===false,checking,waiting,reconnecting,quietRecovery,loading:!sessionReady||!sessionDataReady||cloudHydrationInProgress});
     if(automatic){
       statusButton.textContent=automatic.label;statusButton.dataset.state=automatic.state;statusButton.title=automatic.detail+' Open Sync Center.';
       const detail=document.getElementById('automaticSyncDetail');

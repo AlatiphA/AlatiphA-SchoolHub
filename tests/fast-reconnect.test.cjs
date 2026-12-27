@@ -24,3 +24,9 @@ test('a failed or untrusted Hosting probe cannot reopen the app',async()=>{
  vm.runInContext('offlineProbeNextAt=0',f.c);f.c.fetch=async()=>({ok:true,json:async()=>({version:'40.1.264',fingerprint:'invalid'})});
  assert.equal(await f.c.probeOfflineConnection(),false);assert.deepEqual(f.calls,[]);
 });
+test('reachable Hosting starts verified recovery even when the browser missed its online event',async()=>{
+ const f=staleBrowserFixture();f.c.navigator.onLine=true;
+ f.c.runSchoolHubBackgroundSync=async source=>f.calls.push(source);
+ assert.equal(await f.c.probeOfflineConnection(),true);
+ assert.deepEqual(f.calls,['online']);
+});
