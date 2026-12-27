@@ -31,6 +31,21 @@ test('overlapping recovery callers wait for token refresh and one membership che
 test('thirty offline/reconnect cycles retain page and upload only after verification',async()=>{
  const f=fixture();for(let i=0;i<30;i++){f.c.navigator.onLine=false;f.c.offlineAuthenticatedMode=true;const count=f.writes.length;assert.equal(await f.c.runSchoolHubBackgroundSync('online'),false);assert.equal(f.writes.length,count);f.c.navigator.onLine=true;assert.equal(await f.c.runSchoolHubBackgroundSync('online'),true);assert.equal(f.events.at(-1),'scroll:400');assert(!f.events.includes('fees'));}assert.equal(f.reads(),30);
 });
+test('a restored online event bypasses stale retry delay but still verifies before writes',async()=>{
+ const f=fixture();
+ vm.runInContext('reconnectRetryAt=Date.now()+300000',f.c);
+ assert.equal(await f.c.runSchoolHubBackgroundSync('foreground-retry'),false);
+ assert.equal(f.reads(),0);assert.equal(f.writes.length,0);
+ assert.equal(await f.c.runSchoolHubBackgroundSync('online'),true);
+ assert.equal(f.reads(),1);assert.deepEqual(f.writes,['primary','fees']);
+});
+test('foreground reconnect failures never schedule a multi-minute retry',()=>{
+ const c={Date,isLikelyOfflineError:()=>true},code=app.slice(app.indexOf('function deferReconnectAfterFailure('),app.indexOf('async function routeSchoolHubOwnerAfterSignIn('));
+ vm.createContext(c);vm.runInContext('let reconnectRetryAt=0,reconnectRetryDelayMs=30000;'+code,c);
+ for(let i=0;i<5;i++)vm.runInContext('deferReconnectAfterFailure(new Error("offline"))',c);
+ assert.equal(vm.runInContext('reconnectRetryDelayMs',c),30000);
+ assert(vm.runInContext('reconnectRetryAt',c)<=Date.now()+30000);
+});
 test('return from idle rechecks membership even when offline event was missed',async()=>{
  const f=fixture();f.c.offlineAuthenticatedMode=false;await f.c.runSchoolHubBackgroundSync('app-visible');assert.equal(f.reads(),1);assert.equal(f.events[0],'token');
 });

@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.262';
+const APP_VERSION = '40.1.263';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -427,7 +427,10 @@ function isLikelyOfflineError(error) {
 function deferReconnectAfterFailure(error) {
   if (!isLikelyOfflineError(error)) return;
   reconnectRetryAt = Date.now() + reconnectRetryDelayMs;
-  reconnectRetryDelayMs = Math.min(reconnectRetryDelayMs * 2, 5 * 60 * 1000);
+  // A foreground PWA may never receive another online event after radio access
+  // returns. Keep retries bounded so an earlier offline failure cannot leave
+  // the saved workspace showing Offline for minutes until a manual refresh.
+  reconnectRetryDelayMs = Math.min(reconnectRetryDelayMs * 2, 30000);
 }
 
 async function routeSchoolHubOwnerAfterSignIn(user, token) {
@@ -540,7 +543,7 @@ function updateOfflineModeBanner(message) {
       : pending ? pending + ' syncing' : 'Up to date';
     statusButton.title = failed ? 'Synchronization needs attention. Changes remain saved on this device. Open Sync Center.'
       : quietRecovery ? 'Saved data is available. A routine connection check is running in the background; cloud access will resume after verification. Open Sync Center.'
-      : waiting ? 'SchoolHub is retrying account and cloud verification about every 10 seconds while open. Changes remain saved on this device. Open Sync Center.'
+      : waiting ? 'SchoolHub is retrying account and cloud verification while open. Changes remain saved on this device. Open Sync Center.'
       : checking ? 'Checking your account and safely syncing saved changes. Open Sync Center.'
       : pending ? pending + ' record change(s) saved on this device and waiting for cloud confirmation. Open Sync Center.'
       : offline ? 'Offline. No pending record changes. Open Sync Center.' : 'No pending record changes on this device. Open Sync Center.';
@@ -582,8 +585,8 @@ function updateOfflineModeBanner(message) {
   } else if (waiting) {
     if (title) title.textContent = 'Waiting to reconnect';
     if (detail) detail.textContent = message || (pending
-      ? `${pending} pending change${pending === 1 ? '' : 's'} saved on this device. Rechecking the connection and your account about every 10 seconds while open.`
-      : 'A network connection is detected. SchoolHub is rechecking its cloud connection and your account about every 10 seconds while open.');
+      ? `${pending} pending change${pending === 1 ? '' : 's'} saved on this device. Rechecking the connection and your account while open.`
+      : 'A network connection is detected. SchoolHub is rechecking its cloud connection and your account while open.');
   } else if (offline) {
     if (title) title.textContent = 'Offline Mode';
     if (detail) detail.textContent = message || (pending
@@ -13895,6 +13898,9 @@ async function flushAllSchoolHubWrites(skipPrimary = false) {
 async function runSchoolHubBackgroundSync(source = 'service-worker') {
   if (navigator.onLine === false || !FIREBASE_ENABLED || !currentUid || !currentSchoolId || currentStatus !== 'active') return false;
   if (!sessionReady || !sessionDataReady || cloudHydrationInProgress) return false;
+  // A genuine browser online event is a new opportunity even if a previous
+  // failed check scheduled a retry. Verification still gates every upload.
+  if (source === 'online' && offlineAuthenticatedMode) reconnectRetryAt = 0;
   if (Date.now() < reconnectRetryAt) return false;
   try {
     // If this session crossed an offline boundary, preserve the v40 safeguard:
