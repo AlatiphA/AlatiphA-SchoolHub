@@ -1543,53 +1543,53 @@
  #app #view-reports>.broadsheet-panel .broadsheet-actions button{width:100%;}
 }
 /* Keep Setup's primary choices visible and its detailed grading reference optional. */
-#app #view-setup>.setup-intro{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
-#app #view-setup>.setup-panel{min-width:0;margin:0 0 16px;padding:18px;border:1px solid var(--rule);border-radius:16px;background:var(--surface-alt)}
-#app #view-setup .setup-panel-heading{margin-bottom:16px}
-#app #view-setup .setup-panel-heading h3{margin:0 0 4px;color:var(--paper);font-size:17px;line-height:1.3}
-#app #view-setup .setup-panel-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
-#app #view-setup .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
-#app #view-setup .setup-fields>*{min-width:0}
-#app #view-setup .setup-fields>#logoPreviewWrap,#app #view-setup .setup-fields>#gradingChoiceSummary,#app #view-setup .setup-fields>.setup-help{grid-column:1/-1}
-#app #view-setup .setup-panel .row:last-child,#app #view-setup .setup-fields>label:nth-last-child(-n+2){margin-bottom:0}
-#app #view-setup .setup-fields .hint{margin:0 0 14px;font-size:13px}
-#app #view-setup .setup-help,#app #view-setup>.setup-reference{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.6}
-#app #view-setup .setup-help{margin:0 0 16px}
-#app #view-setup .setup-help summary,#app #view-setup>.setup-reference summary{color:var(--paper);font-weight:600;cursor:pointer}
-#app #view-setup .setup-help p,#app #view-setup>.setup-reference .hint{margin:12px 0 0;font-size:13px;line-height:1.6}
-#app #view-setup>.setup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
-#app #view-setup>.setup-actions #setupRecoveryPreview{flex-basis:100%}
-#app #view-setup>.setup-actions .hint{flex-basis:100%;margin:0;font-size:13px}
-#app #view-setup>.setup-reference{margin-bottom:18px}
-#app #view-setup #admissionsSetupPanel #admissionsLoadSettings{margin-bottom:14px}
-#app #view-setup #admissionsSetupPanel #admissionsSetupStatus{margin:0 0 18px;line-height:1.55}
-#app #view-setup #admissionsSetupPanel .admissions-group-heading{margin:0 0 16px;color:var(--paper);font-size:15px;line-height:1.4}
-#app #view-setup #admissionsSetupPanel .setup-fields{row-gap:18px}
-#app #view-setup #admissionsSetupPanel .setup-fields>label{margin:0}
-#app #view-setup #admissionsSetupPanel .setup-fields>label>input:not([type="checkbox"]),#app #view-setup #admissionsSetupPanel .setup-fields>label>select,#app #view-setup #admissionsSetupPanel .setup-fields>label>textarea{display:block;margin-top:8px}
-#app #view-setup #admissionsSetupPanel #admissionsUseNoticeDraft{margin:14px 0 8px}
-#app #view-setup #admissionsSetupPanel #admissionsUseNoticeDraft+.hint{margin:0;line-height:1.55}
-#app #view-setup #admissionsSetupPanel #admissionsSaveSettings{margin:22px 0 26px}
-#app #view-setup #admissionsSetupPanel #admissionsSaveClass{margin:22px 0 14px}
-#app #view-setup #admissionsSetupPanel #admissionsSaveClass+.hint{margin:0 0 20px;line-height:1.55}
-#app #view-setup #admissionsSetupPanel .setup-actions{display:grid;gap:14px;margin:0}
-#app #view-setup #admissionsSetupPanel #admissionsPublicLink{margin:0;line-height:1.55}
-#app #view-setup #admissionsSetupPanel #admissionsReviewList{display:grid;gap:12px;margin:16px 0}
-#app #view-setup #admissionsSetupPanel .admissions-review-card{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px;min-width:0}
-#app #view-setup #admissionsSetupPanel .admissions-review-card summary{cursor:pointer;color:var(--paper);font-weight:600;overflow-wrap:anywhere}
-#app #view-setup #admissionsSetupPanel .admissions-review-body{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;min-width:0}
-#app #view-setup #admissionsSetupPanel .admissions-review-body p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
-#app #view-setup #admissionsSetupPanel .admissions-review-feedback[data-kind="error"]{color:var(--red);font-weight:600}
-#app #view-setup #admissionsSetupPanel .admissions-review-body label{flex-basis:100%}
-#app #view-setup #admissionsSetupPanel .admissions-review-body select{display:block;margin-top:8px;width:min(100%,320px)}
+#app :is(#view-setup,#view-admissions)>.setup-intro{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}
+#app :is(#view-setup,#view-admissions)>.setup-panel{min-width:0;margin:0 0 16px;padding:18px;border:1px solid var(--rule);border-radius:16px;background:var(--surface-alt)}
+#app :is(#view-setup,#view-admissions) .setup-panel-heading{margin-bottom:16px}
+#app :is(#view-setup,#view-admissions) .setup-panel-heading h3{margin:0 0 4px;color:var(--paper);font-size:17px;line-height:1.3}
+#app :is(#view-setup,#view-admissions) .setup-panel-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+#app :is(#view-setup,#view-admissions) .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+#app :is(#view-setup,#view-admissions) .setup-fields>*{min-width:0}
+#app :is(#view-setup,#view-admissions) .setup-fields>#logoPreviewWrap,#app :is(#view-setup,#view-admissions) .setup-fields>#gradingChoiceSummary,#app :is(#view-setup,#view-admissions) .setup-fields>.setup-help{grid-column:1/-1}
+#app :is(#view-setup,#view-admissions) .setup-panel .row:last-child,#app :is(#view-setup,#view-admissions) .setup-fields>label:nth-last-child(-n+2){margin-bottom:0}
+#app :is(#view-setup,#view-admissions) .setup-fields .hint{margin:0 0 14px;font-size:13px}
+#app :is(#view-setup,#view-admissions) .setup-help,#app :is(#view-setup,#view-admissions)>.setup-reference{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px 14px;color:var(--muted);font-size:13px;line-height:1.6}
+#app :is(#view-setup,#view-admissions) .setup-help{margin:0 0 16px}
+#app :is(#view-setup,#view-admissions) .setup-help summary,#app :is(#view-setup,#view-admissions)>.setup-reference summary{color:var(--paper);font-weight:600;cursor:pointer}
+#app :is(#view-setup,#view-admissions) .setup-help p,#app :is(#view-setup,#view-admissions)>.setup-reference .hint{margin:12px 0 0;font-size:13px;line-height:1.6}
+#app :is(#view-setup,#view-admissions)>.setup-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 16px}
+#app :is(#view-setup,#view-admissions)>.setup-actions #setupRecoveryPreview{flex-basis:100%}
+#app :is(#view-setup,#view-admissions)>.setup-actions .hint{flex-basis:100%;margin:0;font-size:13px}
+#app :is(#view-setup,#view-admissions)>.setup-reference{margin-bottom:18px}
+#app #view-admissions #admissionsSetupPanel #admissionsLoadSettings{margin-bottom:14px}
+#app #view-admissions #admissionsSetupPanel #admissionsSetupStatus{margin:0 0 18px;line-height:1.55}
+#app #view-admissions #admissionsSetupPanel .admissions-group-heading{margin:0 0 16px;color:var(--paper);font-size:15px;line-height:1.4}
+#app #view-admissions #admissionsSetupPanel .setup-fields{row-gap:18px}
+#app #view-admissions #admissionsSetupPanel .setup-fields>label{margin:0}
+#app #view-admissions #admissionsSetupPanel .setup-fields>label>input:not([type="checkbox"]),#app #view-admissions #admissionsSetupPanel .setup-fields>label>select,#app #view-admissions #admissionsSetupPanel .setup-fields>label>textarea{display:block;margin-top:8px}
+#app #view-admissions #admissionsSetupPanel #admissionsUseNoticeDraft{margin:14px 0 8px}
+#app #view-admissions #admissionsSetupPanel #admissionsUseNoticeDraft+.hint{margin:0;line-height:1.55}
+#app #view-admissions #admissionsSetupPanel #admissionsSaveSettings{margin:22px 0 26px}
+#app #view-admissions #admissionsSetupPanel #admissionsSaveClass{margin:22px 0 14px}
+#app #view-admissions #admissionsSetupPanel #admissionsSaveClass+.hint{margin:0 0 20px;line-height:1.55}
+#app #view-admissions #admissionsSetupPanel .setup-actions{display:grid;gap:14px;margin:0}
+#app #view-admissions #admissionsSetupPanel #admissionsPublicLink{margin:0;line-height:1.55}
+#app #view-admissions #admissionsSetupPanel #admissionsReviewList{display:grid;gap:12px;margin:16px 0}
+#app #view-admissions #admissionsSetupPanel .admissions-review-card{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px;min-width:0}
+#app #view-admissions #admissionsSetupPanel .admissions-review-card summary{cursor:pointer;color:var(--paper);font-weight:600;overflow-wrap:anywhere}
+#app #view-admissions #admissionsSetupPanel .admissions-review-body{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;min-width:0}
+#app #view-admissions #admissionsSetupPanel .admissions-review-body p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+#app #view-admissions #admissionsSetupPanel .admissions-review-feedback[data-kind="error"]{color:var(--red);font-weight:600}
+#app #view-admissions #admissionsSetupPanel .admissions-review-body label{flex-basis:100%}
+#app #view-admissions #admissionsSetupPanel .admissions-review-body select{display:block;margin-top:8px;width:min(100%,320px)}
 @media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
 @media(max-width:600px){
-  #app #view-setup>.setup-panel{padding:14px}
-  #app #view-setup .setup-fields{grid-template-columns:minmax(0,1fr)}
-  #app #view-setup .setup-panel .row{flex-direction:column;align-items:stretch;gap:0}
-  #app #view-setup .setup-panel .row>label{flex:0 0 auto;width:100%;margin-bottom:14px}
-  #app #view-setup>.setup-actions{display:grid;grid-template-columns:1fr}
-  #app #view-setup>.setup-actions button{width:100%}
+  #app :is(#view-setup,#view-admissions)>.setup-panel{padding:14px}
+  #app :is(#view-setup,#view-admissions) .setup-fields{grid-template-columns:minmax(0,1fr)}
+  #app :is(#view-setup,#view-admissions) .setup-panel .row{flex-direction:column;align-items:stretch;gap:0}
+  #app :is(#view-setup,#view-admissions) .setup-panel .row>label{flex:0 0 auto;width:100%;margin-bottom:14px}
+  #app :is(#view-setup,#view-admissions)>.setup-actions{display:grid;grid-template-columns:1fr}
+  #app :is(#view-setup,#view-admissions)>.setup-actions button{width:100%}
 }
 
 /* Grade Entry uses the same measured columns for teachers and Head Teachers. */

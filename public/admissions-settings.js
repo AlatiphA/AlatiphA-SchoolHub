@@ -1,4 +1,4 @@
-// Head Teacher setup only. Public applicants use admissions.html.
+// Head Teacher admissions view only. Public applicants use admissions.html.
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
@@ -272,5 +272,5 @@
   });
 
   window.renderAdmissionsSetup = render;
-  if (!byId('view-setup')?.classList.contains('hidden')) render();
+  if (!byId('view-admissions')?.classList.contains('hidden')) render();
 })();

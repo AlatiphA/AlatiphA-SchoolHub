@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.279';
+const APP_VERSION = '40.1.280';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1268,7 +1268,7 @@ function saveAttendanceTabState(mode) {
 }
 
 /* ---------- view switching ---------- */
-const views = ['operations', 'app-settings', 'outgoing-mail', 'help-about', 'supervision', 'school-calendar', 'home', 'setup', 'staff', 'classes', 'students', 'subjects', 'attendance', 'grades', 'remarks', 'reports', 'billing', 'fees', 'history', 'manage-teachers', 'activity', 'communications', 'parent-portal', 'school-chat'];
+const views = ['operations', 'app-settings', 'outgoing-mail', 'help-about', 'supervision', 'school-calendar', 'home', 'setup', 'admissions', 'staff', 'classes', 'students', 'subjects', 'attendance', 'grades', 'remarks', 'reports', 'billing', 'fees', 'history', 'manage-teachers', 'activity', 'communications', 'parent-portal', 'school-chat'];
 let browserViewHistoryContext = '';
 let restoringBrowserView = false;
 function browserViewContext() {
@@ -1321,9 +1321,10 @@ function showView(name) {
   // being resolved. Guest mode explicitly marks itself ready before calling
   // proceedToApp().
   if (FIREBASE_ENABLED && !sessionReady) return;
-  if (isTeacher() && ['setup', 'staff', 'classes', 'subjects', 'billing', 'manage-teachers', 'communications', 'outgoing-mail'].indexOf(name) !== -1) {
+  if (isTeacher() && ['setup', 'admissions', 'staff', 'classes', 'subjects', 'billing', 'manage-teachers', 'communications', 'outgoing-mail'].indexOf(name) !== -1) {
     name = 'home';
   }
+  if (name === 'admissions' && !isHeadTeacher()) name = 'home';
   if (name === 'fees' && !canCollectSchoolFees()) name = 'home';
   if (name === 'parent-portal' && !(isHeadTeacher() || isTeacher())) name = 'home';
   if (name === 'school-chat' && !(isHeadTeacher() || isTeacher())) name = 'home';
@@ -1381,7 +1382,7 @@ function showView(name) {
   if (name === 'school-calendar') renderSchoolCalendarTab();
   if (name === 'communications' && typeof window.renderSchoolCommunications === 'function') window.renderSchoolCommunications();
   if (name === 'outgoing-mail' && typeof window.renderSchoolMailSettings === 'function') window.renderSchoolMailSettings();
-  if (name === 'setup') window.renderAdmissionsSetup?.();
+  if (name === 'admissions') window.renderAdmissionsSetup?.();
   if (name === 'grades') renderGradesClassSelect();
   if (name === 'remarks') renderRemarksClassSelect();
   if (name === 'reports') renderReportsClassSelect();
@@ -1481,7 +1482,7 @@ function sectionTitle(name) {
   if(name==='parent-portal')return 'Parent Portal';
   if(name==='school-chat')return 'Parent chat';
   const titles = {
-    setup: 'Setup', staff: 'Staff', classes: 'Classes', students: 'Students', subjects: 'Subjects',
+    setup: 'Setup', admissions: 'Admissions', staff: 'Staff', classes: 'Classes', students: 'Students', subjects: 'Subjects',
     attendance: 'Attendance', grades: 'Grades', remarks: 'Remarks', reports: 'Reports', billing: 'Billing & Credits', history: 'Term History',
     'manage-teachers': 'Manage Teachers', activity: 'Activity Log'
   };
@@ -1509,6 +1510,8 @@ const QUICK_ACCESS_CARDS = [
   {view:'parent-portal',title:'Parent Portal',description:'Family access and parent chat',icon:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 8h4M19 6v4M17 15a5 5 0 0 1 4 5"/>'},
   { view: 'setup', title: 'Setup', description: 'School info, term, and report layout', headteacherOnly: true,
     icon: '<line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="7" cy="18" r="2"/>' },
+  { view: 'admissions', title: 'Admissions', description: 'Applications, accepting classes and public portal', headteacherOnly: true,
+    icon: '<path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h4M8 12h8M8 16h8"/>' },
   { view: 'manage-teachers', title: 'Manage Teachers', description: 'Approve, assign classes, disable', headteacherOnly: true,
     icon: '<circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/><path d="M17 8l3 3-3 3"/><path d="M20 11h-6"/>' },
   { view: 'staff', title: 'Staff', description: 'Staff records, ranks, and signatures', headteacherOnly: true,
@@ -1545,7 +1548,7 @@ function renderQuickAccessList() {
     wrap.innerHTML = '<div class="empty">Loading your school workspace…</div>';
     return;
   }
-  const homeOrder=['setup','manage-teachers','staff','classes','subjects','students','attendance','grades','remarks','reports','communications','parent-portal','fees','operations','supervision','school-calendar','activity','history'];
+  const homeOrder=['setup','admissions','manage-teachers','staff','classes','subjects','students','attendance','grades','remarks','reports','communications','parent-portal','fees','operations','supervision','school-calendar','activity','history'];
   const pinScope = [currentSchoolId || 'local', currentUid || currentUserData?.email || currentRole || 'guest'].join(':');
   const pinKey = `schoolhub_home_pins_v1:${pinScope}`;
   let pinned = [];
@@ -14120,7 +14123,7 @@ async function performReconnectRecovery() {
       // This is an existing workspace, not a navigation or session restoration.
       // Keep the user's current view, open dialogs and scroll position intact.
       const view = currentVisibleViewName();
-      if (isTeacher() && (['setup','staff','classes','subjects','billing','manage-teachers','communications'].includes(view) || (view==='fees'&&!canCollectSchoolFees()))) {
+      if (isTeacher() && (['setup','admissions','staff','classes','subjects','billing','manage-teachers','communications'].includes(view) || (view==='fees'&&!canCollectSchoolFees()))) {
         showView('home'); // A changed role still removes access immediately.
       } else {
         if (view === 'grades' && (typeof preserveLiveGradeSheetAfterRecovery !== 'function' || !preserveLiveGradeSheetAfterRecovery())) renderGradesClassSelect();

@@ -20,11 +20,12 @@ const canSee = (view, role, collector = false, guest = false) => vm.runInNewCont
   isHeadTeacher: () => role === 'headteacher',
   isActiveGuest: () => guest,
   canCollectSchoolFees: () => collector || role === 'headteacher',
-  cards: new Map([['setup', {headteacherOnly:true}], ['staff', {headteacherOnly:true}], ['fees', {headteacherOnly:true}]])
+  cards: new Map([['setup', {headteacherOnly:true}], ['admissions', {headteacherOnly:true}], ['staff', {headteacherOnly:true}], ['fees', {headteacherOnly:true}]])
 });
 
 assert.equal(canSee('students', 'teacher'), true);
 assert.equal(canSee('setup', 'teacher'), false);
+assert.equal(canSee('admissions', 'teacher'), false);
 assert.equal(canSee('staff', 'teacher'), false);
 assert.equal(canSee('fees', 'teacher'), false);
 assert.equal(canSee('fees', 'teacher', true), true);
@@ -32,10 +33,12 @@ assert.equal(canSee('parent-portal', 'teacher'), true);
 assert.equal(canSee('school-chat', 'teacher'), true);
 assert.equal(canSee('outgoing-mail', 'teacher'), false);
 assert.equal(canSee('setup', 'headteacher'), true);
+assert.equal(canSee('admissions', 'headteacher'), true);
 assert.equal(canSee('billing', 'headteacher'), true);
 assert.equal(canSee('parent-portal', 'guest', false, true), false);
 assert.equal(canSee('staff', 'guest', false, true), true);
 assert.equal(canSee('billing', 'guest', false, true), false);
+assert.equal(canSee('admissions', 'guest', false, true), false);
 
 const html = fs.readFileSync('index.html', 'utf8');
 for (const id of ['schoolHubMenuBtn', 'schoolHubDrawer', 'schoolHubDrawerBackdrop', 'schoolHubDrawerNav', 'schoolHubDrawerProfileHost']) {

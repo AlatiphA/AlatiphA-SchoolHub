@@ -37,7 +37,7 @@
   window.addEventListener('appinstalled', () => { if (installButton) installButton.hidden = true; });
 
   const groups = [
-    ['Main navigation', ['home', 'students', 'attendance', 'grades', 'remarks', 'reports']],
+    ['Main navigation', ['home', 'students', 'admissions', 'attendance', 'grades', 'remarks', 'reports']],
     ['School management', ['staff', 'manage-teachers', 'classes', 'subjects', 'setup']],
     ['School operations', ['fees', 'operations', 'school-calendar', 'communications', 'parent-portal', 'school-chat', 'activity', 'history']],
     ['Administration and support', ['supervision', 'billing', 'outgoing-mail', 'app-settings', 'help-about']]
@@ -50,7 +50,7 @@
   let renderedDestinations = '';
 
   function allowed(view) {
-    if (isTeacher() && ['setup', 'staff', 'classes', 'subjects', 'billing', 'manage-teachers', 'communications', 'outgoing-mail'].includes(view)) return false;
+    if (isTeacher() && ['setup', 'admissions', 'staff', 'classes', 'subjects', 'billing', 'manage-teachers', 'communications', 'outgoing-mail'].includes(view)) return false;
     if (view === 'fees' && !canCollectSchoolFees()) return false;
     if (['parent-portal', 'school-chat'].includes(view) && !(isHeadTeacher() || isTeacher())) return false;
     if (view === 'outgoing-mail' && !isHeadTeacher()) return false;

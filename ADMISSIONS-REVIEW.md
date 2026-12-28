@@ -4,7 +4,7 @@ Only a verified, active Head Teacher of the current school can list applications
 
 ## School workflow
 
-1. In Setup → Public admissions, review the privacy notice draft and save the school's approved notice and version. Saving closes the portal.
+1. In Admissions, review the privacy notice draft and save the school's approved notice and version. Saving closes the portal.
 2. Load applications. Open each row to review the child, guardian, class, and private documents.
 3. Award or decline a place. An award transaction checks the configured class capacity against active pupils and accepted applicants. Concurrent awards update the same class settings document, so a second award must retry and recheck occupancy. Submitted applications do not reserve places.
 4. Contact the family outside SchoolHub. Only after contact, select the method and mark **Decision sent**. SchoolHub does not send the message itself.

@@ -352,44 +352,6 @@
     <p class="hint"><strong>WAEC Grading (school estimate):</strong> 80–100=1 Highest · 70–79=2 Higher · 65–69=3 High · 60–64=4 High Average · 55–59=5 Average · 50–54=6 Low Average · 45–49=7 Low · 40–44=8 Lower · 0–39=9 Lowest. Official BECE boundaries are not fixed.</p>
     <p class="hint"><strong>Nursery/KG school scale:</strong> 80–100=A Excellent · 70–79=B Very Good · 60–69=C Good · 50–59=D Pass · 0–49=E Needs Improvement. This numeric scale is a school option, not NaCCA's official KG assessment scale.</p>
     </details>
-    <section class="setup-panel" id="admissionsSetupPanel" hidden aria-labelledby="admissionsSetupTitle">
-      <div class="setup-panel-heading"><h3 id="admissionsSetupTitle">Public admissions</h3><p>Configure this school’s application period and accepting classes. The portal stays closed until you enable it.</p></div>
-      <button type="button" id="admissionsLoadSettings" class="btn-secondary">Load admissions settings</button>
-      <p id="admissionsSetupStatus" class="hint" role="status" aria-live="polite"></p>
-      <div id="admissionsSettingsForm" hidden>
-        <h4 class="admissions-group-heading">Application period and privacy</h4>
-        <div class="setup-fields">
-          <label>Admissions academic year<input id="admissionsYear" type="text" placeholder="2026/2027" maxlength="9"></label>
-          <label>Applications open<input id="admissionsOpens" type="date"></label>
-          <label>Applications close<input id="admissionsCloses" type="date"></label>
-          <label>Public application instructions<textarea id="admissionsInstructions" maxlength="1200" rows="3"></textarea></label>
-          <label>School admissions privacy notice<textarea id="admissionsPrivacyNotice" maxlength="4000" rows="5" placeholder="Explain what application information the school collects, who reviews it, and how long it is retained."></textarea></label>
-          <label>Privacy notice version<input id="admissionsPrivacyVersion" type="text" maxlength="80" placeholder="e.g. Admissions 2026/2027"></label>
-        </div>
-        <button type="button" id="admissionsUseNoticeDraft" class="btn-secondary">Use admissions notice draft</button>
-        <p class="hint">Review the draft with the school before saving. Saving settings keeps the portal closed until you enable it.</p>
-        <button type="button" id="admissionsSaveSettings" class="btn-primary">Save admissions settings</button>
-        <h4 class="admissions-group-heading">Classes accepting applications</h4>
-        <div class="setup-fields">
-          <label>Choose a class to configure<select id="admissionsClass"><option value="">Select class</option></select></label>
-          <label>Total class capacity<input id="admissionsCapacity" type="number" min="1" max="1000" step="1"></label>
-          <label>Warn when occupied places reach<input id="admissionsWarningAt" type="number" min="1" max="1000" step="1"></label>
-          <label class="checkbox-row"><input id="admissionsClassAccepting" type="checkbox"> Accept applications for this class</label>
-        </div>
-        <button type="button" id="admissionsSaveClass" class="btn-secondary">Save class admissions settings</button>
-        <p class="hint">Set the capacity and save each class separately. When you enable the public portal, its form lists every class saved with “Accept applications for this class” checked.</p>
-        <div class="setup-actions">
-          <button type="button" id="admissionsTogglePortal" class="btn-primary">Enable public portal</button>
-          <p id="admissionsPublicLink" class="hint"></p>
-        </div>
-        <h4 class="admissions-group-heading">Review applications</h4>
-        <p class="hint">Only the Head Teacher can award or decline a place. Capacity counts active pupils plus accepted applicants; a submitted application does not reserve a place. Contact the family before marking a decision sent. For declined online applications, that starts the one month deletion period. The school must separately remove any unsuccessful paper forms, emailed or WhatsApp copies, and previously downloaded archives.</p>
-        <button type="button" id="admissionsLoadReviews" class="btn-secondary">Load applications</button>
-        <p id="admissionsReviewStatus" class="hint" role="status" aria-live="polite"></p>
-        <div id="admissionsReviewList"></div>
-        <button type="button" id="admissionsMoreReviews" class="btn-secondary" hidden>Load more applications</button>
-      </div>
-    </section>
 
     <div class="backup-section">
       <h3 class="subsection-title">Backup &amp; Restore</h3>
@@ -440,6 +402,51 @@
       <div id="yearRolloverRestorePreview" class="hidden" aria-live="polite"></div>
       <div id="yearRolloverWorkspace" class="hidden" aria-live="polite"></div>
     </div>
+  </section>
+
+  <!-- ADMISSIONS -->
+  <section id="view-admissions" class="view hidden">
+    <h2>Admissions</h2>
+    <p class="setup-intro">Manage the public application period, accepting classes and family applications.</p>
+    <section class="setup-panel" id="admissionsSetupPanel" hidden aria-labelledby="admissionsSetupTitle">
+      <div class="setup-panel-heading"><h3 id="admissionsSetupTitle">Public admissions</h3><p>Configure this school’s application period and accepting classes. The portal stays closed until you enable it.</p></div>
+      <button type="button" id="admissionsLoadSettings" class="btn-secondary">Load admissions settings</button>
+      <p id="admissionsSetupStatus" class="hint" role="status" aria-live="polite"></p>
+      <div id="admissionsSettingsForm" hidden>
+        <h4 class="admissions-group-heading">Application period and privacy</h4>
+        <div class="setup-fields">
+          <label>Admissions academic year<input id="admissionsYear" type="text" placeholder="2026/2027" maxlength="9"></label>
+          <label>Applications open<input id="admissionsOpens" type="date"></label>
+          <label>Applications close<input id="admissionsCloses" type="date"></label>
+          <label>Public application instructions<textarea id="admissionsInstructions" maxlength="1200" rows="3"></textarea></label>
+          <label>School admissions privacy notice<textarea id="admissionsPrivacyNotice" maxlength="4000" rows="5" placeholder="Explain what application information the school collects, who reviews it, and how long it is retained."></textarea></label>
+          <label>Privacy notice version<input id="admissionsPrivacyVersion" type="text" maxlength="80" placeholder="e.g. Admissions 2026/2027"></label>
+        </div>
+        <button type="button" id="admissionsUseNoticeDraft" class="btn-secondary">Use admissions notice draft</button>
+        <p class="hint">Review the draft with the school before saving. Saving settings keeps the portal closed until you enable it.</p>
+        <button type="button" id="admissionsSaveSettings" class="btn-primary">Save admissions settings</button>
+        <h4 class="admissions-group-heading">Classes accepting applications</h4>
+        <div class="setup-fields">
+          <label>Choose a class to configure<select id="admissionsClass"><option value="">Select class</option></select></label>
+          <label>Total class capacity<input id="admissionsCapacity" type="number" min="1" max="1000" step="1"></label>
+          <label>Warn when occupied places reach<input id="admissionsWarningAt" type="number" min="1" max="1000" step="1"></label>
+          <label class="checkbox-row"><input id="admissionsClassAccepting" type="checkbox"> Accept applications for this class</label>
+        </div>
+        <button type="button" id="admissionsSaveClass" class="btn-secondary">Save class admissions settings</button>
+        <p class="hint">Set the capacity and save each class separately. When you enable the public portal, its form lists every class saved with “Accept applications for this class” checked.</p>
+        <div class="setup-actions">
+          <button type="button" id="admissionsTogglePortal" class="btn-primary">Enable public portal</button>
+          <p id="admissionsPublicLink" class="hint"></p>
+        </div>
+        <h4 class="admissions-group-heading">Review applications</h4>
+        <p class="hint">Only the Head Teacher can award or decline a place. Capacity counts active pupils plus accepted applicants; a submitted application does not reserve a place. Contact the family before marking a decision sent. For declined online applications, that starts the one month deletion period. The school must separately remove any unsuccessful paper forms, emailed or WhatsApp copies, and previously downloaded archives.</p>
+        <button type="button" id="admissionsLoadReviews" class="btn-secondary">Load applications</button>
+        <p id="admissionsReviewStatus" class="hint" role="status" aria-live="polite"></p>
+        <div id="admissionsReviewList"></div>
+        <button type="button" id="admissionsMoreReviews" class="btn-secondary" hidden>Load more applications</button>
+      </div>
+    </section>
+
   </section>
 
   <!-- STAFF -->
@@ -1601,7 +1608,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.279</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.280</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
