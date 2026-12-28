@@ -5,11 +5,11 @@
   else root.SchoolHubAdmissionsPdf = api;
 })(globalThis, function () {
   'use strict';
-  const FORM_VERSION = 'ADMISSIONS-FORM-1.0';
+  const FORM_VERSION = 'ADMISSIONS-FORM-1.1';
   const disability = ['None', 'Visual', 'Hearing', 'Speech', 'Physical', 'Intellectual', 'Autism',
     'Chronic Health (e.g. Epilepsy)', 'Multiple Disabilities', 'Other'];
   const clean = (value, limit = 200) => String(value || '').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, limit);
-  const filename = (year, fillable) => `SchoolHub-admissions-${clean(year, 9).replace('/', '-')}-${fillable ? 'fillable' : 'printable'}.pdf`;
+  const filename = (year, fillable) => `SchoolHub-admissions-${clean(year, 9).replace('/', '-')}-${fillable ? 'fillable' : 'printable'}-v1-1.pdf`;
 
   function generate(library, branding, classes, academicYear, fillable) {
     if (!library?.jsPDF || !library.AcroFormTextField || !library.AcroFormComboBox || !library.AcroFormCheckBox) {
@@ -45,8 +45,8 @@
       entry.fieldName = name; entry.x = x + 0.5; entry.y = y + 3.5;
       entry.width = width - 1; entry.height = height - 1;
       entry.fontName = 'helvetica'; entry.fontSize = 10; entry.color = '#000000';
-      if (type === 'choice') { entry.setOptions(['', ...options]); entry.value = ''; }
-      else { entry.value = ' '; entry.maxLength = maxLength; entry.multiline = name === 'additional_support_details'; }
+      if (type === 'choice') { entry.edit = false; entry.setOptions(['', ...options]); entry.value = ''; }
+      else { entry.value = ''; entry.maxLength = maxLength; entry.multiline = name === 'additional_support_details'; }
       pdf.addField(entry);
     };
     const check = (name, title, x, y) => {
@@ -59,6 +59,23 @@
       entry.fieldName = name; entry.x = x; entry.y = y - 4;
       entry.width = 5; entry.height = 5; entry.appearanceState = 'Off'; entry.value = 'Off';
       pdf.addField(entry);
+    };
+    const years = (first, last) => Array.from({ length: last - first + 1 }, (_, index) => String(last - index));
+    const months = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
+    const days = Array.from({ length: 31 }, (_, index) => String(index + 1).padStart(2, '0'));
+    const academicStart = Number(academicYear.slice(0, 4));
+    const academicEnd = Number(academicYear.slice(5));
+    const birthYears = years(1900, Math.max(new Date().getUTCFullYear(), academicStart));
+    const signingYears = years(academicStart - 1, academicEnd + 2);
+    const dateFields = (name, title, x, y, widths, height, availableYears, yearLabel = 'Year') => {
+      if (title) {
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8); useColor(ink);
+        pdf.text(title, x, y - 4);
+      }
+      const [yearWidth, monthWidth, dayWidth] = widths;
+      field(name + '_year', yearLabel, x, y, yearWidth, height, 'choice', availableYears);
+      field(name + '_month', 'Month', x + yearWidth + 3, y, monthWidth, height, 'choice', months);
+      field(name + '_day', 'Day', x + yearWidth + monthWidth + 6, y, dayWidth, height, 'choice', days);
     };
 
     // Page one: school identity, child details, support needs and document checklist.
@@ -94,9 +111,11 @@
     field('class_applied_for', 'Class applied for', 16, 100, 178, 10, 'choice', classNames);
     field('child_full_name', 'Child full name', 16, 118, 178);
     field('child_sex', 'Sex', 16, 136, 84, 10, 'choice', ['Male', 'Female']);
-    field('child_date_of_birth', 'Date of birth (YYYY-MM-DD)', 110, 136, 84, 10, 'text', [], 10);
+    dateFields('child_birth', '', 110, 136, [27, 25, 26], 10, birthYears, 'Birth year');
     field('previous_school', 'Previous school (optional)', 16, 154, 84);
     field('previous_class', 'Previous class (optional)', 110, 154, 84);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); useColor(gray);
+    pdf.text('Check that each selected date is a real calendar date, including leap years.', 16, 171);
 
     section('2. Disability and additional support', 180);
     field('disability_category', 'Disability category (optional; blank is not None)', 16, 191, 178, 10, 'choice', disability);
@@ -135,7 +154,7 @@
     pdf.text('Parent/guardian signature (sign after filling or print and sign)', 16, 209);
     pdf.setFillColor(255, 255, 255); pdf.setDrawColor(143, 157, 146);
     pdf.roundedRect(16, 212, 112, 17, 1.5, 1.5, 'FD');
-    field('declaration_date', 'Date signed (YYYY-MM-DD)', 138, 209, 56, 17, 'text', [], 10);
+    dateFields('declaration_date', 'Date signed', 138, 209, [18, 16, 16], 17, signingYears);
 
     section('School use only · staff registration', 243);
     pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); useColor(ink);
