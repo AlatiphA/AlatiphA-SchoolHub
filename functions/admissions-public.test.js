@@ -71,6 +71,21 @@ test('portal reveals only the open school, approved class and notice', async () 
   assert.equal((await f.handlers.resolveAdmissionPortal(f.req({ code }))).available, false);
 });
 
+test('one public portal lists every accepting class, excluding closed classes', async () => {
+  const f = fixture();
+  f.records.set('schools/s/classes/c2', { name: 'Basic Two' });
+  f.records.set('schools/s/classes/c3', { name: 'Basic Three' });
+  f.records.set('schools/s/admissionClasses/' + classConfigId(year, 'c2'),
+    { classId: 'c2', academicYear: year, accepting: true });
+  f.records.set('schools/s/admissionClasses/' + classConfigId(year, 'c3'),
+    { classId: 'c3', academicYear: year, accepting: false });
+  const result = await f.handlers.resolveAdmissionPortal(f.req({ code }));
+  assert.deepEqual(result.classes, [
+    { optionCode, name: 'Basic One' },
+    { optionCode: classConfigId(year, 'c2'), name: 'Basic Two' }
+  ]);
+});
+
 test('blank form branding uses curated public Profile fields and logo bytes only', async () => {
   const f = fixture(), profile = f.records.get('schools/s').profile;
   profile.address = 'School Road'; profile.phone = '0241234567'; profile.email = 'office@example.test';

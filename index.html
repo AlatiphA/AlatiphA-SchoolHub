@@ -362,12 +362,13 @@
         </div>
         <button type="button" id="admissionsSaveSettings" class="btn-primary">Save admissions settings</button>
         <div class="setup-fields">
-          <label>Class accepting applications<select id="admissionsClass"><option value="">Select class</option></select></label>
+          <label>Choose a class to configure<select id="admissionsClass"><option value="">Select class</option></select></label>
           <label>Total class capacity<input id="admissionsCapacity" type="number" min="1" max="1000" step="1"></label>
           <label>Warn when occupied places reach<input id="admissionsWarningAt" type="number" min="1" max="1000" step="1"></label>
           <label class="checkbox-row"><input id="admissionsClassAccepting" type="checkbox"> Accept applications for this class</label>
         </div>
         <button type="button" id="admissionsSaveClass" class="btn-secondary">Save class admissions settings</button>
+        <p class="hint">Set the capacity and save each class separately. When you enable the public portal, its form lists every class saved with “Accept applications for this class” checked.</p>
         <div class="setup-actions">
           <button type="button" id="admissionsTogglePortal" class="btn-primary">Enable public portal</button>
           <p id="admissionsPublicLink" class="hint"></p>
@@ -1590,7 +1591,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.274</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.275</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

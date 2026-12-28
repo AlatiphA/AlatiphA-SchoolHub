@@ -108,7 +108,7 @@
         capacity: Number(byId('admissionsCapacity').value), warningAt: Number(byId('admissionsWarningAt').value),
         accepting: byId('admissionsClassAccepting').checked
       });
-      if (context === currentSchoolId) say('Class admissions settings saved.');
+      if (context === currentSchoolId) say('Class saved. Choose and save each other class that should accept applications.');
     } catch (error) { if (context === currentSchoolId) say(error.message || 'Could not save this class.'); }
     finally { button.disabled = false; }
   });
