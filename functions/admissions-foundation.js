@@ -131,7 +131,8 @@ function register({ onCall, HttpsError, db, admin }) {
       const revision = input.expectedRevision + 1;
       const next = { schemaVersion: 1, academicYear: year, classId: input.classId,
         accepting: input.accepting, capacity: input.capacity, warningAt: input.warningAt,
-        revision, createdAt: previous.createdAt || stamp(), updatedAt: stamp(), updatedBy: uid };
+        revision, seatRevision: Number(previous.seatRevision || 0),
+        createdAt: previous.createdAt || stamp(), updatedAt: stamp(), updatedBy: uid };
       tx.set(ref, next);
       tx.create(school.collection('admissionAudit').doc(crypto.randomUUID()), {
         action: 'class_config_updated', actorUid: uid, actorRole: 'headteacher',

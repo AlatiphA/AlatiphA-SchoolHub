@@ -61,6 +61,22 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
     return found && openToday(found.settings) ? found : null;
   }
 
+  async function classHasRoom(school, config, read) {
+    const capacity = config.capacity;
+    if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 1000) return false;
+    const [pupils, accepted] = await Promise.all([
+      read(school.collection('students').where('classId', '==', config.classId)),
+      read(school.collection('admissionApplications').where('status', '==', 'accepted'))
+    ]);
+    const activeIds = new Set(pupils.docs.filter(doc => doc.data()?.isActive !== false).map(doc => doc.id));
+    const acceptedNotEnrolled = accepted.docs.filter(doc => {
+      const application = doc.data() || {};
+      return application.classId === config.classId && application.academicYear === config.academicYear
+        && !activeIds.has(application.studentId || application.enrolledStudentId);
+    }).length;
+    return activeIds.size + acceptedNotEnrolled < capacity;
+  }
+
   async function openClasses(schoolId, settings) {
     const school = schoolRef(schoolId);
     const configs = await school.collection('admissionClasses').where('academicYear', '==', settings.academicYear).limit(201).get();
@@ -70,7 +86,8 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(classId || '')
         || doc.id !== classConfigId(settings.academicYear, classId)) return null;
       const cls = await school.collection('classes').doc(classId).get();
-      return cls.exists ? { optionCode: doc.id, name: String(cls.data()?.name || '').slice(0, 120) } : null;
+      return cls.exists && await classHasRoom(school, config, query => query.get())
+        ? { optionCode: doc.id, name: String(cls.data()?.name || '').slice(0, 120) } : null;
     }));
     return rows.filter(row => row?.name);
   }
@@ -227,6 +244,9 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
         fail('failed-precondition', 'Review the current admissions year and privacy notice before submitting.');
       }
       if (!(await tx.get(school.collection('classes').doc(selected.classId))).exists) fail('failed-precondition', privateMessage);
+      if (!await classHasRoom(school, selected, query => tx.get(query))) {
+        fail('resource-exhausted', 'This class has no available places right now. Choose another class or contact the school.');
+      }
       counters.forEach((snap, index) => { if (Number(snap.data()?.count || 0) >= buckets[index].max) fail('resource-exhausted', 'Too many applications right now. Please try later.'); });
       const appRef = school.collection('admissionApplications').doc(appId);
       tx.create(appRef, { schemaVersion: 1, reference, academicYear: settings.academicYear,

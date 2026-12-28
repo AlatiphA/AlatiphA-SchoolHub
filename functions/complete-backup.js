@@ -5,7 +5,9 @@ const zlib = require('node:zlib');
 const FORMAT = 'schoolhub-school-backup-v1';
 const MAX_ARCHIVE = 96 * 1024 * 1024;
 const MAX_JSON = 256 * 1024 * 1024;
-const EXCLUDED_COLLECTIONS = new Set(['billing', 'billingTransactions', 'billingUsage', 'mailConfig', 'identityEmails', 'parentPortalInvites', 'backupRestores']);
+const PROTECTED_COLLECTIONS = new Set(['billing', 'billingTransactions', 'billingUsage', 'mailConfig', 'identityEmails', 'parentPortalInvites', 'backupRestores']);
+const TRANSIENT_ADMISSIONS = new Set(['admissionRequests', 'admissionReferences', 'admissionAudit', 'admissionRateLimits']);
+const EXCLUDED_COLLECTIONS = new Set([...PROTECTED_COLLECTIONS, ...TRANSIENT_ADMISSIONS]);
 const CORE_COLLECTIONS = new Set(['classes', 'subjects', 'students', 'staff', 'grades', 'attendance', 'teacherAttendance', 'schoolCalendar', 'remarks']);
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const validDocSegment = value => typeof value === 'string' && value.length > 0 && value.length <= 1500 && value !== '.' && value !== '..' && !/[\x00-\x1f/]/.test(value);
@@ -40,14 +42,27 @@ function validateArchive(archive, schoolId) {
   const prefix = `schools/${schoolId}/`, seenDocs = new Set(), seenFiles = new Set();
   for (const item of archive.documents) {
     const parts = String(item.path || '').split('/');
-    if (parts.length < 2 || parts.length % 2 || parts.some(part => !validDocSegment(part)) || parts.some((part, index) => index % 2 === 0 && EXCLUDED_COLLECTIONS.has(part)) || seenDocs.has(item.path) || !item.data || typeof item.data !== 'object' || Array.isArray(item.data)) throw Error('Backup contains an invalid or duplicate school record.');
+    if (parts.length < 2 || parts.length % 2 || parts.some(part => !validDocSegment(part)) || parts.some((part, index) => index % 2 === 0 && PROTECTED_COLLECTIONS.has(part)) || seenDocs.has(item.path) || !item.data || typeof item.data !== 'object' || Array.isArray(item.data)) throw Error('Backup contains an invalid or duplicate school record.');
     seenDocs.add(item.path);
   }
   for (const item of archive.files) {
     if (typeof item.path !== 'string' || !item.path.startsWith(prefix) || item.path.includes('/backups/') || item.path.includes('/backup-uploads/') || item.path.split('/').some(part => !part || part === '.' || part === '..') || /[\x00-\x1f]/.test(item.path) || seenFiles.has(item.path) || typeof item.base64 !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(item.base64)) throw Error('Backup contains an invalid or duplicate school file.');
     seenFiles.add(item.path);
   }
-  return archive;
+  // Keep accepted applications in school backups, but never restore submitted
+  // or rejected applications from an older archive after their retention period.
+  const accepted = new Set(archive.documents.filter(item => /^admissionApplications\/[^/]+$/.test(item.path)
+    && item.data.status === 'accepted').map(item => item.path.split('/')[1]));
+  return { ...archive,
+    documents: archive.documents.filter(item => {
+      const parts = item.path.split('/');
+      return !parts.some((part, index) => index % 2 === 0 && TRANSIENT_ADMISSIONS.has(part))
+        && (parts[0] !== 'admissionApplications' || accepted.has(parts[1]));
+    }),
+    files: archive.files.filter(item => {
+      const suffix = item.path.slice(prefix.length).split('/');
+      return suffix[0] !== 'admission-documents' || accepted.has(suffix[1]);
+    }) };
 }
 
 function register({ onCall, onRequest, HttpsError, db, admin }) {
@@ -67,7 +82,7 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
     return school;
   }
   async function collect(school, schoolId) {
-    const documents = [], files = [], root = await school.get();
+    const documents = [], files = [], accepted = new Set(), root = await school.get();
     if (!root.exists) fail('not-found', 'School record missing.');
     const started = Date.now();
     let frontier = [{ ref: school, relative: '' }];
@@ -80,7 +95,9 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
             if (EXCLUDED_COLLECTIONS.has(collection.id)) continue;
             const snap = await collection.get();
             for (const doc of snap.docs) {
+              if (collection.id === 'admissionApplications' && doc.data()?.status !== 'accepted') continue;
               const path = relative + collection.id + '/' + doc.id;
+              if (collection.id === 'admissionApplications') accepted.add(doc.id);
               documents.push({ path, data: pack(doc.data()) });
               next.push({ ref: doc.ref, relative: path + '/' });
             }
@@ -91,7 +108,9 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
     }
     console.info('School archive records collected', { count: documents.length, elapsedMs: Date.now() - started });
     const [objects] = await bucket().getFiles({ prefix: `schools/${schoolId}/` });
-    const included = objects.filter(object => !object.name.includes('/backups/') && !object.name.includes('/backup-uploads/'));
+    const admissionPrefix = `schools/${schoolId}/admission-documents/`;
+    const included = objects.filter(object => !object.name.includes('/backups/') && !object.name.includes('/backup-uploads/')
+      && (!object.name.startsWith(admissionPrefix) || accepted.has(object.name.slice(admissionPrefix.length).split('/')[0])));
     for (let index = 0; index < included.length; index += 4) {
       const batch = await Promise.all(included.slice(index, index + 4).map(async object => {
         const [bytes] = await object.download();
@@ -100,7 +119,7 @@ function register({ onCall, onRequest, HttpsError, db, admin }) {
       files.push(...batch);
     }
     console.info('School archive files collected', { count: files.length, elapsedMs: Date.now() - started });
-    return { format: FORMAT, schoolId, exportedAt: new Date().toISOString(), rootProfile: pack(root.data().profile || {}), documents, files, exclusions: ['Firebase Authentication accounts and passwords', 'mail connection secrets', 'platform billing and credits', 'unclaimed parent invitations'] };
+    return { format: FORMAT, schoolId, exportedAt: new Date().toISOString(), rootProfile: pack(root.data().profile || {}), documents, files, exclusions: ['Firebase Authentication accounts and passwords', 'mail connection secrets', 'platform billing and credits', 'unclaimed parent invitations', 'non-accepted admissions applications and documents'] };
   }
   async function create(school, schoolId) {
     const archive = await collect(school, schoolId);

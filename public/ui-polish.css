@@ -1567,11 +1567,20 @@
 #app #view-setup #admissionsSetupPanel .setup-fields{row-gap:18px}
 #app #view-setup #admissionsSetupPanel .setup-fields>label{margin:0}
 #app #view-setup #admissionsSetupPanel .setup-fields>label>input:not([type="checkbox"]),#app #view-setup #admissionsSetupPanel .setup-fields>label>select,#app #view-setup #admissionsSetupPanel .setup-fields>label>textarea{display:block;margin-top:8px}
+#app #view-setup #admissionsSetupPanel #admissionsUseNoticeDraft{margin:14px 0 8px}
+#app #view-setup #admissionsSetupPanel #admissionsUseNoticeDraft+.hint{margin:0;line-height:1.55}
 #app #view-setup #admissionsSetupPanel #admissionsSaveSettings{margin:22px 0 26px}
 #app #view-setup #admissionsSetupPanel #admissionsSaveClass{margin:22px 0 14px}
 #app #view-setup #admissionsSetupPanel #admissionsSaveClass+.hint{margin:0 0 20px;line-height:1.55}
 #app #view-setup #admissionsSetupPanel .setup-actions{display:grid;gap:14px;margin:0}
 #app #view-setup #admissionsSetupPanel #admissionsPublicLink{margin:0;line-height:1.55}
+#app #view-setup #admissionsSetupPanel #admissionsReviewList{display:grid;gap:12px;margin:16px 0}
+#app #view-setup #admissionsSetupPanel .admissions-review-card{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:12px;min-width:0}
+#app #view-setup #admissionsSetupPanel .admissions-review-card summary{cursor:pointer;color:var(--paper);font-weight:600;overflow-wrap:anywhere}
+#app #view-setup #admissionsSetupPanel .admissions-review-body{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;min-width:0}
+#app #view-setup #admissionsSetupPanel .admissions-review-body p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+#app #view-setup #admissionsSetupPanel .admissions-review-body label{flex-basis:100%}
+#app #view-setup #admissionsSetupPanel .admissions-review-body select{display:block;margin-top:8px;width:min(100%,320px)}
 @media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
 @media(max-width:600px){
   #app #view-setup>.setup-panel{padding:14px}

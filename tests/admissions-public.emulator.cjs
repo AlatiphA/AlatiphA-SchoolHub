@@ -38,7 +38,7 @@ test('native transactions keep public intake school-scoped and idempotent', asyn
     await db.doc('schools/admissions-test/admissionConfig/main').set({ publicCode: code,
       publicEnabled: true, academicYear: year, opensOn, closesOn, privacyVersion: 'v1', privacyNotice: 'Synthetic notice' });
     await db.doc('schools/admissions-test/classes/c1').set({ name: 'Basic One' });
-    await db.doc('schools/admissions-test/admissionClasses/' + optionCode).set({ academicYear: year, classId: 'c1', accepting: true });
+    await db.doc('schools/admissions-test/admissionClasses/' + optionCode).set({ academicYear: year, classId: 'c1', accepting: true, capacity: 3 });
     assert.equal((await h.resolveAdmissionPortal({ data: { code } })).classes[0].name, 'Basic One');
     const branding = await h.getAdmissionFormBranding({ data: { code } });
     assert.equal(branding.address, 'Synthetic Road');
@@ -50,6 +50,16 @@ test('native transactions keep public intake school-scoped and idempotent', asyn
     const first = await h.submitPublicAdmission(request);
     assert.match(first.reference, /^SH-[A-F0-9]{24}$/);
     assert.deepEqual(await h.submitPublicAdmission(request), first);
+    await db.doc('schools/admissions-test/students/p1').set({ classId: 'c1', isActive: true });
+    await db.doc('schools/admissions-test/students/p2').set({ classId: 'c1', isActive: true });
+    await db.doc('schools/admissions-test/admissionApplications/accepted').set({
+      academicYear: year, classId: 'c1', status: 'accepted' });
+    assert.equal((await h.resolveAdmissionPortal({ data: { code } })).available, false);
+    await assert.rejects(h.submitPublicAdmission({ ...request, data: { ...request.data,
+      requestId: 'native-admission-full-123456' } }), error => error.code === 'resource-exhausted');
+    await db.doc('schools/admissions-test/admissionApplications/accepted').delete();
+    await db.doc('schools/admissions-test/students/p1').delete();
+    await db.doc('schools/admissions-test/students/p2').delete();
     await db.doc('schools/admissions-test/admissionConfig/main').update({ publicEnabled: false });
     assert.deepEqual(await h.submitPublicAdmission(request), first);
     await assert.rejects(h.submitPublicAdmission({ ...request, data: { ...request.data,

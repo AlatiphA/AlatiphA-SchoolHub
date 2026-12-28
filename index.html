@@ -366,6 +366,8 @@
           <label>School admissions privacy notice<textarea id="admissionsPrivacyNotice" maxlength="4000" rows="5" placeholder="Explain what application information the school collects, who reviews it, and how long it is retained."></textarea></label>
           <label>Privacy notice version<input id="admissionsPrivacyVersion" type="text" maxlength="80" placeholder="e.g. Admissions 2026/2027"></label>
         </div>
+        <button type="button" id="admissionsUseNoticeDraft" class="btn-secondary">Use admissions notice draft</button>
+        <p class="hint">Review the draft with the school before saving. Saving settings keeps the portal closed until you enable it.</p>
         <button type="button" id="admissionsSaveSettings" class="btn-primary">Save admissions settings</button>
         <h4 class="admissions-group-heading">Classes accepting applications</h4>
         <div class="setup-fields">
@@ -380,6 +382,12 @@
           <button type="button" id="admissionsTogglePortal" class="btn-primary">Enable public portal</button>
           <p id="admissionsPublicLink" class="hint"></p>
         </div>
+        <h4 class="admissions-group-heading">Review applications</h4>
+        <p class="hint">Only the Head Teacher can award or decline a place. Capacity counts active pupils plus accepted applicants; a submitted application does not reserve a place. Contact the family before marking a decision sent. For declined online applications, that starts the one month deletion period. The school must separately remove any unsuccessful paper forms, emailed or WhatsApp copies, and previously downloaded archives.</p>
+        <button type="button" id="admissionsLoadReviews" class="btn-secondary">Load applications</button>
+        <p id="admissionsReviewStatus" class="hint" role="status" aria-live="polite"></p>
+        <div id="admissionsReviewList"></div>
+        <button type="button" id="admissionsMoreReviews" class="btn-secondary" hidden>Load more applications</button>
       </div>
     </section>
 
@@ -395,7 +403,7 @@
 
     <div class="backup-section" id="completeSchoolBackup">
       <h3 class="subsection-title">Complete school data backup</h3>
-      <p class="hint">For a signed-in school, download a cloud archive containing academic records, fee and stock ledgers, supervision, published reports and school files. Firebase sign-in accounts, mail passwords, unclaimed invitations and SchoolHub platform billing are excluded.</p>
+      <p class="hint">For a signed-in school, download a cloud archive containing academic records, fee and stock ledgers, supervision, published reports, accepted admissions applications and school files. Firebase sign-in accounts, mail passwords, unclaimed invitations, non-accepted admissions applications and documents, and SchoolHub platform billing are excluded.</p>
       <button type="button" id="createCompleteBackupBtn" class="btn-primary">Create &amp; download school archive</button>
       <label>Restore from a school archive (.json.gz)
         <input type="file" id="completeBackupFile" accept=".gz,.json.gz,application/gzip">
@@ -1593,7 +1601,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.277</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.278</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

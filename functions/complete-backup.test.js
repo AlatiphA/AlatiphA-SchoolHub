@@ -25,6 +25,10 @@ test('archive validation rejects wrong school, duplicates and server-only collec
   assert.throws(() => validateArchive(secret, 'school1'), /invalid/);
   const foreignFile = sample(); foreignFile.files[0].path = 'schools/other/images/photo.jpg';
   assert.throws(() => validateArchive(foreignFile, 'school1'), /invalid/);
+  const oldAdmission = sample(); oldAdmission.documents.push({ path: 'admissionApplications/old', data: { status: 'rejected' } });
+  assert.equal(validateArchive(oldAdmission, 'school1').documents.length, 5);
+  const oldDocument = sample(); oldDocument.files[0].path = 'schools/school1/admission-documents/old/birth.pdf';
+  assert.equal(validateArchive(oldDocument, 'school1').files.length, 0);
 });
 
 test('Firestore values survive archive packing', () => {
@@ -112,6 +116,11 @@ test('teacher cannot preview a school archive', async () => {
 test('cloud backup creates a downloadable compressed archive for the same school', async () => {
   const f = fixture();
   f.files.set('schools/school1/images/photo.jpg', Buffer.from('photo'));
+  f.files.set('schools/school1/admission-documents/old/birth.pdf', Buffer.from('private'));
+  f.records.set('schools/school1/admissionApplications/old', { child: { name: 'Private Applicant' } });
+  f.records.set('schools/school1/admissionApplications/old/statusHistory/one', { to: 'rejected' });
+  f.files.set('schools/school1/admission-documents/accepted/birth.pdf', Buffer.from('accepted'));
+  f.records.set('schools/school1/admissionApplications/accepted', { status: 'accepted', child: { name: 'Accepted Applicant' } });
   const result = await f.handlers.createCompleteSchoolBackup(f.request());
   const bytes = f.files.get(`schools/school1/backups/${result.backupId}.json.gz`);
   const archive = JSON.parse(zlib.gunzipSync(bytes));
@@ -119,6 +128,11 @@ test('cloud backup creates a downloadable compressed archive for the same school
   assert.ok(archive.documents.some(item => item.path === 'students/p2'));
   assert.ok(archive.files.some(item => item.path === 'schools/school1/images/photo.jpg'));
   assert.ok(archive.files.every(item => !item.path.includes('/backup-uploads/')));
+  assert.ok(archive.files.every(item => !item.path.includes('/admission-documents/old/')));
+  assert.ok(archive.files.some(item => item.path.includes('/admission-documents/accepted/')));
+  assert.ok(archive.documents.every(item => !item.path.startsWith('admissionApplications/old')));
+  assert.ok(archive.documents.some(item => item.path === 'admissionApplications/accepted'));
+  assert.ok(archive.exclusions.includes('non-accepted admissions applications and documents'));
 });
 test('cloud backup collects a broad nested school without losing or duplicating records', async () => {
   const f = fixture();

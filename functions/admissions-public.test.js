@@ -14,22 +14,22 @@ function fixture() {
       academicYear: year, opensOn: '2026-08-01', closesOn: '2026-10-31',
       privacyNotice: 'School admissions privacy notice.', privacyVersion: '2026', publicInstructions: 'Complete the form.' }],
     ['schools/s/classes/c1', { name: 'Basic One' }],
-    ['schools/s/admissionClasses/' + optionCode, { classId: 'c1', academicYear: year, accepting: true }],
+    ['schools/s/admissionClasses/' + optionCode, { classId: 'c1', academicYear: year, accepting: true, capacity: 20 }],
     ['schools/other', { profile: { schoolName: 'Other school' } }]
   ]);
   const uploads = new Map();
   let failUploads = 0;
   const ref = path => ({ path, doc: id => ref(path + '/' + id), collection: name => ref(path + '/' + name),
-    where: (field, op, value) => ({ limit: () => ({ get: async () => {
+    where: (field, op, value) => { const query = { get: async () => {
       const docs = [...records].filter(([key, data]) => key.startsWith(path + '/')
         && key.slice(path.length + 1).indexOf('/') === -1 && data[field] === value)
         .map(([key, data]) => ({ id: key.split('/').pop(), data: () => data }));
       return { size: docs.length, docs };
-    } }) }) , get: async () => snap(path) });
+    }, limit: () => query }; return query; }, get: async () => snap(path) });
   const snap = path => ({ exists: records.has(path), data: () => records.get(path) });
   const db = { collection: ref, runTransaction: async fn => {
     const writes = [];
-    const tx = { get: async item => snap(item.path), create: (item, data) => writes.push(['create', item.path, data]),
+    const tx = { get: async item => item.path ? snap(item.path) : item.get(), create: (item, data) => writes.push(['create', item.path, data]),
       set: (item, data) => writes.push(['set', item.path, data]),
       update: (item, data) => writes.push(['update', item.path, data]) };
     const result = await fn(tx);
@@ -76,14 +76,42 @@ test('one public portal lists every accepting class, excluding closed classes', 
   f.records.set('schools/s/classes/c2', { name: 'Basic Two' });
   f.records.set('schools/s/classes/c3', { name: 'Basic Three' });
   f.records.set('schools/s/admissionClasses/' + classConfigId(year, 'c2'),
-    { classId: 'c2', academicYear: year, accepting: true });
+    { classId: 'c2', academicYear: year, accepting: true, capacity: 20 });
   f.records.set('schools/s/admissionClasses/' + classConfigId(year, 'c3'),
-    { classId: 'c3', academicYear: year, accepting: false });
+    { classId: 'c3', academicYear: year, accepting: false, capacity: 20 });
   const result = await f.handlers.resolveAdmissionPortal(f.req({ code }));
   assert.deepEqual(result.classes, [
     { optionCode, name: 'Basic One' },
     { optionCode: classConfigId(year, 'c2'), name: 'Basic Two' }
   ]);
+});
+
+test('full classes are hidden and cannot receive new applications', async () => {
+  const f = fixture(), config = f.records.get('schools/s/admissionClasses/' + optionCode);
+  config.capacity = 3;
+  for (let i = 0; i < 3; i++) f.records.set(`schools/s/students/p${i}`, { classId: 'c1', isActive: true });
+  assert.equal((await f.handlers.resolveAdmissionPortal(f.req({ code }))).available, false);
+  await assert.rejects(f.handlers.submitPublicAdmission(f.submission()), error => error.code === 'resource-exhausted');
+  assert.equal([...f.records.keys()].filter(key => key.includes('/admissionApplications/')).length, 0);
+  f.records.get('schools/s/students/p2').isActive = false;
+  assert.equal((await f.handlers.resolveAdmissionPortal(f.req({ code }))).available, true);
+  assert.equal((await f.handlers.submitPublicAdmission(f.submission())).submitted, true);
+});
+
+test('accepted applicants count toward capacity but ordinary submissions do not reserve places', async () => {
+  const f = fixture(), config = f.records.get('schools/s/admissionClasses/' + optionCode);
+  config.capacity = 2;
+  f.records.set('schools/s/students/p1', { classId: 'c1', isActive: true });
+  await f.handlers.submitPublicAdmission(f.submission());
+  const first = [...f.records].find(([path]) => /^schools\/s\/admissionApplications\/[^/]+$/.test(path));
+  assert.equal(first[1].status, 'submitted');
+  f.records.set('schools/s/admissionApplications/accepted1', {
+    classId: 'c1', academicYear: year, status: 'accepted' });
+  await assert.rejects(f.handlers.submitPublicAdmission(f.submission('another-request-123456')),
+    error => error.code === 'resource-exhausted');
+  first[1].status = 'accepted'; first[1].studentId = 'p1';
+  f.records.delete('schools/s/admissionApplications/accepted1');
+  assert.equal((await f.handlers.submitPublicAdmission(f.submission('third-request-123456'))).submitted, true);
 });
 
 test('blank form branding uses curated public Profile fields and logo bytes only', async () => {

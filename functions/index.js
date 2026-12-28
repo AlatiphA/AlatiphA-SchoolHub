@@ -386,3 +386,8 @@ const admissionsFoundation = require('./admissions-foundation');
 if (admissionsFoundation) Object.assign(exports, admissionsFoundation.register({ onCall, HttpsError, db, admin }));
 const admissionsPublic = require('./admissions-public');
 if (admissionsPublic) Object.assign(exports, admissionsPublic.register({ onCall, HttpsError, db, admin }));
+const admissionsReview = require('./admissions-review');
+if (admissionsReview) Object.assign(exports, admissionsReview.register({
+  onCall, onSchedule: require('firebase-functions/v2/scheduler').onSchedule,
+  HttpsError, db, maintenanceDb: rawDb, admin
+}));
