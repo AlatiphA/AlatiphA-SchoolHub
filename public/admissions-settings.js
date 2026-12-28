@@ -112,13 +112,21 @@
     } catch (error) { if (context === school) reviewSay(error.message || 'Could not download the document.'); }
   }
 
-  async function decide(app, decision) {
+  async function decide(app, decision, feedback) {
     if (!confirm(`${decision === 'accepted' ? 'Award a place to' : 'Decline'} ${app.child?.name || 'this child'}?`)) return;
     const context = school; reviewSay('Saving decision…');
+    feedback.textContent = 'Saving decision…'; feedback.dataset.kind = 'progress';
     try {
       await call('decideAdmission', { applicationId: app.id, expectedRevision: app.revision, decision });
       if (context === school) { await loadReviews(true); reviewSay('Decision saved. Contact the family, then mark it sent.'); }
-    } catch (error) { if (context === school) reviewSay(error.message || 'Could not save the decision.'); }
+    } catch (error) {
+      if (context === school) {
+        const message = String(error?.code || '').includes('resource-exhausted')
+          ? 'This class is at capacity. No place was awarded.'
+          : error.message || 'Could not save the decision.';
+        feedback.textContent = message; feedback.dataset.kind = 'error'; reviewSay(message);
+      }
+    }
   }
 
   async function markSent(app, method) {
@@ -159,8 +167,11 @@
     (app.documents || []).forEach((file, index) => action(body,
       `Download ${file.type || 'document'} (${Math.round((file.size || 0) / 1024)} KB)`, () => downloadDocument(app, index)));
     if (app.status === 'submitted') {
-      action(body, 'Award place', () => decide(app, 'accepted'));
-      action(body, 'Decline', () => decide(app, 'rejected'));
+      const feedback = document.createElement('p'); feedback.className = 'admissions-review-feedback';
+      feedback.setAttribute('role', 'alert');
+      action(body, 'Award place', () => decide(app, 'accepted', feedback));
+      action(body, 'Decline', () => decide(app, 'rejected', feedback));
+      body.append(feedback);
     } else if (['accepted', 'rejected'].includes(app.status) && !app.decisionSentAt) {
       const label = document.createElement('label'); label.textContent = 'How the family was contacted';
       const select = document.createElement('select');

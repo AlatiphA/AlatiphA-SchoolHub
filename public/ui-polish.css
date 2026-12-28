@@ -1579,6 +1579,7 @@
 #app #view-setup #admissionsSetupPanel .admissions-review-card summary{cursor:pointer;color:var(--paper);font-weight:600;overflow-wrap:anywhere}
 #app #view-setup #admissionsSetupPanel .admissions-review-body{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:12px;min-width:0}
 #app #view-setup #admissionsSetupPanel .admissions-review-body p{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+#app #view-setup #admissionsSetupPanel .admissions-review-feedback[data-kind="error"]{color:var(--red);font-weight:600}
 #app #view-setup #admissionsSetupPanel .admissions-review-body label{flex-basis:100%}
 #app #view-setup #admissionsSetupPanel .admissions-review-body select{display:block;margin-top:8px;width:min(100%,320px)}
 @media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
