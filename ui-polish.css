@@ -1561,6 +1561,17 @@
 #app #view-setup>.setup-actions #setupRecoveryPreview{flex-basis:100%}
 #app #view-setup>.setup-actions .hint{flex-basis:100%;margin:0;font-size:13px}
 #app #view-setup>.setup-reference{margin-bottom:18px}
+#app #view-setup #admissionsSetupPanel #admissionsLoadSettings{margin-bottom:14px}
+#app #view-setup #admissionsSetupPanel #admissionsSetupStatus{margin:0 0 18px;line-height:1.55}
+#app #view-setup #admissionsSetupPanel .admissions-group-heading{margin:0 0 16px;color:var(--paper);font-size:15px;line-height:1.4}
+#app #view-setup #admissionsSetupPanel .setup-fields{row-gap:18px}
+#app #view-setup #admissionsSetupPanel .setup-fields>label{margin:0}
+#app #view-setup #admissionsSetupPanel .setup-fields>label>input:not([type="checkbox"]),#app #view-setup #admissionsSetupPanel .setup-fields>label>select,#app #view-setup #admissionsSetupPanel .setup-fields>label>textarea{display:block;margin-top:8px}
+#app #view-setup #admissionsSetupPanel #admissionsSaveSettings{margin:22px 0 26px}
+#app #view-setup #admissionsSetupPanel #admissionsSaveClass{margin:22px 0 14px}
+#app #view-setup #admissionsSetupPanel #admissionsSaveClass+.hint{margin:0 0 20px;line-height:1.55}
+#app #view-setup #admissionsSetupPanel .setup-actions{display:grid;gap:14px;margin:0}
+#app #view-setup #admissionsSetupPanel #admissionsPublicLink{margin:0;line-height:1.55}
 @media(min-width:900px){#view-setup>.setup-intro,#view-setup>.setup-panel,#view-setup>.setup-actions,#view-setup>.setup-reference{grid-column:1/-1}}
 @media(max-width:600px){
   #app #view-setup>.setup-panel{padding:14px}

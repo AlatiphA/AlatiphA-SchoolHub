@@ -347,11 +347,17 @@
     <button id="saveSettings" class="btn-primary">Save Settings</button>
     <p class="hint">The school name only appears on report cards after you tap Save Settings.</p>
     </div>
+    <details class="setup-reference"><summary>View grade scales used on reports</summary>
+    <p class="hint"><strong>SBA Grading:</strong> 80–100=1 · 75–79=2 · 70–74=3 · 65–69=4 · 60–64=5 · 50–59=6 · 45–49=7 · 40–44=8 · 0–39=9. Remarks: 80–100 Highly Proficient · 54–79 Proficient · 46–53 Approaching Proficiency · 40–45 Developing · 0–39 Emerging.</p>
+    <p class="hint"><strong>WAEC Grading (school estimate):</strong> 80–100=1 Highest · 70–79=2 Higher · 65–69=3 High · 60–64=4 High Average · 55–59=5 Average · 50–54=6 Low Average · 45–49=7 Low · 40–44=8 Lower · 0–39=9 Lowest. Official BECE boundaries are not fixed.</p>
+    <p class="hint"><strong>Nursery/KG school scale:</strong> 80–100=A Excellent · 70–79=B Very Good · 60–69=C Good · 50–59=D Pass · 0–49=E Needs Improvement. This numeric scale is a school option, not NaCCA's official KG assessment scale.</p>
+    </details>
     <section class="setup-panel" id="admissionsSetupPanel" hidden aria-labelledby="admissionsSetupTitle">
       <div class="setup-panel-heading"><h3 id="admissionsSetupTitle">Public admissions</h3><p>Configure this school’s application period and accepting classes. The portal stays closed until you enable it.</p></div>
       <button type="button" id="admissionsLoadSettings" class="btn-secondary">Load admissions settings</button>
       <p id="admissionsSetupStatus" class="hint" role="status" aria-live="polite"></p>
       <div id="admissionsSettingsForm" hidden>
+        <h4 class="admissions-group-heading">Application period and privacy</h4>
         <div class="setup-fields">
           <label>Admissions academic year<input id="admissionsYear" type="text" placeholder="2026/2027" maxlength="9"></label>
           <label>Applications open<input id="admissionsOpens" type="date"></label>
@@ -361,6 +367,7 @@
           <label>Privacy notice version<input id="admissionsPrivacyVersion" type="text" maxlength="80" placeholder="e.g. Admissions 2026/2027"></label>
         </div>
         <button type="button" id="admissionsSaveSettings" class="btn-primary">Save admissions settings</button>
+        <h4 class="admissions-group-heading">Classes accepting applications</h4>
         <div class="setup-fields">
           <label>Choose a class to configure<select id="admissionsClass"><option value="">Select class</option></select></label>
           <label>Total class capacity<input id="admissionsCapacity" type="number" min="1" max="1000" step="1"></label>
@@ -375,11 +382,6 @@
         </div>
       </div>
     </section>
-    <details class="setup-reference"><summary>View grade scales used on reports</summary>
-    <p class="hint"><strong>SBA Grading:</strong> 80–100=1 · 75–79=2 · 70–74=3 · 65–69=4 · 60–64=5 · 50–59=6 · 45–49=7 · 40–44=8 · 0–39=9. Remarks: 80–100 Highly Proficient · 54–79 Proficient · 46–53 Approaching Proficiency · 40–45 Developing · 0–39 Emerging.</p>
-    <p class="hint"><strong>WAEC Grading (school estimate):</strong> 80–100=1 Highest · 70–79=2 Higher · 65–69=3 High · 60–64=4 High Average · 55–59=5 Average · 50–54=6 Low Average · 45–49=7 Low · 40–44=8 Lower · 0–39=9 Lowest. Official BECE boundaries are not fixed.</p>
-    <p class="hint"><strong>Nursery/KG school scale:</strong> 80–100=A Excellent · 70–79=B Very Good · 60–69=C Good · 50–59=D Pass · 0–49=E Needs Improvement. This numeric scale is a school option, not NaCCA's official KG assessment scale.</p>
-    </details>
 
     <div class="backup-section">
       <h3 class="subsection-title">Backup &amp; Restore</h3>
@@ -1591,7 +1593,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.275</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.276</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
