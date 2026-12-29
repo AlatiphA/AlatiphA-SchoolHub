@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.283';
+const APP_VERSION = '40.1.284';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -5780,9 +5780,22 @@ function printStudentsDetailsTable() {
 function printStaffDetailsTableOnly() {
   if (!canManageStaffWorkspace()) return;
   const columns = StaffTransfer.columns(STAFF_FIELDS);
-  const search = String(document.getElementById('staffSearch')?.value || '').trim().toLowerCase();
-  const records = DB.get(KEYS.staff,[]).filter(st => !search || columns.some(f=>String(st[f.key]||'').toLowerCase().includes(search)));
-  printDetailsTable('Staff Details', columns, records, (st,key)=>st[key] || '');
+  const search = String(document.getElementById('staffSearch')?.value || '').trim();
+  const query = search.toLowerCase();
+  const records = DB.get(KEYS.staff,[]).filter(st => !query || columns.some(f=>String(st[f.key]||'').toLowerCase().includes(query)));
+  if (!records.length) { alert('No staff match the current search.'); return; }
+  const school = DB.get(KEYS.settings,{}).schoolName || 'School';
+  const weights = {name:15,staffId:9,role:10,bankBranch:11,bankAccount:10,phone:10,email:14};
+  const totalWidth = columns.reduce((sum, column) => sum + (weights[column.key] || 8), 0);
+  const widths = columns.map(column => `<col style="width:${((weights[column.key] || 8) / totalWidth * 100).toFixed(2)}%">`).join('');
+  const headings = columns.map(column => `<th scope="col">${escapeHtml(column.label)}</th>`).join('');
+  const rows = records.map(st => `<tr>${columns.map((column, index) => {
+    const value = escapeHtml(String(st[column.key] || '—'));
+    return index === 0 ? `<th scope="row">${value}</th>` : `<td>${value}</td>`;
+  }).join('')}</tr>`).join('');
+  const body = `<div class="staff-print-document"><div class="broadsheet-heading"><span class="broadsheet-eyebrow">${escapeHtml(school)}</span><h4>Staff details</h4><p>${escapeHtml(new Date().toLocaleDateString())}</p>${search ? `<p>Search: ${escapeHtml(search)}</p>` : ''}</div><div class="broadsheet-summary"><span><strong>${records.length}</strong> staff members</span><span>All matching rows, including those beyond the screen display limit</span></div><table class="staff-print-table"><colgroup>${widths}</colgroup><thead><tr>${headings}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  const css = '@page{size:A3 landscape;margin:8mm}html,body{margin:0;padding:0}body{font:8pt Arial,sans-serif;color:#111}.broadsheet-heading{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-eyebrow{font-weight:700;text-transform:uppercase;letter-spacing:.04em}.broadsheet-heading h4{font-size:15pt;margin:1mm 0}.broadsheet-heading p{margin:1mm 0}.broadsheet-summary{text-align:center;break-after:avoid;margin:0 0 3mm}.broadsheet-summary span{display:inline-block;margin:0 3mm}.staff-print-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:6.5pt}.staff-print-table th,.staff-print-table td{border:1px solid #999;padding:1.5mm 1mm;text-align:center;vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;white-space:normal;line-height:1.2}.staff-print-table thead th{background:#e9eee7;font-weight:700;text-align:center}.staff-print-table tbody th{text-align:left;font-weight:600}.staff-print-table tbody tr:nth-child(even){background:#f7f8f4}.staff-print-table thead{display:table-header-group}.staff-print-table tr{break-inside:avoid;page-break-inside:avoid}';
+  printTableDocument('Staff details', body, css);
 }
 
 /* Keep the student table synchronized whenever the normal student renderer runs. */
@@ -6357,7 +6370,10 @@ function exportStaffWorkbook(templateOnly = false) {
     return;
   }
   const fields = StaffTransfer.columns(STAFF_FIELDS);
-  const staff = templateOnly ? [] : DB.get(KEYS.staff, []);
+  const search = String(document.getElementById('staffSearch')?.value || '').trim().toLowerCase();
+  const staff = templateOnly ? [] : DB.get(KEYS.staff, []).filter(st =>
+    !search || fields.some(f => String(st[f.key] || '').toLowerCase().includes(search)));
+  if (!templateOnly && !staff.length) { alert('No staff match the current search.'); return; }
   const rows = [fields.map(f => f.label), ...staff.map(st => fields.map(f => String(st[f.key] || '')))];
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   // Export identifiers, bank accounts and phone numbers as text, including leading zeros.
@@ -6365,7 +6381,8 @@ function exportStaffWorkbook(templateOnly = false) {
   sheet['!cols'] = fields.map(f => ({ wch: Math.max(18, Math.min(34, f.label.length + 6)) }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, 'Staff');
-  const instructions = [
+  if (templateOnly) {
+    const instructions = [
     ['Staff import instructions'],
     ['Full name and Staff ID are required for every row. Keep Staff IDs unique and formatted as text.'],
     ['Existing Staff IDs update their matching records. New Staff IDs add new records.'],
@@ -6375,8 +6392,9 @@ function exportStaffWorkbook(templateOnly = false) {
     ['Use the Staff sheet. Preview the import in SchoolHub before saving.'],
     ...fields.filter(f => f.options).map(f => [f.label, f.options.map(o => o[0]).join(', ')])
   ];
-  const help = XLSX.utils.aoa_to_sheet(instructions); help['!cols'] = [{ wch: 105 }, { wch: 100 }];
-  XLSX.utils.book_append_sheet(book, help, 'Instructions');
+    const help = XLSX.utils.aoa_to_sheet(instructions); help['!cols'] = [{ wch: 105 }, { wch: 100 }];
+    XLSX.utils.book_append_sheet(book, help, 'Instructions');
+  }
   XLSX.writeFile(book, templateOnly ? 'SchoolHub_staff_template.xlsx' : 'SchoolHub_staff_' + new Date().toISOString().slice(0, 10) + '.xlsx');
 }
 

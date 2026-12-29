@@ -57,9 +57,7 @@
   #app .staff-data-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:22px 0 10px;}
   #app .staff-data-toolbar>label{flex:1 1 100%;min-width:0;margin:0;}
   #app #staffSearch{width:100%;max-width:none;box-sizing:border-box;}
-  #app .staff-data-toolbar>.staff-data-actions{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;margin-inline:auto;}
   #app #staffImportFile[hidden]{display:none!important;}
-  #app .staff-data-toolbar>.staff-data-actions button{width:190px;max-width:100%;text-align:center;}
   #app .staff-data-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
   #app .staff-data-actions button{min-height:44px;}
   #app .staff-table-scroll{max-width:100%;overflow:auto;max-height:65vh;}
@@ -70,7 +68,6 @@
   #app .staff-details-table td:first-child{text-align:left;}
   #app .staff-name-text{display:block;width:176px;white-space:normal;overflow-wrap:anywhere;}
   @media(max-width:600px){
-    #app .staff-data-toolbar>.staff-data-actions{flex-direction:column;}
     #app .staff-details-table :is(th,td):first-child{width:120px;min-width:120px;max-width:120px;box-sizing:border-box;padding-inline:8px;}
     #app .staff-name-text{width:104px;}
   }
@@ -843,11 +840,11 @@
 #app .student-search-count{grid-column:1/-1;margin:4px 0 12px;}
 #app .student-details-pagination-status{margin:14px 0 8px;}
 #app #studentDetailsTableMoreBtn{min-height:44px;margin-bottom:12px;}
-#app .student-table-export{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule);}
-#app .student-table-export>.hint{margin:0 0 12px;}
-#app .student-table-export-actions{display:flex;flex-wrap:wrap;gap:10px;}
-#app .student-table-export-actions>button{min-height:44px;width:auto;max-width:100%;}
-@media(max-width:600px){#app .student-table-export-actions{display:grid;grid-template-columns:minmax(0,1fr);}#app .student-table-export-actions>button{width:100%;}}
+#app :is(.student-table-export,.staff-table-export){margin-top:18px;padding-top:16px;border-top:1px solid var(--rule);}
+#app :is(.student-table-export,.staff-table-export)>.hint{margin:0 0 12px;}
+#app :is(.student-table-export-actions,.staff-table-export-actions){display:flex;flex-wrap:wrap;gap:10px;}
+#app :is(.student-table-export-actions,.staff-table-export-actions)>button{min-height:44px;width:auto;max-width:100%;}
+@media(max-width:600px){#app :is(.student-table-export-actions,.staff-table-export-actions){display:grid;grid-template-columns:minmax(0,1fr);}#app :is(.student-table-export-actions,.staff-table-export-actions)>button{width:100%;}}
 @media(max-width:600px){#app #view-students .student-onboarding-panel{padding:14px;}#app .student-onboarding-actions{flex-direction:column;align-items:stretch;}#app .student-onboarding-actions>button{width:100%;}#app #view-students .student-add-toolbar .hint{max-width:none;}#app .student-import-review-actions{flex-direction:column;align-items:stretch;}#app .student-import-review-actions button{width:100%;}}
 
 /* Class enrolment summary keeps a full reading width on small screens. */
