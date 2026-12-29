@@ -37,7 +37,7 @@
   window.addEventListener('appinstalled', () => { if (installButton) installButton.hidden = true; });
 
   const groups = [
-    ['Main navigation', ['home', 'students', 'admissions', 'attendance', 'grades', 'remarks', 'reports']],
+    ['Main navigation', ['home', 'admissions', 'students', 'attendance', 'grades', 'remarks', 'reports']],
     ['School management', ['staff', 'manage-teachers', 'classes', 'subjects', 'setup']],
     ['School operations', ['fees', 'operations', 'school-calendar', 'communications', 'parent-portal', 'school-chat', 'activity', 'history']],
     ['Administration and support', ['supervision', 'billing', 'outgoing-mail', 'app-settings', 'help-about']]

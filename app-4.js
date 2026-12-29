@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.281';
+const APP_VERSION = '40.1.282';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1548,7 +1548,7 @@ function renderQuickAccessList() {
     wrap.innerHTML = '<div class="empty">Loading your school workspace…</div>';
     return;
   }
-  const homeOrder=['setup','admissions','manage-teachers','staff','classes','subjects','students','attendance','grades','remarks','reports','communications','parent-portal','fees','operations','supervision','school-calendar','activity','history'];
+  const homeOrder=['setup','staff','manage-teachers','classes','subjects','admissions','students','attendance','grades','remarks','reports','communications','parent-portal','fees','operations','supervision','school-calendar','activity','history'];
   const pinScope = [currentSchoolId || 'local', currentUid || currentUserData?.email || currentRole || 'guest'].join(':');
   const pinKey = `schoolhub_home_pins_v1:${pinScope}`;
   let pinned = [];
