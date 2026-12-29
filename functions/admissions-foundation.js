@@ -78,6 +78,10 @@ function register({ onCall, HttpsError, db, admin }) {
       if (Number(previous.revision || 0) !== input.expectedRevision) {
         fail('aborted', 'Admissions settings changed on another device. Reload before saving.');
       }
+      if (prior.exists && String(previous.privacyNotice || '').trim() !== privacyNotice.trim()
+        && String(previous.privacyVersion || '').trim() === privacyVersion.trim()) {
+        fail('failed-precondition', 'Change the admissions privacy notice version when changing its text.');
+      }
       const code = previous.publicCode || crypto.randomBytes(16).toString('hex').toUpperCase();
       const revision = input.expectedRevision + 1;
       const next = { schemaVersion: 1, publicCode: code, publicEnabled: false,

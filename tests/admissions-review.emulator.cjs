@@ -72,6 +72,23 @@ test('Head Teacher decisions enforce capacity and rejected files expire after no
     await school.collection('admissionRequests').doc('request').set({ appId: rejectedId });
     await school.collection('admissionReferences').doc('SH-' + rejectedId).set({ appId: rejectedId });
     await school.collection('admissionRateLimits').doc('expired').set({ expireAt: admin.firestore.Timestamp.fromDate(new Date('2027-01-29T00:00:00Z')) });
+    const old = admin.firestore.Timestamp.fromDate(new Date('2026-12-20T12:00:00Z'));
+    const recent = admin.firestore.Timestamp.fromDate(new Date('2026-12-31T10:00:00Z'));
+    for (const [id, lastAttemptAt] of [['stale-pending', old], ['recent-retry', recent]]) {
+      await school.collection('admissionApplications').doc(id).set({ status: 'submission_pending',
+        reference: 'SH-' + id, createdAt: old, lastAttemptAt, child: { name: 'Synthetic Child' } });
+      await school.collection('admissionRequests').doc(id).set({ appId: id, state: 'pending' });
+      await school.collection('admissionReferences').doc('SH-' + id).set({ appId: id });
+      await admin.storage(app).bucket().file(`schools/review-test/admission-documents/${id}/partial.pdf`)
+        .save(bytes, { metadata: { contentType: 'application/pdf' } });
+    }
+    await h.purgeExpiredAdmissions();
+    assert.equal((await school.collection('admissionApplications').doc('stale-pending').get()).exists, false);
+    assert.equal((await school.collection('admissionRequests').doc('stale-pending').get()).exists, false);
+    assert.equal((await school.collection('admissionReferences').doc('SH-stale-pending').get()).exists, false);
+    assert.equal((await admin.storage(app).bucket().getFiles({
+      prefix: 'schools/review-test/admission-documents/stale-pending/' }))[0].length, 0);
+    assert.equal((await school.collection('admissionApplications').doc('recent-retry').get()).exists, true);
     await h.markAdmissionDecisionSent(req('head-review', { applicationId: rejectedId,
       contactMethod: 'phone', expectedRevision: 1 }));
     const rejected = (await school.collection('admissionApplications').doc(rejectedId).get()).data();

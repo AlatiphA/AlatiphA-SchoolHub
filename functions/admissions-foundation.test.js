@@ -86,6 +86,18 @@ test('portal activation and stale or malformed settings are rejected without wri
   assert.equal([...f.records.keys()].filter(key => key.startsWith('schools/s/admissionAudit/')).length, 1);
 });
 
+test('changing the admissions notice requires a new version for recorded declarations', async () => {
+  const f = fixture();
+  await f.handlers.saveAdmissionFoundation(f.settings());
+  const prior = f.records.get('schools/s/admissionConfig/main');
+  const changed = f.settings(1);
+  changed.data.privacyNotice = 'A different notice for families.';
+  await assert.rejects(f.handlers.saveAdmissionFoundation(changed), error => error.code === 'failed-precondition');
+  assert.equal(f.records.get('schools/s/admissionConfig/main').revision, prior.revision);
+  changed.data.privacyVersion = 'Admissions 2026 revision 2';
+  assert.equal((await f.handlers.saveAdmissionFoundation(changed)).revision, 2);
+});
+
 test('class configuration uses an existing school class, explicit capacity and optimistic revision', async () => {
   const f = fixture(), input = { classId: 'c1', expectedRevision: 0, capacity: 40, warningAt: 35, accepting: true };
   await assert.rejects(f.handlers.saveAdmissionClassConfig(f.req('head', input)), e => e.code === 'failed-precondition');

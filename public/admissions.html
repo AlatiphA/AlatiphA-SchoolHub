@@ -16,7 +16,7 @@
     <p id="pageStatus" role="status" aria-live="polite">Checking the school’s admission period…</p>
     <section id="admissionFormDownloads" class="card" hidden aria-labelledby="admissionFormDownloadsTitle">
       <h2 id="admissionFormDownloadsTitle">Download a blank application form</h2>
-      <p class="hint">Choose a PDF you can fill in a compatible PDF viewer, or a clear form to print and complete by hand. Downloading a form does not submit an application or reserve a place.</p>
+      <p class="hint">Choose a PDF you can fill in a compatible PDF viewer, or a clear form to print and complete by hand. The school admissions privacy notice is included in either PDF. Downloading a form does not submit an application or reserve a place.</p>
       <div class="download-actions"><button id="downloadFillableForm" type="button">Download fillable PDF</button><button id="downloadPrintableForm" type="button">Download printable PDF</button></div>
       <p id="pdfStatus" class="hint" role="status" aria-live="polite"></p>
       <p class="hint">PDF form support varies by phone and viewer. If fields do not save after you fill them, use the printable form. Open the downloaded PDF in a PDF viewer to print it. Return the saved PDF through the school’s approved email or WhatsApp contact, or hand in the printed form at the school office.</p>
@@ -50,6 +50,7 @@
       </section>
       <section class="card"><h2>5. Review and submit</h2>
         <details><summary>Read the school admissions privacy notice</summary><p id="schoolPrivacyNotice"></p></details>
+        <p class="hint">If an online submission is interrupted, SchoolHub schedules its unfinished record and partial uploads for deletion once it is at least seven days old and has not been retried in the previous day. The school manages copies sent by email, WhatsApp or on paper separately.</p>
         <label class="declaration"><input id="declaration" type="checkbox" required><span>I am the parent or authorised guardian. The details are accurate, and I have read the school admissions privacy notice.</span></label>
         <p class="hint">Submitting sends this application to the school for review. It does not enrol the child or reserve a place. A connection is required; SchoolHub will not queue the form offline.</p>
         <button id="submitApplication" type="submit">Submit application</button>

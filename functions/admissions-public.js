@@ -112,6 +112,7 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
     const result = { available: true, schoolName: clean(profile.schoolName, 200),
       address: clean(profile.address, 400), phone: clean(profile.phone, 80),
       email: clean(profile.email, 254), privacyVersion: clean(found.settings.privacyVersion, 80),
+      privacyNotice: String(found.settings.privacyNotice || '').slice(0, 4000),
       logoDataUrl: '', logoAvailable: false };
     const path = clean(profile.logoStoragePath, 500);
     if (path === `schools/${found.schoolId}/logos/school-logo`) {
@@ -223,6 +224,12 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
       if (receipt.exists) {
         const saved = receipt.data();
         if (saved.fingerprint !== fingerprint) fail('already-exists', 'This submission request was already used. Start a new application.');
+        const existingRef = school.collection('admissionApplications').doc(saved.appId);
+        const existing = await tx.get(existingRef);
+        if (!existing.exists || existing.data()?.purgeState === 'deleting') {
+          fail('failed-precondition', 'This unfinished submission expired. Reopen the school admissions link and start again.');
+        }
+        if (saved.state === 'pending') tx.update(existingRef, { lastAttemptAt: stamp() });
         return { appId: saved.appId, reference: saved.reference, submitted: saved.state === 'submitted' };
       }
       const [config, classConfig, restriction, ...counters] = await Promise.all([
@@ -252,7 +259,7 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
       tx.create(appRef, { schemaVersion: 1, reference, academicYear: settings.academicYear,
         classId: selected.classId, child: application.child, guardian: application.guardian,
         source: 'online', status: 'submission_pending', documents: [],
-        privacyVersion: settings.privacyVersion, declarationAt: stamp(), createdAt: stamp() });
+        privacyVersion: settings.privacyVersion, declarationAt: stamp(), createdAt: stamp(), lastAttemptAt: stamp() });
       tx.create(school.collection('admissionReferences').doc(reference), { appId, createdAt: stamp() });
       tx.create(receiptRef, { appId, reference, fingerprint, state: 'pending', createdAt: stamp() });
       buckets.forEach((bucket, index) => tx.set(school.collection('admissionRateLimits').doc(bucket.id), {
@@ -276,7 +283,7 @@ function register({ onCall, HttpsError, db, admin, now = () => Date.now() }) {
       if (!receipt.exists || receipt.data().fingerprint !== fingerprint || !app.exists
         || app.data().reference !== initial.reference) fail('data-loss', 'The application needs staff review. Contact the school.');
       if (receipt.data().state === 'submitted') return { submitted: true, reference: initial.reference };
-      if (receipt.data().state !== 'pending' || app.data().status !== 'submission_pending') {
+      if (receipt.data().state !== 'pending' || app.data().status !== 'submission_pending' || app.data().purgeState) {
         fail('data-loss', 'The application needs staff review. Contact the school.');
       }
       tx.update(school.collection('admissionApplications').doc(initial.appId), {

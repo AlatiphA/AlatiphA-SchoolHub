@@ -125,6 +125,7 @@ test('blank form branding uses curated public Profile fields and logo bytes only
   const result = await f.handlers.getAdmissionFormBranding(f.req({ code }));
   assert.equal(result.schoolName, 'Synthetic School');
   assert.equal(result.address, 'School Road');
+  assert.equal(result.privacyNotice, 'School admissions privacy notice.');
   assert.equal(result.logoDataUrl, 'data:image/png;base64,' + logo.toString('base64'));
   assert(!JSON.stringify(result).includes(profile.logoStoragePath));
   assert(!JSON.stringify(result).includes(profile.privateNote));
@@ -209,6 +210,17 @@ test('a failed upload remains pending and an identical retry completes it once',
   assert.equal(result.submitted, true);
   assert.equal(f.records.get(pending[0][0]).status, 'submitted');
   assert.equal(f.uploads.size, 1);
+});
+
+test('an expired pending application cannot be revived by retry', async () => {
+  const f = fixture(), request = f.submission();
+  request.data.documents = [{ role: 'birth_certificate', contentType: 'application/pdf',
+    data: Buffer.from('%PDF-1.4\nSynthetic PDF').toString('base64') }];
+  f.failNextUpload();
+  await assert.rejects(f.handlers.submitPublicAdmission(request), /temporary upload failure/);
+  const [path, pending] = [...f.records].find(([key]) => /^schools\/s\/admissionApplications\/[^/]+$/.test(key));
+  f.records.set(path, { ...pending, purgeState: 'deleting' });
+  await assert.rejects(f.handlers.submitPublicAdmission(request), error => error.code === 'failed-precondition');
 });
 
 test('rate limits reject excess submissions without additional applications', async () => {

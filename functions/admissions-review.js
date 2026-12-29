@@ -198,11 +198,18 @@ function register({ onCall, onSchedule, HttpsError, db, maintenanceDb = db, admi
     });
   });
 
-  async function purgeApplication(schoolId, doc, cutoff) {
+  async function purgeApplication(schoolId, doc, cutoff, pending = false) {
     const school = maintenanceDb.collection('schools').doc(schoolId), ref = school.collection('admissionApplications').doc(doc.id);
     const approved = await maintenanceDb.runTransaction(async tx => {
       const snap = await tx.get(ref), app = snap.data() || {};
-      if (!snap.exists || app.status !== 'rejected' || !app.decisionSentAt
+      if (!snap.exists) return null;
+      if (pending) {
+        const sevenDaysAgo = cutoff.getTime() - 7 * 24 * 60 * 60 * 1000;
+        const quietForDay = cutoff.getTime() - 24 * 60 * 60 * 1000;
+        if (app.status !== 'submission_pending' || !app.createdAt?.toDate
+          || app.createdAt.toDate().getTime() > sevenDaysAgo
+          || (app.lastAttemptAt?.toDate?.() || app.createdAt.toDate()).getTime() > quietForDay) return null;
+      } else if (app.status !== 'rejected' || !app.decisionSentAt
         || !app.deleteAfter?.toDate || app.deleteAfter.toDate() > cutoff) return null;
       if (app.purgeState !== 'deleting') tx.update(ref, { purgeState: 'deleting', purgeStartedAt: stamp() });
       return { reference: app.reference };
@@ -222,7 +229,7 @@ function register({ onCall, onSchedule, HttpsError, db, maintenanceDb = db, admi
 
   const purgeExpiredAdmissions = onSchedule ? onSchedule({ schedule: 'every day 02:00', timeZone: 'Etc/UTC',
     region: 'us-central1', timeoutSeconds: 540, memory: '512MiB' }, async () => {
-    const cutoff = now(); let removed = 0, expiredCounters = 0;
+    const cutoff = now(); let removed = 0, abandoned = 0, expiredCounters = 0;
     const schools = await maintenanceDb.collection('schools').get();
     for (const school of schools.docs) {
       let cursor = null;
@@ -240,6 +247,18 @@ function register({ onCall, onSchedule, HttpsError, db, maintenanceDb = db, admi
       }
       cursor = null;
       for (let page = 0; page < 20; page++) {
+        let query = school.ref.collection('admissionApplications').where('status', '==', 'submission_pending').limit(100);
+        if (cursor) query = query.startAfter(cursor);
+        const pending = await query.get();
+        for (const doc of pending.docs) {
+          try { if (await purgeApplication(school.id, doc, cutoff, true)) abandoned++; }
+          catch (error) { console.error('Abandoned admission cleanup failed', { schoolId: school.id, applicationId: doc.id, error }); }
+        }
+        if (pending.size < 100) break;
+        cursor = pending.docs.at(-1);
+      }
+      cursor = null;
+      for (let page = 0; page < 20; page++) {
         let query = school.ref.collection('admissionRateLimits').where('expireAt', '<=', timestamp(cutoff))
           .orderBy('expireAt').limit(100);
         if (cursor) query = query.startAfter(cursor);
@@ -249,7 +268,7 @@ function register({ onCall, onSchedule, HttpsError, db, maintenanceDb = db, admi
         cursor = due.docs.at(-1);
       }
     }
-    console.info('Admissions retention cleanup completed', { removed, expiredCounters });
+    console.info('Admissions retention cleanup completed', { removed, abandoned, expiredCounters });
   }) : undefined;
 
   return { listAdmissionReviews, getAdmissionDocument, decideAdmission, markAdmissionDecisionSent, linkAdmissionStudent,

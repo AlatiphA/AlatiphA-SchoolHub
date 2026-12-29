@@ -90,7 +90,7 @@
   </div>
   <footer class="auth-footer" aria-label="SchoolHub information">
     <div class="auth-footer-brand"><strong>AlatiphA SchoolHub</strong><p>More time for teaching. One place for your school.</p></div>
-    <nav aria-label="Help and policies"><button type="button" class="auth-footer-link" data-inline-doc="faq">Help &amp; FAQ</button><button type="button" class="auth-footer-link" data-inline-doc="privacy">Privacy</button><button type="button" class="auth-footer-link" data-inline-doc="terms">Terms of Use</button><a class="auth-footer-link" href="parent.html">Parent Portal</a></nav>
+    <nav aria-label="Help and policies"><button type="button" class="auth-footer-link" data-inline-doc="faq">Help &amp; FAQ</button><button type="button" class="auth-footer-link" data-inline-doc="privacy">Privacy</button><button type="button" class="auth-footer-link" data-inline-doc="terms">Terms of Use</button><a class="auth-footer-link" href="refund.html">Refunds</a><a class="auth-footer-link" href="parent.html">Parent Portal</a></nav>
     <section class="auth-footer-support" aria-label="Support"><strong>Support</strong><a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a><a href="tel:0243443688">0243443688</a></section>
     <span class="footer-credit">Developed by Abdul-Latif Ahmed<br>© All Rights Reserved · AlatiphA Multimedia</span>
   </footer>
@@ -916,7 +916,8 @@
 <button type="button" id="profileInstallBtn" class="tool-link">Install SchoolHub</button>
 <button type="button" id="profileAboutBtn" class="tool-link">About</button>
 <button type="button" class="tool-link" data-inline-doc="privacy">Privacy</button>
-<button type="button" class="tool-link" data-inline-doc="terms">Terms of Use</button></div></section>
+<button type="button" class="tool-link" data-inline-doc="terms">Terms of Use</button>
+<a href="refund.html" class="tool-link">Refund Policy</a></div></section>
   <section id="view-supervision" class="view hidden"><h2>Supervision and Observation</h2><div id="supervisionWrap"></div></section>
   <section id="view-school-calendar" class="view hidden"><h2>School Calendar</h2><p class="hint">Review term dates, school days and key dates. Select a school day to open its attendance register.</p><div id="schoolCalendarTabWrap"></div></section>
   <section id="view-operations" class="view hidden"><h2>Stores, Assets &amp; Liabilities</h2><div id="operationsWrap"></div></section>
@@ -1497,9 +1498,8 @@
     </div>
 </template>
 
-<template id="inlineDocTemplatePrivacy">
-<p class="effective">Effective: 3 December 2026</p>
-<p class="notice">This notice explains how AlatiphA SchoolHub handles information used to run a school workspace. Schools and authorized users are responsible for entering information they are permitted to manage.</p>
+<template id="inlineDocTemplatePrivacy"><p class="effective">Effective: 29 December 2026</p>
+<p class="notice">This notice explains how AlatiphA SchoolHub handles information used to run a school workspace. SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia. Schools and authorized users are responsible for entering information they are permitted to manage.</p>
 
 <h2>1. Information SchoolHub can handle</h2>
 <ul>
@@ -1510,6 +1510,10 @@
 <li><strong>Images/files:</strong> school logo, student photos and staff signatures where uploaded.</li>
 <li><strong>Operational records:</strong> activity/audit records, teacher assignments, synchronization state, backup/rollover metadata and report-related information.</li>
 <li><strong>Parent chat:</strong> text messages, sender identity and time for conversations about a learner linked to a verified parent account.</li>
+<li><strong>SchoolHub Support chat:</strong> text messages, account email, school association, sender identity and time so the developer can answer app support questions. Do not send passwords or sensitive pupil details.</li>
+<li><strong>Public admissions:</strong> a child’s application, guardian contact details, optional support needs and uploaded documents, the privacy notice version accepted, submission and decision history, and the contact method recorded when a decision is sent.</li>
+<li><strong>Push notifications if enabled on a device:</strong> device registration token, selected notification preferences and delivery state.</li>
+<li><strong>Abuse prevention:</strong> limited submission metadata and short-lived rate-limit records used to protect the public admissions form.</li>
 <li><strong>Billing information when enabled:</strong> school credit balance, payment references/status and transaction records. Card/payment credentials are handled by the payment provider rather than stored as ordinary SchoolHub record fields.</li>
 </ul>
 
@@ -1517,11 +1521,15 @@
 <p>Signed-in school workspaces use Firebase services such as Authentication, Firestore, Storage and, where required, Cloud Functions. Images such as student photos and staff signatures are stored as files in Firebase Storage with lightweight references in Firestore.</p>
 <p>SchoolHub also stores information on the device for offline use and app preferences. This can include cached school data, a verified-session marker, pending synchronization entries, theme preference, PIN-lock data, guest-trial state and recovery snapshots.</p>
 
+<h2>Device storage and cookies</h2>
+<p>SchoolHub uses browser storage, including local storage, IndexedDB and service-worker caches, for sign-in, offline records and pending edits, security preferences and installation. Firebase authentication may use necessary browser storage. SchoolHub does not currently add advertising cookies or third-party visitor analytics. If optional tracking is introduced, this notice and any required choices will be updated before it is used. Clearing site data can remove unsynced records; export a backup and confirm synchronization first.</p>
+
 <h2>3. Guest trial</h2>
 <p>The 7-day guest trial does not create a shared cloud school. Guest records are stored on the current device. Clearing browser/app storage, uninstalling without preserving data, or losing the device can remove those records. Use the JSON backup feature before doing so.</p>
 
 <h2>4. Why information is used</h2>
 <p>SchoolHub uses the information above to provide school administration functions, control role/class access, generate reports, support attendance and grading, synchronize authorized devices, restore/recover data, maintain year/term history, provide offline-first access, diagnose synchronization problems, and support billing if that feature is active.</p>
+<p>Each school decides what pupil and staff information to collect, who may access it, and how long to keep it. SchoolHub operates the service for those school records. Abdul-Latif Ahmed decides how SchoolHub account, billing, abuse-prevention and service-support records are used. Schools should provide their own notices to staff, pupils and guardians.</p>
 
 <h2>5. Role-based access</h2>
 <p>Head Teachers manage the school workspace and teacher approvals/assignments. Approved Teachers are restricted to the classes/subjects assigned to them. Parent chat is available to the linked parent, the Head Teacher and teachers assigned to the learner’s current class. Removing a learner link stops that parent’s access to the conversation. SchoolHub's role controls are designed to reduce unnecessary access, but each school remains responsible for assigning access appropriately.</p>
@@ -1536,7 +1544,8 @@
 <p>SchoolHub may rely on Google/Firebase for authentication and cloud services. SchoolHub currently uses manual MoMo verification for new school-service purchases. Submitted transaction IDs, selected packages, approval or rejection details and school entitlements are stored for payment review and audit. Do not submit a MoMo PIN or verification code. Historical Paystack payment records remain available. Those providers process information under their own terms and privacy practices.</p>
 
 <h2>9. Data retention and deletion</h2>
-<p>Cloud records generally remain until they are changed or deleted by an authorized school user or the service is otherwise removed. Local data remains until SchoolHub/browser storage is cleared, replaced by authorized restore/sync actions, or removed by the user/device. Downloaded backups remain wherever the user stores them.</p>
+<p>Cloud school records generally remain until changed or deleted by an authorized school user or the service is removed, subject to the school’s own retention policy. Local data remains until SchoolHub/browser storage is cleared, replaced by authorized restore/sync actions, or removed by the user/device. Downloaded backups remain wherever their holder stores them.</p>
+<p>For online admissions, an unfinished submission and any partial uploads are scheduled for deletion once at least seven days old and not retried in the previous day. An unsuccessful application and its uploaded documents are scheduled for deletion one calendar month after the school records that its decision was sent to the family. The daily cleanup may run later than the scheduled date if a service error occurs. Accepted applications are retained under the school’s pupil-record policy. Schools must separately remove paper forms and copies received or sent through email, WhatsApp or other channels.</p>
 
 <h2>10. Student and staff privacy responsibilities</h2>
 <p>Schools should enter only information they are authorized to collect and use, limit access to staff who need it, protect exported files, and follow applicable education and data-protection requirements. SchoolHub is an administrative tool and does not replace the school's own legal/privacy obligations.</p>
@@ -1544,18 +1553,18 @@
 <h2>11. Security</h2>
 <p>SchoolHub uses account authentication, role-based controls, Firestore/Storage rules, local PIN-lock options and fail-closed handling for selected sensitive operations. No online or local system can guarantee absolute security, so strong passwords, trusted devices and secure backup handling remain important.</p>
 
+<p>Schools should request only details needed for their purpose, review access to staff and pupil data, and obtain appropriate authority for child images and optional support details. Google/Firebase and any payment provider may process information outside the school’s country under their service terms.</p>
+
 <h2>12. Your choices</h2>
-<p>Authorized users can review and update many records within SchoolHub. A Head Teacher can manage teacher access. Users can sign out, export backups, and clear local application/browser data when appropriate. Requests concerning school-held records should normally be directed to the school that entered them.</p>
+<p>Authorized users can review and update many records within SchoolHub. A Head Teacher can manage teacher access. Users can sign out and export backups. Requests to access, correct or delete school-held records should normally be directed to the school that entered them. For account, billing or SchoolHub service records, use the contact below. Clear local application/browser data only after confirming that pending edits have synchronized or been backed up.</p>
 
 <h2>13. Contact</h2>
-<p>For SchoolHub privacy or support questions, contact AlatiphA Multimedia at <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a> or <a href="tel:0243443688">0243443688</a>.</p>
+<p>For SchoolHub privacy or support questions, contact Abdul-Latif Ahmed, trading as AlatiphA Multimedia at <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a>, <a href="tel:0243443688">0243443688</a>, or by post at P. O. Box 28, Tamale, Ghana.</p>
 
-<p class="muted">This notice may be updated when SchoolHub features, storage practices or service providers change. The effective date above identifies this version.</p>
-</template>
+<p class="muted">This notice may be updated when SchoolHub features, storage practices or service providers change. The effective date above identifies this version.</p></template>
 
-<template id="inlineDocTemplateTerms">
-<p class="effective">Effective: 22 September 2026</p>
-<p class="notice">By using AlatiphA SchoolHub, you agree to use the service only for lawful school administration and only with information and access you are authorized to manage.</p>
+<template id="inlineDocTemplateTerms"><p class="effective">Effective: 29 December 2026</p>
+<p class="notice">AlatiphA SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia. By using it, you agree to use the service only for lawful school administration and only with information and access you are authorized to manage.</p>
 
 <h2>1. The service</h2>
 <p>SchoolHub provides tools for school setup, staff/classes/subjects/students, attendance, grades, remarks, report generation, backups, recovery, offline-first synchronization, teacher assignments, term history and academic-year rollover. Features may change as the application is improved.</p>
@@ -1578,8 +1587,12 @@
 <h2>7. Reports and educational decisions</h2>
 <p>SchoolHub calculates and formats information from the data entered by authorized users. Schools should review grades, remarks, attendance summaries and generated reports before relying on or distributing them. SchoolHub does not replace professional or administrative review.</p>
 
-<h2>8. Billing and payments</h2>
-<p>Billing/credit features may be enabled, suspended or placed in test mode depending on the current SchoolHub release. When billing is suspended, the app will state that no payment or credit is required. When a real checkout is enabled, the amount and payment flow should be shown before payment. New purchases use manual MoMo payment and owner verification. Submitting a transaction ID does not activate access. A rejected request includes a reason; contact the SchoolHub owner about payment discrepancies. Existing Paystack records are retained.</p>
+<h2 id="billingAndRefunds">8. Billing and payments</h2>
+<p>Billing/credit features may be enabled, suspended or placed in test mode depending on the current SchoolHub release. When billing is suspended, the app will state that no payment or credit is required. When a real checkout is enabled, the amount and payment flow should be shown before payment. Paid SchoolHub service is currently offered in Ghana. New purchases use manual MoMo payment and owner verification. Submitting a transaction ID does not activate access. A rejected request includes a reason; contact the SchoolHub owner about payment discrepancies. Existing Paystack records are retained.</p>
+
+<p>For SchoolHub service purchases, payments received for a rejected or failed activation, duplicate payments and incorrect charges are refundable after transaction verification; any overpaid difference is refundable. An activated but unused purchase is reviewed individually. School fees charged by a school are handled by that school. Contact the SchoolHub operator at <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a> with the school name, amount, date and transaction ID. Do not send a MoMo PIN or verification code. Statutory rights remain available.</p>
+
+<p>Read the <a href="refund.html">SchoolHub Refund Policy</a> before paying for a service package.</p>
 
 <h2>9. Acceptable use</h2>
 <p>You must not misuse SchoolHub, bypass access controls, interfere with synchronization/security, upload unlawful content, impersonate another user, use another school's join code without authorization, or attempt to access data that does not belong to your authorized school workspace.</p>
@@ -1591,7 +1604,7 @@
 <p>The service is provided on an as-available basis. Updates may change screens, workflows, limits or features. Reasonable steps are taken to protect existing data during updates, but users should maintain their own backups for important school records.</p>
 
 <h2>12. Limitation and user responsibility</h2>
-<p>To the extent permitted by applicable law, AlatiphA Multimedia is not responsible for loss caused by unauthorized account/device access, deletion by an authorized user, failure to keep backups, third-party service outages, unsupported browser/device changes, or data entered incorrectly. Nothing in these terms excludes rights that cannot lawfully be excluded.</p>
+<p>To the extent permitted by applicable law, Abdul-Latif Ahmed, trading as AlatiphA Multimedia is not responsible for loss caused by unauthorized account/device access, deletion by an authorized user, failure to keep backups, third-party service outages, unsupported browser/device changes, or data entered incorrectly. Nothing in these terms excludes rights that cannot lawfully be excluded.</p>
 
 <h2>13. Ending use</h2>
 <p>You may stop using SchoolHub at any time. Before clearing local data or abandoning a workspace, export any backup you are authorized to retain. School access may also be restricted when an account is disabled, removed from a school, or otherwise no longer authorized.</p>
@@ -1600,15 +1613,14 @@
 <p>Use of SchoolHub is also subject to the <button type="button" class="inline-doc-text-link" data-inline-doc="privacy">Privacy Notice</button>, which explains the types of information handled, offline storage, cloud services, backups and role-based access.</p>
 
 <h2>15. Contact and updates to these terms</h2>
-<p>For support or questions, contact AlatiphA Multimedia at <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a> or <a href="tel:0243443688">0243443688</a>. These terms may be updated as SchoolHub changes. The effective date above identifies the current version.</p>
-</template>
+<p>For support, refund or privacy questions, contact Abdul-Latif Ahmed, trading as AlatiphA Multimedia at <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a>, <a href="tel:0243443688">0243443688</a>, or by post at P. O. Box 28, Tamale, Ghana. These terms may be updated as SchoolHub changes. The effective date above identifies the current version.</p></template>
 
 
 <!-- ABOUT -->
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.280</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.281</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

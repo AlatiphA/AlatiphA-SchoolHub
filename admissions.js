@@ -47,6 +47,9 @@
     try {
       const branding = await call('getAdmissionFormBranding', { code });
       if (!branding?.available) throw Error('The school admissions form is unavailable right now.');
+      if (branding.privacyVersion !== portal.privacyVersion || branding.privacyNotice !== portal.privacyNotice) {
+        throw Error('The school admissions notice changed. Reload this page before downloading the form.');
+      }
       if (branding.logoDataUrl) {
         try {
           const image = new Image();
