@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.282';
+const APP_VERSION = '40.1.283';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1597,15 +1597,19 @@ function tourSlidesForHeadTeacher() {
   return [
   {
     "title": "Welcome, Head Teacher",
-    "body": "Start from Home for school work. Profile → Settings contains app controls; Profile → Help contains this tour, Help & FAQ and the Complete user guide."
+    "body": "Start from Home for school work. Open the side drawer for Help & About, or use Profile → Help for this tour, Help & FAQ and the Complete user guide. Profile → Settings contains app controls."
   },
   {
     "title": "1. Install SchoolHub",
-    "body": "Open SchoolHub online. Use the installation banner or your browser’s install/Add to Home Screen option. Inside the workspace, Help → Install SchoolHub provides the same guidance. Installation is optional: you can continue in the browser. Sign in or choose the Guest trial next."
+    "body": "Open SchoolHub online. On Sign in or Sign up, choose Install SchoolHub on this device. You can also use the installation banner or browser menu. Inside the workspace, Help & About → Install SchoolHub provides guidance. Installation is optional; sign in or choose the Guest trial next."
   },
   {
     "title": "2. Set up and approve teachers",
     "body": "Complete school and term settings, then prepare Staff, Classes and Subjects. Share the school join code, approve teachers in Manage Teachers and assign their classes and subjects. A verified email alone does not grant school access."
+  },
+  {
+    "title": "Public admissions",
+    "body": "In Admissions, save the school dates, instructions and privacy notice, then set each accepting class and its capacity. Enable the portal and share the school application link. Review applications, award or decline places, contact families and mark decisions sent. Link an accepted application after the matching pupil is enrolled and synced."
   },
   {
     "title": "3. Onboard pupils",
@@ -1629,7 +1633,7 @@ function tourSlidesForHeadTeacher() {
   },
   {
     "title": "8. Fees & Receipts",
-    "body": "Create fee categories and fee items, record payments and review confirmed balances, receipts, arrears and statements. Check any retained financial request before entering another copy. Billing & Credits is a separate service tool and live billing remains suspended in this build."
+    "body": "Create fee categories and fee items, record payments and review confirmed balances, receipts, arrears and statements. Check any retained financial request before entering another copy. Billing & Credits is a separate service tool for SchoolHub subscriptions and report credits."
   },
   {
     "title": "9. Stores and requests",
@@ -1649,11 +1653,11 @@ function tourSlidesForHeadTeacher() {
   },
   {
     "title": "13. Account and updates",
-    "body": "Use Profile → Account Security for verification and supported login changes. In Help → About SchoolHub, use Check for updates and then Install update when ready. Save open form entries first; installing reloads the app and retains saved records and pending uploads."
+    "body": "Use Profile → Account Security for verification and supported login changes. In Help & About → About, use Check for updates and then Install update when ready. Save open form entries first; installing reloads the app and retains saved records and pending uploads."
   },
   {
     "title": "14. Backups and year end",
-    "body": "Export core records from Setup → Backup & Restore and keep the file safely. This is not a full backup of fees, stock, supervision or cloud images. For year end, prepare destination classes, review and apply the class map or each student's decision, then confirm the next year and Term 1. SchoolHub snapshots supported academic records before changing the active roster; existing class records, teacher assignments, past attendance, grades, weekly supervision and lesson observations remain in place. Resolve pending sync work first. Restore Year-End Backup is the emergency recovery tool."
+    "body": "In Setup → Backup & Restore, Export Backup (.json) covers core records; Create & download school archive includes school operational records and cloud files. Keep backups securely. For year end, review the class map and each pupil's decision, resolve pending sync work, then confirm the next year and Term 1. SchoolHub snapshots supported academic records before changing the active roster. Restore Year-End Backup is the emergency recovery tool."
   },
   {
     "title": "You’re ready",
@@ -1670,7 +1674,7 @@ function tourSlidesForTeacher() {
   },
   {
     "title": "1. Install SchoolHub",
-    "body": "Open SchoolHub online. Use the installation banner or your browser’s install/Add to Home Screen option. Inside the workspace, Help → Install SchoolHub provides the same guidance. Installation is optional: you can continue in the browser. Sign in or choose the Guest trial next."
+    "body": "Open SchoolHub online. On Sign in or Sign up, choose Install SchoolHub on this device. You can also use the installation banner or browser menu. Inside the workspace, Help & About → Install SchoolHub provides guidance. Installation is optional; sign in or choose the Guest trial next."
   },
   {
     "title": "2. Verify, join and get approved",
@@ -1710,7 +1714,7 @@ function tourSlidesForTeacher() {
   },
   {
     "title": "11. Notifications and updates",
-    "body": "Use the header bell for saved notices. Settings → Messages & Push → This device enables supported push alerts; allow notifications when asked. Help → About SchoolHub provides Check for updates and Install update. Save open form entries before installing."
+    "body": "Use the header bell for saved notices. Settings → Messages & Push → This device enables supported push alerts; allow notifications when asked. Help & About → About provides Check for updates and Install update. Save open form entries before installing."
   },
   {
     "title": "You’re ready",
@@ -1727,7 +1731,7 @@ function tourSlidesForGuest() {
   },
   {
     "title": "1. Install SchoolHub",
-    "body": "Open SchoolHub online. Use the installation banner or your browser’s install/Add to Home Screen option. Inside the workspace, Help → Install SchoolHub provides the same guidance. Installation is optional: you can continue in the browser. Sign in or choose the Guest trial next."
+    "body": "Open SchoolHub online. On Sign in or Sign up, choose Install SchoolHub on this device. You can also use the installation banner or browser menu. Inside the workspace, Help & About → Install SchoolHub provides guidance. Installation is optional; sign in or choose the Guest trial next."
   },
   {
     "title": "2. Prepare trial records",

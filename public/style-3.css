@@ -1277,6 +1277,9 @@ html.authing #authGate{flex-direction:column;justify-content:flex-start;padding:
 .auth-switch{color:var(--muted);font-size:14px;line-height:1.6;margin:24px 0 12px;}
 #authToggleModeBtn{font-size:14px;font-weight:600;margin-left:4px;}
 #authGate #authGuestBtn{color:var(--muted);font-size:13px;margin:0;padding:8px;min-height:36px;}
+#authGate #authInstallBtn{display:block;width:100%;min-height:44px;margin:10px 0 0;padding:9px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt);color:var(--paper);font:600 14px 'IBM Plex Sans',sans-serif;cursor:pointer;}
+#authGate #authInstallBtn:hover{border-color:var(--gold);}
+#authGate #authInstallBtn[hidden]{display:none!important;}
 .auth-privacy-note{font-size:12px;line-height:1.6;color:var(--muted);margin:18px 0 0;padding-top:18px;border-top:1px solid var(--rule);}
 #authGate .lock-error{text-align:left;line-height:1.5;}
 #authGate .auth-footer{position:static;display:flex;flex-direction:column;gap:18px;width:100%;max-width:600px;text-align:center;flex-shrink:0;margin:36px auto 0;padding:24px 0 0;}

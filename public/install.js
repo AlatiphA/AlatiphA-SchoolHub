@@ -64,7 +64,7 @@
         return;
       }
       if (!isIOS && !deferredPrompt) {
-        alert('Use your browser menu to look for Install SchoolHub, Install app, or Add to Home Screen. If SchoolHub is already installed, open it from your apps. If no install option appears, open this page in Chrome or Edge.');
+        alert('Use your browser menu to look for Install SchoolHub, Install app, or Add to Home Screen. If SchoolHub is already installed, open it from your apps. If no install option appears, try Chrome or Edge.');
         return;
       }
       if (deferredPrompt) return requestInstall();
@@ -74,12 +74,17 @@
     isInstalled: isStandalone
   };
 
+  const authInstallButton = document.getElementById('authInstallBtn');
+  const refreshAuthInstall = () => { if (authInstallButton) authInstallButton.hidden = isStandalone(); };
+  authInstallButton?.addEventListener('click', () => window.SchoolHubInstall.prompt());
+  refreshAuthInstall();
+
   injectStyles();
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     deferredPrompt = event;
     if (!isDismissed()) setTimeout(showBanner, 2500);
   });
-  window.addEventListener('appinstalled', () => { installed = true; deferredPrompt = null; removeBanner(); });
+  window.addEventListener('appinstalled', () => { installed = true; deferredPrompt = null; removeBanner(); refreshAuthInstall(); });
   if (isIOS && !isStandalone() && !isDismissed()) setTimeout(showBanner, 2500);
 })();

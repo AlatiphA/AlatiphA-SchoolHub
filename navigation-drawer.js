@@ -42,7 +42,7 @@
     ['School operations', ['fees', 'operations', 'school-calendar', 'communications', 'parent-portal', 'school-chat', 'activity', 'history']],
     ['Administration and support', ['supervision', 'billing', 'outgoing-mail', 'app-settings', 'help-about']]
   ];
-  const labels = {home:'Home','school-chat':'Parent chat','outgoing-mail':'Outgoing email','app-settings':'Settings','help-about':'Help & FAQ'};
+  const labels = {home:'Home','school-chat':'Parent chat','outgoing-mail':'Outgoing email','app-settings':'Settings','help-about':'Help & About'};
   const icons = {home: floatingPillIcon('home'), 'school-chat':floatingPillIcon('profile'), 'outgoing-mail':'<svg viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg>', 'app-settings':'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6M16 14v6"/></svg>', 'help-about':'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 4M12 17h.01"/></svg>'};
   const cards = new Map(QUICK_ACCESS_CARDS.map(card => [card.view, card]));
   const desktopDrawerWidth = 1100;
