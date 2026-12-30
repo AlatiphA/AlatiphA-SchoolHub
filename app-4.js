@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.287';
+const APP_VERSION = '40.1.288';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -7259,6 +7259,11 @@ async function downloadAttendanceReportPdf(){
 
 async function renderAttendanceView() {
   const host = document.getElementById('view-attendance');
+  // Show role-eligible tabs before the billing request so the mobile grid does
+  // not gain two buttons and reflow after the rest of Attendance has painted.
+  const earlyStaffAccess = canMarkStaffAttendance();
+  document.getElementById('attendanceTeacherOption')?.classList.toggle('hidden', !earlyStaffAccess);
+  document.getElementById('attendanceNonTeachingOption')?.classList.toggle('hidden', !earlyStaffAccess);
   if (host && hasSchoolBillingAccount() && !reportBillingIsFree()) {
     let notice = document.getElementById('attendancePlanNotice');
     if (!notice) { notice = document.createElement('div'); notice.id = 'attendancePlanNotice'; notice.className = 'billing-note'; host.prepend(notice); }
