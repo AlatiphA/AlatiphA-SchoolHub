@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.285';
+const APP_VERSION = '40.1.286';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -14451,6 +14451,12 @@ async function prepareTeacherApproval(assignedClassIds, assignedSubjectIds, sele
 
 let editingManageTeacherUid = null;
 
+function isTeacherAccountStaffRole(role) {
+  return ['teacher', 'headteacher', 'assistantheadteacher'].includes(
+    String(role || '').toLowerCase().replace(/\s+/g, '')
+  );
+}
+
 function clearCreatedTeacherCredentials(){
   const output=document.getElementById('createdTeacherCredentials');
   if(output)output.classList.add('hidden');
@@ -14466,11 +14472,12 @@ async function prepareStaffForTeacherProvision(staffId){
   if(!ready())throw Error('Connect and finish loading school records before creating a teacher login.');
   const local=DB.get(KEYS.staff,[]).find(record=>record.id===staffId);
   if(!local||local.userUid)throw Error('Select an unlinked Staff record.');
+  if(!isTeacherAccountStaffRole(local.role))throw Error('Choose a Teacher, Head Teacher or Assistant Head Teacher Staff record.');
   const staffField=syncableFields().find(field=>field.field==='staff');
   if(dirtyIdsFor(KEYS.staff).includes(staffId))await pushFieldToCloud(staffField);
   if(!ready()||dirtyIdsFor(KEYS.staff).includes(staffId))throw Error('This Staff record is still waiting to sync. Finish syncing it, then retry.');
   const saved=await schoolRef().collection('staff').doc(staffId).get({source:'server'});
-  if(!ready()||!saved.exists||String(saved.data().email||'').trim().toLowerCase()!==String(local.email||'').trim().toLowerCase())throw Error('The saved Staff email changed. Refresh Staff and try again.');
+  if(!ready()||!saved.exists||String(saved.data().email||'').trim().toLowerCase()!==String(local.email||'').trim().toLowerCase()||!isTeacherAccountStaffRole(saved.data().role))throw Error('The saved Staff email or teaching role changed. Refresh Staff and try again.');
   return school;
 }
 
@@ -14517,12 +14524,14 @@ function renderManageTeachers(options={}) {
   const staffSelect=document.getElementById('createTeacherStaffSelect');
   if(staffSelect){
     const previous=staffSelect.value;
-    staffSelect.innerHTML='<option value="">Select a Staff member</option>'+staff.filter(record=>!record.userUid&&!String(record.role||'').toLowerCase().includes('head teacher')).map(record=>{
+    staffSelect.innerHTML='<option value="">Select a Staff member</option>'+staff.filter(record=>isTeacherAccountStaffRole(record.role)).map(record=>{
       const email=String(record.email||'').trim();
       const valid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-      return `<option value="${escapeHtml(record.id)}" ${valid?'':'disabled'}>${escapeHtml(record.name||'Unnamed Staff')} · ${valid?escapeHtml(email):'add an email in Staff first'}</option>`;
+      const ownerEmail=String(currentUserData?.email||'').trim().toLowerCase();
+      const hasAccount=Boolean(record.userUid)||record.id===currentUserData?.staffId||Boolean(ownerEmail&&email.toLowerCase()===ownerEmail);
+      return `<option value="${escapeHtml(record.id)}" ${valid&&!hasAccount?'':'disabled'}>${escapeHtml(record.name||'Unnamed Staff')} (${escapeHtml(record.role)}) · ${hasAccount?'already has an account':valid?escapeHtml(email):'add an email in Staff first'}</option>`;
     }).join('');
-    if([...staffSelect.options].some(option=>option.value===previous))staffSelect.value=previous;
+    if([...staffSelect.options].some(option=>option.value===previous&&!option.disabled))staffSelect.value=previous;
   }
 
   return fetchSchoolMembers().then(members => {

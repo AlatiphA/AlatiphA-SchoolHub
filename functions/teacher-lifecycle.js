@@ -2,6 +2,7 @@
 const crypto=require('node:crypto');
 const norm=s=>String(s||'').trim().toLowerCase();
 const nameKey=s=>norm(s).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
+const teachingStaffRole=role=>['teacher','headteacher','assistantheadteacher'].includes(norm(role).replace(/\s+/g,''));
 const emailLockId=s=>crypto.createHash('sha256').update(norm(s)).digest('hex');
 function register({onCall,HttpsError,db,admin}){
  const fail=(code,msg)=>{throw new HttpsError(code,msg);};
@@ -20,7 +21,8 @@ function register({onCall,HttpsError,db,admin}){
   if(!initial)fail('not-found','Staff record not found. Refresh Staff and try again.');
   const email=norm(initial.email),name=String(initial.name||'').trim();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)fail('failed-precondition','Add a valid email to this Staff record first.');
-  if(!name||name.length>200||String(initial.role||'').toLowerCase().includes('head teacher'))fail('failed-precondition','Choose a teacher Staff record with a valid name.');
+  if(!name||name.length>200||!teachingStaffRole(initial.role))fail('failed-precondition','Choose a Teacher, Head Teacher or Assistant Head Teacher Staff record with a valid name.');
+  if(staffId===head.staffId||(head.email&&email===norm(head.email)))fail('already-exists','The current Head Teacher already has a school account. Review its Staff link instead.');
   if(initial.userUid)fail('already-exists','This Staff record already has a linked account. Open that account in Manage Teachers.');
   const password=crypto.randomBytes(18).toString('base64url');
   let authUser;
@@ -31,7 +33,8 @@ function register({onCall,HttpsError,db,admin}){
     const headNow=(await tx.get(db.collection('users').doc(r.auth.uid))).data();
     if(!headNow||headNow.role!=='headteacher'||headNow.status!=='active'||headNow.schoolId!==head.schoolId)fail('permission-denied','Your Head Teacher access changed. No account was linked.');
     const staffSnap=await tx.get(staffRef),staff=staffSnap.data();
-    if(!staff||staff.userUid||norm(staff.email)!==email)fail('failed-precondition','This Staff record changed. Reopen Manage Teachers.');
+    if(!staff||staff.userUid||norm(staff.email)!==email||!teachingStaffRole(staff.role)
+      ||staffId===headNow.staffId||(headNow.email&&email===norm(headNow.email)))fail('failed-precondition','This Staff record changed or already belongs to the Head Teacher. Reopen Manage Teachers.');
     const identityRef=school.collection('identityEmails').doc(emailLockId(email)),identity=await tx.get(identityRef);
     if(identity.exists&&identity.data().uid&&identity.data().uid!==authUser.uid)fail('already-exists','This email is already linked to another school account.');
     const members=await tx.get(db.collection('users').where('schoolId','==',head.schoolId));

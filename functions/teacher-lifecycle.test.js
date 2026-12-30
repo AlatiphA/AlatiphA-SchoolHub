@@ -61,6 +61,25 @@ test('Head Teacher creates one teacher login linked to existing Staff; password 
  assert.equal((await f.handlers.activateProvisionedTeacher(f.req({},result.uid))).status,'active');
  assert.equal(f.records.get('users/'+result.uid).status,'active');
 });
+test('teacher login provisioning includes teaching Staff roles and excludes support roles',async()=>{
+ for(const role of ['Teacher','Head Teacher','Assistant Head Teacher']){
+  const f=fixture();f.records.set('schools/s/staff/new',{name:'Teaching Staff',email:'person@example.test',role});
+  const result=await f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'}));
+  assert.equal(f.records.get('users/'+result.uid).role,'teacher');
+  assert.equal(f.records.get('schools/s/staff/new').role,role);
+ }
+ for(const role of ['Other','Security','Support Staff','']){
+  const f=fixture();f.records.set('schools/s/staff/new',{name:'Non-teaching Staff',email:'person@example.test',role});
+  await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'new',expectedSchoolId:'s'})),error=>error.code==='failed-precondition');
+  assert.equal(f.authCreated.size,0);
+ }
+});
+test('current Head Teacher Staff record cannot receive a duplicate teacher login',async()=>{
+ const f=fixture();f.records.get('users/head').staffId='h';f.records.get('users/head').email='head@example.test';
+ f.records.get('schools/s/staff/h').email='head@example.test';
+ await assert.rejects(f.handlers.provisionTeacherAccount(f.req({staffId:'h',expectedSchoolId:'s'})),error=>error.code==='already-exists');
+ assert.equal(f.authCreated.size,0);
+});
 test('Teacher provisioning refuses another role, wrong school, missing email and existing login',async()=>{
  const f=fixture();f.records.set('schools/s/staff/new',{name:'Ama Teacher',email:'ama@example.test',role:'Teacher'});
  for(const request of [{data:{staffId:'new',expectedSchoolId:'s'},uid:'teacher'},{data:{staffId:'new',expectedSchoolId:'other'},uid:'head'}])await assert.rejects(f.handlers.provisionTeacherAccount(f.req(request.data,request.uid)));
