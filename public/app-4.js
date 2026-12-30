@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.284';
+const APP_VERSION = '40.1.285';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -15891,7 +15891,7 @@ async function registerSchoolHubServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
   try {
     schoolHubServiceWorkerHadController = !!navigator.serviceWorker.controller;
-    const registration = await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+    const registration = await window.schoolHubRegisterWorker();
     schoolHubServiceWorkerRegistration = registration;
     setServiceWorkerDiagnostic('');
     observeSchoolHubServiceWorker(registration);

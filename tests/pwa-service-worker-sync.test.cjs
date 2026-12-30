@@ -5,10 +5,13 @@ const vm=require('node:vm');
 const app=fs.readFileSync('app-4.js','utf8');
 const fees=fs.readFileSync('fees.js','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
+const html=fs.readFileSync('index.html','utf8');
 
 test('service worker registration manages lifecycle, update checks and diagnostics',()=>{
+  assert.match(html,/window\.schoolHubRegisterWorker = \(\) => navigator\.serviceWorker\.register\('sw\.js'/);
+  assert.equal((html.match(/navigator\.serviceWorker\.register\(/g)||[]).length,1);
   for(const token of [
-    "navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })",
+    'window.schoolHubRegisterWorker()',
     "registration.addEventListener('updatefound'",
     "navigator.serviceWorker.addEventListener('controllerchange'",
     "checkSchoolHubServiceWorkerUpdate('periodic')",
