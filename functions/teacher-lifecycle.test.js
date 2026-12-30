@@ -110,11 +110,22 @@ test('pending approval, unlink, relink, disable and reactivation retain exactly 
 });
 test('email matching prefers existing staff; similar names require explicit review and cannot steal a link',async()=>{
  const f=fixture();f.records.get('users/teacher').email=' EXACT@example.test ';
- f.records.set('schools/s/staff/existing',{name:'Ibrahim',email:'exact@example.test',phone:'kept'});
+ f.records.set('schools/s/staff/existing',{name:'Ibrahim',email:'exact@example.test',role:'Teacher',phone:'kept'});
  const result=await f.handlers.manageTeacherLifecycle(f.req(save));assert.equal(result.staffId,'existing');
  f.records.set('users/other',{schoolId:'s',role:'teacher',status:'pending',email:'other@example.test'});
  await assert.rejects(f.handlers.manageTeacherLifecycle(f.req({...save,teacherUid:'other'})),/similar Staff name/);
  await assert.rejects(f.handlers.manageTeacherLifecycle(f.req({...save,teacherUid:'other',staffId:'existing'})),/another account/);
+});
+test('teacher assignment cannot link support Staff, including an existing or email-matched link',async()=>{
+ for(const mode of ['selected','linked','email']){
+  const f=fixture(),staff={name:'School Security',email:'security@example.test',role:'Security'};
+  if(mode==='linked'){staff.userUid='teacher';f.records.get('users/teacher').staffId='security';}
+  if(mode==='email')f.records.get('users/teacher').email=staff.email;
+  f.records.set('schools/s/staff/security',staff);
+  const before=structuredClone([...f.records]);
+  await assert.rejects(f.handlers.manageTeacherLifecycle(f.req({...save,...(mode==='selected'?{staffId:'security'}:{})})),error=>error.code==='failed-precondition');
+  assert.deepEqual([...f.records],before);
+ }
 });
 test('removal clears membership atomically and preserves school history; rejoin relinks',async()=>{
  const f=fixture(),call=d=>f.handlers.manageTeacherLifecycle(f.req(d));const first=await call(save);

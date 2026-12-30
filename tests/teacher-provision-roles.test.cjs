@@ -33,3 +33,24 @@ test('account selector offers teaching roles, excludes support staff and disable
   assert.match(options, /value="no-email" disabled/);
   assert.doesNotMatch(options, /value="security"/);
 });
+
+test('existing teacher Staff selector excludes support roles', () => {
+  const optionsStart = app.indexOf("const staffOptions = ['<option value=\"\">— Create new Staff record —</option>']");
+  const optionsEnd = app.indexOf('const actionLabel =', optionsStart);
+  assert.ok(optionsStart >= 0 && optionsEnd > optionsStart);
+  const context = {
+    staff: [
+      { id: 'teacher', name: 'Teacher', role: 'Teacher' },
+      { id: 'assistant', name: 'Assistant', role: 'Assistant Head Teacher' },
+      { id: 'security', name: 'Security', role: 'Security' }
+    ],
+    m: { uid: 'account' },
+    suggestedStaff: null,
+    escapeHtml: value => String(value)
+  };
+  vm.createContext(context);
+  vm.runInContext(app.slice(roleStart, roleEnd) + app.slice(optionsStart, optionsEnd) + 'globalThis.options = staffOptions;', context);
+  assert.match(context.options, /value="teacher"/);
+  assert.match(context.options, /value="assistant"/);
+  assert.doesNotMatch(context.options, /value="security"/);
+});

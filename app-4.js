@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.286';
+const APP_VERSION = '40.1.287';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -14407,8 +14407,8 @@ function staffNameFromMember(member) {
 function teacherStaffCandidate(member) {
  const staff=DB.get(KEYS.staff,[]),email=String(member.email||'').trim().toLowerCase();
  const linked=staff.find(x=>x.id===member.staffId||x.userUid===member.uid||x.id===member.previousStaffId);
- if(linked)return linked;
- const matches=staff.filter(x=>email&&String(x.email||'').trim().toLowerCase()===email&&!x.userUid);
+ if(linked&&isTeacherAccountStaffRole(linked.role))return linked;
+ const matches=staff.filter(x=>isTeacherAccountStaffRole(x.role)&&email&&String(x.email||'').trim().toLowerCase()===email&&!x.userUid);
  return matches.length===1?matches[0]:null;
 }
 function unlinkTeacherStaff(member) {return safetyCall('manageTeacherLifecycle',{action:'unlink',teacherUid:member.uid});}
@@ -14584,7 +14584,7 @@ function renderManageTeachers(options={}) {
       ).join('') || '<p class="hint">Create subjects first.</p>';
 
       const staffOptions = ['<option value="">— Create new Staff record —</option>']
-        .concat(staff.filter(s=>!s.userUid||s.userUid===m.uid).map(s => `<option value="${escapeHtml(s.id)}" ${suggestedStaff && suggestedStaff.id === s.id ? 'selected' : ''}>${escapeHtml(s.name || 'Unnamed Staff')}${s.role ? ' (' + escapeHtml(s.role) + ')' : ''}${s.userUid && s.userUid !== m.uid ? ' · Linked' : ''}</option>`))
+        .concat(staff.filter(s=>isTeacherAccountStaffRole(s.role)&&(!s.userUid||s.userUid===m.uid)).map(s => `<option value="${escapeHtml(s.id)}" ${suggestedStaff && suggestedStaff.id === s.id ? 'selected' : ''}>${escapeHtml(s.name || 'Unnamed Staff')}${s.role ? ' (' + escapeHtml(s.role) + ')' : ''}</option>`))
         .join('');
 
       const actionLabel = m.status === 'pending' ? 'Approve & Save' : 'Update Teacher';
@@ -14605,6 +14605,7 @@ function renderManageTeachers(options={}) {
           <label>Staff record
             <select class="teacher-staff-select">${staffOptions}</select>
           </label>
+          ${linkedStaff&&!isTeacherAccountStaffRole(linkedStaff.role)?'<p class="hint"><strong>Staff role needs review:</strong> This teacher account is linked to a non-teaching Staff record. If this person teaches, correct their role in Staff first. Otherwise, use Unlink Staff before selecting a teaching Staff record.</p>':''}
           <p class="hint">${suggestedStaff&&!linkedStaff?'Relink existing Staff is recommended: a previous link or exact email match was found. ':''}An approved teacher must have one linked Staff record. The Staff record stores the person's personnel details and report-card signature. The teacher account stores access and assignments.</p>
           <strong>Classes</strong>
           <div class="teacher-assignment-list">${classChecks}</div>
@@ -14690,6 +14691,15 @@ function renderManageTeachers(options={}) {
         const staffSelect = li.querySelector('.teacher-staff-select');
         const staffName = li.querySelector('.teacher-staff-name').value.trim();
         const selectedStaffId = staffSelect.value;
+
+        if (linkedStaff && !isTeacherAccountStaffRole(linkedStaff.role)) {
+          alert('This account is linked to a non-teaching Staff record. Correct its role in Staff if this person teaches, or unlink it before saving teacher assignments.');
+          return;
+        }
+        if (selectedStaffId && !isTeacherAccountStaffRole(staff.find(s => s.id === selectedStaffId)?.role)) {
+          alert('Choose a Teacher, Head Teacher or Assistant Head Teacher Staff record.');
+          return;
+        }
 
         if (!assignedClassIds.length && !canCollectFees && !canMarkStaffAttendance) {
           alert('Assign at least one class or allow fee collection or staff attendance before approving this account.');

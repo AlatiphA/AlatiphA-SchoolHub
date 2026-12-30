@@ -162,6 +162,7 @@ function register({onCall,HttpsError,db,admin}){
    else if(matching.length===1)selected=matching[0];
    else if(matching.length>1)fail('failed-precondition','Several Staff records match. Select the correct existing Staff record.');
    if(d.staffId&&!selected)fail('not-found','Staff record not found.');
+   if(selected&&!teachingStaffRole(selected.role))fail('failed-precondition','Choose a Teacher, Head Teacher or Assistant Head Teacher Staff record. Correct the Staff role or unlink the existing record before saving teacher assignments.');
    if(selected&&selected.userUid&&selected.userUid!==id)fail('already-exists','That Staff record belongs to another account. Unlink it first.');
    if(linked.some(s=>!selected||s.id!==selected.id))fail('failed-precondition','This account already has another Staff link. Unlink it first.');
    if(!selected){
