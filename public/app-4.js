@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.293';
+const APP_VERSION = '40.1.294';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1411,7 +1411,10 @@ function showView(name) {
       renderSchoolFees({ cacheFirst: true });
     }
   }
-  if (name === 'history') renderHistoryTermYearSelect();
+  if (name === 'history') {
+    document.getElementById('startNewTermSection').classList.toggle('hidden', !(isHeadTeacher() || isActiveGuest()));
+    renderHistoryTermYearSelect();
+  }
   if (name === 'manage-teachers') renderManageTeachers();
   if (name === 'parent-portal') {
     const manager = document.getElementById('parentPortalManagementSection');
@@ -2804,6 +2807,7 @@ function updateGradingChoiceSummary() {
     : 'Primary & JHS: GES grades and remarks, with Class 50% and Exam 50%. Nursery/KG keeps its A–E grades and remarks.';
 }
 document.getElementById('gradingWeightPreset')?.addEventListener('change', updateGradingChoiceSummary);
+let logoPreviewRequest = 0;
 function loadSettingsForm() {
   const s = DB.get(KEYS.settings, {});
   document.getElementById('schoolRegistrationNumber').value = s.registeredEmisNumber || '';
@@ -2825,8 +2829,45 @@ function loadSettingsForm() {
   if (document.getElementById('reportThemeSelect')) document.getElementById('reportThemeSelect').value = s.reportTheme || 'schoolhub';
   const wrap = document.getElementById('logoPreviewWrap');
   const img = document.getElementById('logoPreview');
-  if (s.logo) { img.src = s.logo; wrap.classList.remove('hidden'); }
-  else { wrap.classList.add('hidden'); }
+  const status = document.getElementById('logoPreviewStatus');
+  const request = ++logoPreviewRequest;
+  const token = sessionGeneration, uid = currentUid, schoolId = currentSchoolId;
+  const storagePath = s.logoStoragePath || '', sourceUrl = s.logoUrl || '';
+  const showLogo = dataUrl => {
+    if (request !== logoPreviewRequest || !isCurrentSession(token, uid, schoolId)) return;
+    img.onload = () => {
+      if (request !== logoPreviewRequest || !isCurrentSession(token, uid, schoolId)) return;
+      img.classList.remove('hidden');
+      status.classList.add('hidden');
+    };
+    img.onerror = () => {
+      if (request !== logoPreviewRequest || !isCurrentSession(token, uid, schoolId)) return;
+      img.classList.add('hidden');
+      status.textContent = 'Saved logo could not be displayed.';
+      status.classList.remove('hidden');
+    };
+    img.src = dataUrl;
+  };
+  img.onload = null;
+  img.onerror = null;
+  img.classList.add('hidden');
+  img.removeAttribute('src');
+  const hasLogo = isDataImage(s.logo) || !!storagePath || !!sourceUrl;
+  wrap.classList.toggle('hidden', !hasLogo);
+  if (!hasLogo) return;
+  status.textContent = 'Loading saved logo…';
+  status.classList.remove('hidden');
+  if (isDataImage(s.logo)) { showLogo(s.logo); return; }
+  hydrateImageCacheFromStorage('logo', 'school', storagePath, sourceUrl).then(dataUrl => {
+    if (request !== logoPreviewRequest || !isCurrentSession(token, uid, schoolId)) return;
+    const latest = DB.get(KEYS.settings, {});
+    if ((latest.logoStoragePath || '') !== storagePath || (latest.logoUrl || '') !== sourceUrl) return;
+    if (isDataImage(dataUrl)) showLogo(dataUrl);
+    else status.textContent = 'Logo unavailable on this device. Try Sync Now when online.';
+  }).catch(() => {
+    if (request !== logoPreviewRequest || !isCurrentSession(token, uid, schoolId)) return;
+    status.textContent = 'Logo unavailable on this device. Try Sync Now when online.';
+  });
 }
 
 document.getElementById('recoverSetupBtn')?.addEventListener('click',async()=>{
@@ -2919,6 +2960,7 @@ document.getElementById('removeLogo').addEventListener('click', () => {
   s.logoStoragePath = '';
   removeCachedLocalImage(imageCacheKey('logo', 'school'));
   DB.set(KEYS.settings, s);
+  loadSettingsForm();
   const cloud = (FIREBASE_ENABLED && currentSchoolId)
     ? saveCloudImageReference('logo','school','').then(()=>removeImageManifest('logo','school'))
     : Promise.resolve();
@@ -3093,6 +3135,7 @@ document.getElementById('schoolSetupTabs')?.addEventListener('keydown', event =>
 document.getElementById('saveTermSettings')?.addEventListener('click', () => {
   document.getElementById('saveSettings').click();
 });
+document.getElementById('viewTermHistoryBtn')?.addEventListener('click', () => showView('history'));
 
 function renderYearRollover() {
   const section = document.getElementById('yearRolloverSection');
@@ -10587,6 +10630,7 @@ document.getElementById('historyExportCsvBtn').addEventListener('click', () => {
 // blank automatically, and every past term stays saved and browsable
 // above.
 document.getElementById('startNewTermBtn').addEventListener('click', () => {
+  if (!requireHeadTeacher('start a new term')) return;
   const newTerm = document.getElementById('newTermSelect').value;
   const newYear = document.getElementById('newTermYearInput').value.trim();
   if (!newYear) { alert('Enter the academic year for the new term.'); return; }

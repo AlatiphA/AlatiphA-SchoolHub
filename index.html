@@ -276,7 +276,10 @@
       <input type="file" id="schoolLogo" accept="image/*">
     </label>
     <div id="logoPreviewWrap" class="hidden">
-      <img id="logoPreview" alt="Logo preview">
+      <div class="logo-preview-frame">
+        <img id="logoPreview" class="hidden" alt="Current school logo">
+        <span id="logoPreviewStatus" role="status">Loading saved logo…</span>
+      </div>
       <button type="button" id="removeLogo" class="btn-text">Remove logo</button>
     </div>
       </div>
@@ -404,6 +407,7 @@
     </div>
       <div class="setup-actions">
         <button type="button" id="saveTermSettings" class="btn-primary">Save Settings</button>
+        <button type="button" id="viewTermHistoryBtn" class="btn-secondary">View Term History</button>
       </div>
     </div>
 
@@ -1025,7 +1029,7 @@
     </div>
     <ul id="historyStudentList" class="list"></ul>
 
-    <div class="backup-section">
+    <div class="backup-section" id="startNewTermSection">
       <h3 class="subsection-title">Start New Term</h3>
       <div class="row">
         <label>Term
@@ -1652,7 +1656,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.293</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.294</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
