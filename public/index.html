@@ -359,8 +359,14 @@
     <div class="backup-section">
       <h3 class="subsection-title">Cloud Sync</h3>
       <div id="cloudSyncStatus"></div>
-      <div id="joinCodeDisplay" class="hidden"></div>
       <button id="syncNowBtn" class="btn-primary hidden">Sync Now</button>
+    </div>
+
+    <div class="backup-section hidden" id="schoolJoinCodeSection">
+      <h3 class="subsection-title">Teacher join code</h3>
+      <div id="joinCodeDisplay"></div>
+      <button type="button" id="copyTeacherJoinCodeBtn" class="btn-secondary">Copy code</button>
+      <p id="copyTeacherJoinCodeStatus" class="hint hidden" role="status" aria-live="polite"></p>
     </div>
 
     </div>
@@ -1646,7 +1652,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.291</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.293</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

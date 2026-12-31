@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.291';
+const APP_VERSION = '40.1.293';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -14236,17 +14236,19 @@ function renderCloudSyncStatus() {
   const wrap = document.getElementById('cloudSyncStatus');
   const btn = document.getElementById('syncNowBtn');
   const joinCodeWrap = document.getElementById('joinCodeDisplay');
+  const joinCodeSection = document.getElementById('schoolJoinCodeSection');
   if (!wrap) return;
+  if (joinCodeSection) joinCodeSection.classList.add('hidden');
+  if (joinCodeWrap) joinCodeWrap.textContent = '';
+  document.getElementById('copyTeacherJoinCodeStatus')?.classList.add('hidden');
   if (!FIREBASE_ENABLED) {
     wrap.innerHTML = '<p class="hint">Accounts are not set up, so cloud sync is off.</p>';
     btn.classList.add('hidden');
-    if (joinCodeWrap) joinCodeWrap.classList.add('hidden');
     return;
   }
   if (!currentSchoolId) {
     wrap.innerHTML = '<p class="hint">You are using guest mode — data stays on this device only.</p>';
     btn.classList.add('hidden');
-    if (joinCodeWrap) joinCodeWrap.classList.add('hidden');
     return;
   }
   const last = localStorage.getItem(LAST_SYNCED_KEY);
@@ -14255,20 +14257,47 @@ function renderCloudSyncStatus() {
   const modeText = navigator.onLine === false ? 'Offline mode' : offlineReconnectInProgress ? 'Checking account and school data' : offlineAuthenticatedMode ? 'Waiting to reconnect' : 'Cloud connected';
   wrap.innerHTML = `<p class="hint">Signed in as ${escapeHtml(email)} (${escapeHtml(currentRole)}). ${escapeHtml(modeText)}. Last synced: ${lastText}. Photos, signatures, and the school logo synchronize through Firebase Storage when online.</p>`;
   btn.classList.toggle('hidden', navigator.onLine === false || offlineAuthenticatedMode);
-  if (joinCodeWrap) {
+  if (joinCodeWrap && joinCodeSection) {
     if (currentRole === 'headteacher' && navigator.onLine !== false && !offlineAuthenticatedMode) {
+      const schoolId = currentSchoolId;
       firebase.firestore().collection('schools').doc(currentSchoolId).get().then(doc => {
+        if (currentSchoolId !== schoolId || currentRole !== 'headteacher' || navigator.onLine === false || offlineAuthenticatedMode) return;
         const code = doc.exists ? doc.data().joinCode : '';
         joinCodeWrap.innerHTML = code
-          ? `<p class="hint">Your school's join code: <strong>${escapeHtml(code)}</strong> — share this with your teachers so they can join.</p>`
+          ? `<p class="hint">Your school's join code: <strong id="teacherJoinCodeValue">${escapeHtml(code)}</strong> — share this with your teachers so they can join.</p>`
           : '';
-        joinCodeWrap.classList.remove('hidden');
+        joinCodeSection.classList.toggle('hidden', !code);
       });
-    } else {
-      joinCodeWrap.classList.add('hidden');
     }
   }
 }
+
+document.getElementById('copyTeacherJoinCodeBtn')?.addEventListener('click', async () => {
+  const code = document.getElementById('teacherJoinCodeValue')?.textContent.trim();
+  const status = document.getElementById('copyTeacherJoinCodeStatus');
+  if (!code || currentRole !== 'headteacher' || !currentSchoolId) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(code);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = code;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      try {
+        area.select();
+        if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+      } finally {
+        area.remove();
+      }
+    }
+    status.textContent = 'Code copied. Share it privately with teachers.';
+  } catch (_) {
+    status.textContent = 'Could not copy automatically. Select the code above and copy it manually.';
+  }
+  status.classList.remove('hidden');
+});
 
 document.getElementById('syncNowBtn').addEventListener('click', () => {
   if (!FIREBASE_ENABLED || !currentSchoolId) return;
@@ -15772,7 +15801,7 @@ function renderPinSection() {
       <input type="password" inputmode="numeric" pattern="[0-9]*" id="newPinInput" placeholder="New PIN (4-8 digits)" maxlength="8">
       <input type="password" inputmode="numeric" pattern="[0-9]*" id="confirmPinInput" placeholder="Confirm PIN" maxlength="8">
       <button id="setPinBtn" class="btn-primary">Set PIN</button>
-      <p class="hint">Once set, this PIN is required every time the app is opened. There is no recovery if it's forgotten — the only way back in is clearing this site's data in the browser, which also erases everything saved (classes, students, grades).</p>
+      <p class="hint">This PIN hides the app on this device; your account and school permissions still apply. There is currently no failed-attempt limit. If you forget the PIN, clearing this site's data removes the lock but also erases any unsynced records on this device.</p>
     `;
     document.getElementById('setPinBtn').addEventListener('click', async () => {
       const pin = document.getElementById('newPinInput').value.trim();
@@ -15785,7 +15814,7 @@ function renderPinSection() {
     });
   } else {
     wrap.innerHTML = `
-      <p class="hint">PIN lock is enabled — the app asks for this PIN every time it opens.</p>
+      <p class="hint">PIN lock is enabled on this device. There is currently no failed-attempt limit; your account and school permissions still apply.</p>
       <input type="password" inputmode="numeric" pattern="[0-9]*" id="currentPinInput" placeholder="Current PIN" maxlength="8">
       <input type="password" inputmode="numeric" pattern="[0-9]*" id="newPinInput2" placeholder="New PIN (leave blank to just remove)" maxlength="8">
       <button id="changePinBtn" class="btn-primary">Update</button>
