@@ -54,6 +54,23 @@ test('class, subject, staff and calendar saves use the same conflict transaction
   await assert.rejects(f.handlers.saveSchoolEntity(f.req({field,key,base:value,value:{...value,name:'Other'}},'head')),e=>e.code==='aborted');
  }
 });
+test('Class Teacher assignments require teaching Staff and role changes cannot strand a class',async()=>{
+ const f=fixture(),classBase={name:'Class 1'};
+ f.records.set('schools/s/staff/security',{name:'Security',role:'Security'});
+ const before=structuredClone([...f.records]);
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'classes',key:'c1',base:classBase,value:{...classBase,classTeacherId:'security'}})),e=>e.code==='failed-precondition');
+ assert.deepEqual([...f.records],before);
+ for(const role of ['Teacher','Head Teacher','Assistant Head Teacher']){
+  const staffId=role.replaceAll(' ','-');
+  f.records.set('schools/s/staff/'+staffId,{name:role,role});
+  const base={...f.records.get('schools/s/classes/c1')};
+  const saved=await f.handlers.saveSchoolEntity(f.req({field:'classes',key:'c1',base,value:{...base,classTeacherId:staffId}}));
+  assert.equal(saved.value.classTeacherId,staffId);
+ }
+ const assignedId='Assistant-Head-Teacher',staffBase={...f.records.get('schools/s/staff/'+assignedId)};
+ await assert.rejects(f.handlers.saveSchoolEntity(f.req({field:'staff',key:assignedId,base:staffBase,value:{...staffBase,role:'Security'}})),e=>e.code==='failed-precondition');
+ assert.equal(f.records.get('schools/s/staff/'+assignedId).role,'Assistant Head Teacher');
+});
 test('calendar date changes merge independent edits and move atomically',async()=>{
  const f=fixture(),key='Term 1__2026/2027__2026-12-02',next='Term 1__2026/2027__2026-12-03',path='schools/s/schoolCalendar/';
  const base={term:'Term 1',year:'2026/2027',date:'2026-12-02',type:'holiday',note:'Old'};

@@ -12,6 +12,7 @@ const StaffQualifications=require('./staff-qualifications');
 const {activeAttendanceDate}=require('./attendance-date');
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const badKey = k => ['__proto__','prototype','constructor'].includes(k);
+const teachingStaffRole = role => ['teacher','headteacher','assistantheadteacher'].includes(String(role||'').toLowerCase().replace(/\s+/g,''));
 function mergeEdit(base, desired, remote, validate, path=[]) {
   if (equal(base, desired)) return remote;
   if (object(desired) && (base === undefined || base === null || object(base))) {
@@ -165,6 +166,16 @@ function register({onCall,HttpsError,db,admin}) {
    if(field==='students'){
     if(!merged.classId||!(await tx.get(school.collection('classes').doc(merged.classId))).exists)fail('failed-precondition','The pupil class changed. Reload before saving.');
     if(u.role!=='headteacher'&&merged.classId!==remote.classId&&existing.exists)fail('permission-denied','Only the Head Teacher can transfer a pupil.');
+   }
+   if(field==='classes'&&merged.classTeacherId&&merged.classTeacherId!==remote.classTeacherId){
+    const staffId=merged.classTeacherId;
+    if(typeof staffId!=='string'||staffId.length>250||staffId.includes('/')||badKey(staffId))fail('invalid-argument','Choose a valid Class Teacher.');
+    const teacher=await tx.get(school.collection('staff').doc(staffId));
+    if(!teacher.exists||!teachingStaffRole(teacher.data()?.role))fail('failed-precondition','Choose a Teacher, Head Teacher or Assistant Head Teacher Staff record as Class Teacher. Support Staff cannot hold this role.');
+   }
+   if(field==='staff'&&existing.exists&&teachingStaffRole(remote.role)&&!teachingStaffRole(merged.role)){
+    const assigned=await tx.get(school.collection('classes').where('classTeacherId','==',key));
+    if(assigned.docs.length)fail('failed-precondition','Remove this person as Class Teacher in Classes before changing their Staff role to a support role.');
    }
    if(field==='staff'&&(existing.exists&&merged.userUid!==remote.userUid||!existing.exists&&merged.userUid))fail('permission-denied','Staff account links are managed separately.');
    // Older cloud records may still contain inline images. Preserve those

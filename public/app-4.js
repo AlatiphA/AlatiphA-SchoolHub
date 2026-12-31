@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.289';
+const APP_VERSION = '40.1.290';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -1156,14 +1156,26 @@ function ensureDefaults() {
   if (DB.get(KEYS.billing, null) === null) DB.set(KEYS.billing, { balance: 0, currency: 'GHS', updatedAt: null });
 }
 
-// Shared helper: fill a <select> with staff options ("— None —" first),
-// selecting selectedId if it matches an existing staff member.
-function fillStaffSelect(sel, selectedId) {
+// Shared helper: fill a <select> with staff options ("— None —" first).
+// Class Teacher selection excludes support roles but keeps an existing
+// ineligible assignment visible until the Head Teacher corrects it.
+function fillStaffSelect(sel, selectedId, teachingOnly = false) {
   const staff = DB.get(KEYS.staff, []);
   const opts = ['<option value="">— None —</option>'].concat(
-    staff.map(s => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.name)}${s.role ? ' (' + escapeHtml(s.role) + ')' : ''}</option>`)
+    staff.filter(s => !teachingOnly || isTeacherAccountStaffRole(s.role) || s.id === selectedId)
+      .map(s => `<option value="${escapeHtml(s.id)}" ${s.id === selectedId ? 'selected' : ''}>${escapeHtml(s.name)}${s.role ? ' (' + escapeHtml(s.role) + ')' : ''}${teachingOnly && !isTeacherAccountStaffRole(s.role) ? ' · Ineligible role — choose a teacher or None' : ''}</option>`)
   );
+  if (teachingOnly && selectedId && !staff.some(s => s.id === selectedId))
+    opts.push(`<option value="${escapeHtml(selectedId)}" selected>Missing Staff record · choose a teacher or None</option>`);
   sel.innerHTML = opts.join('');
+}
+
+function validClassTeacherSelection(staffId) {
+  if (!staffId) return true;
+  const staff = DB.get(KEYS.staff, []).find(s => s.id === staffId);
+  if (staff && isTeacherAccountStaffRole(staff.role)) return true;
+  alert('Choose a Teacher, Head Teacher or Assistant Head Teacher as Class Teacher, or select None. Support Staff cannot hold this role.');
+  return false;
 }
 
 /* ---------- grading & remark bands (school's own scale) ---------- */
@@ -3921,7 +3933,7 @@ function renderClasses() {
     list.innerHTML = classes.length ? classes.map(c => `<li><div><strong>${escapeHtml(c.name)}</strong><div class="meta">${DB.get(KEYS.students, []).filter(s => s.classId === c.id).length} student(s) on roll</div></div></li>`).join('') : '<li class="empty">No classes have been assigned to you yet.</li>';
     return;
   }
-  fillStaffSelect(document.getElementById('newClassTeacherSelect'), '');
+  fillStaffSelect(document.getElementById('newClassTeacherSelect'), '', true);
   if (document.getElementById('addClassForm')?.classList.contains('hidden')) renderClassSubjectChoices(document.getElementById('newClassSubjectChoices'), document.getElementById('newClassLevel')?.value || 'primary', null);
   const list = document.getElementById('classList');
   const classes = getAccessibleClasses();
@@ -3947,7 +3959,7 @@ function renderClasses() {
       </div>`;
     } else {
       const teacher = c.classTeacherId ? staffById[c.classTeacherId] : null;
-      const teacherPart = teacher ? `Class Teacher: ${escapeHtml(teacher.name)}` : 'Class Teacher: —';
+      const teacherPart = teacher ? `Class Teacher: ${escapeHtml(teacher.name)}${isTeacherAccountStaffRole(teacher.role) ? '' : ' · Role needs review'}` : 'Class Teacher: —';
       li.innerHTML = `<div class="class-list-main">
           <strong>${escapeHtml(c.name)}</strong>
           <div class="meta">${students.length} student(s) on roll</div>
@@ -3965,7 +3977,7 @@ function renderClasses() {
     const li = sel.closest('li');
     const classId = li.querySelector('.save-class').dataset.id;
     const c = classes.find(x => x.id === classId);
-    fillStaffSelect(sel, c ? c.classTeacherId : '');
+    fillStaffSelect(sel, c ? c.classTeacherId : '', true);
     const level = li.querySelector('.edit-class-level');
     const choices = li.querySelector('.class-subject-choices');
     renderClassSubjectChoices(choices, level.value, Array.isArray(c?.subjectIds) ? c.subjectIds : null);
@@ -3983,6 +3995,7 @@ function renderClasses() {
       const name = li.querySelector('.edit-class-name').value.trim();
       if (!name) return;
       const classTeacherId = li.querySelector('.edit-class-teacher').value;
+      if (!validClassTeacherSelection(classTeacherId)) return;
       const level = li.querySelector('.edit-class-level').value;
       if (!li.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
       const classes = DB.get(KEYS.classes, []);
@@ -4028,6 +4041,7 @@ document.getElementById('addClassBtn').addEventListener('click', () => {
     return;
   }
   const classTeacherId = document.getElementById('newClassTeacherSelect').value;
+  if (!validClassTeacherSelection(classTeacherId)) return;
   const level = newClassLevel.value;
   if (!addClassForm.querySelector('.class-subject-choices input:checked')) { alert('Select at least one subject for this class.'); return; }
   const ids = resolveClassSubjectIds(selectedClassSubjectIds(addClassForm, level));

@@ -64,6 +64,15 @@ service cloud.firestore {
         && subjectId in myUser().assignedSubjectIds;
     }
 
+    function validClassTeacher(schoolId, staffId) {
+      return staffId == '' || (
+        staffId is string && staffId.size() <= 250 && staffId.matches('^[^/]+$')
+        && exists(/databases/$(database)/documents/schools/$(schoolId)/staff/$(staffId))
+        && get(/databases/$(database)/documents/schools/$(schoolId)/staff/$(staffId)).data.get('role', '')
+          in ['Teacher', 'Head Teacher', 'Assistant Head Teacher', 'teacher', 'headteacher', 'assistantheadteacher']
+      );
+    }
+
     // A student's image manifest may retain an older classId after promotion.
     // Authorize by the student's CURRENT class; an old class must not retain access.
     function hasCurrentStudent(schoolId, studentId) {
@@ -271,8 +280,13 @@ service cloud.firestore {
       }
       match /classes/{classId} {
         allow read: if isHeadTeacher(schoolId) || hasClass(schoolId, classId);
-        allow create: if isHeadTeacher(schoolId) && notDeleted(schoolId, 'classes', classId);
-        allow update, delete: if isHeadTeacher(schoolId);
+        allow create: if isHeadTeacher(schoolId) && notDeleted(schoolId, 'classes', classId)
+          && validClassTeacher(schoolId, request.resource.data.get('classTeacherId', ''));
+        // Preserve an unchanged legacy assignment during an unrelated offline edit.
+        allow update: if isHeadTeacher(schoolId)
+          && (request.resource.data.get('classTeacherId', '') == resource.data.get('classTeacherId', '')
+            || validClassTeacher(schoolId, request.resource.data.get('classTeacherId', '')));
+        allow delete: if isHeadTeacher(schoolId);
       }
 
       match /students/{studentId} {

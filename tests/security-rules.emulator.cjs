@@ -36,6 +36,22 @@ before(async () => {
   });
 });
 after(async()=>{if(env)await env.cleanup();});
+test('class teacher direct writes reject support Staff while retaining unchanged legacy assignments',async()=>{
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,'schools/s/staff/role-teacher'),{name:'Teacher',role:'Teacher'});
+  await setDoc(doc(db,'schools/s/staff/role-security'),{name:'Security',role:'Security'});
+  await setDoc(doc(db,'schools/s/classes/legacy-security'),{name:'Legacy',classTeacherId:'role-security'});
+ });
+ const head=env.authenticatedContext('head').firestore();
+ const teacher=env.authenticatedContext('teacher').firestore();
+ await assertSucceeds(setDoc(doc(head,'schools/s/classes/role-valid'),{name:'Valid',classTeacherId:'role-teacher'}));
+ await assertFails(setDoc(doc(head,'schools/s/classes/role-invalid'),{name:'Invalid',classTeacherId:'role-security'}));
+ await assertFails(setDoc(doc(head,'schools/s/classes/role-valid'),{name:'Invalid edit',classTeacherId:'role-security'}));
+ await assertSucceeds(setDoc(doc(head,'schools/s/classes/role-valid'),{name:'Unassigned',classTeacherId:''}));
+ await assertSucceeds(setDoc(doc(head,'schools/s/classes/legacy-security'),{name:'Legacy edited',classTeacherId:'role-security'}));
+ await assertFails(setDoc(doc(teacher,'schools/s/classes/role-valid'),{name:'Forged',classTeacherId:'role-teacher'}));
+});
 test('admissions settings, code lookup, applications and audit remain server-only',async()=>{
  const paths=['admissionPublicCodes/OPAQUE','schools/s/admissionConfig/main',
   'schools/s/admissionClasses/class-one','schools/s/admissionAudit/event-one',
