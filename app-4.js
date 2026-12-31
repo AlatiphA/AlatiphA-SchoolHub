@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.290';
+const APP_VERSION = '40.1.291';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -3058,6 +3058,42 @@ function rolloverCounts(draft) {
   return counts;
 }
 
+function selectSchoolSetupTab(selectedTab) {
+  const tabs = document.querySelectorAll('#schoolSetupTabs [role="tab"]');
+  for (const tab of tabs) {
+    const selected = tab === selectedTab;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+
+document.getElementById('schoolSetupTabs')?.addEventListener('click', event => {
+  const tab = event.target.closest('[role="tab"]');
+  if (tab && !tab.hidden) selectSchoolSetupTab(tab);
+});
+
+document.getElementById('schoolSetupTabs')?.addEventListener('keydown', event => {
+  const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]:not([hidden])'));
+  const index = tabs.indexOf(event.target);
+  if (index < 0) return;
+  let next;
+  switch (event.key) {
+    case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+    case 'ArrowRight': next = (index + 1) % tabs.length; break;
+    case 'Home': next = 0; break;
+    case 'End': next = tabs.length - 1; break;
+    default: return;
+  }
+  event.preventDefault();
+  selectSchoolSetupTab(tabs[next]);
+  tabs[next].focus();
+});
+
+document.getElementById('saveTermSettings')?.addEventListener('click', () => {
+  document.getElementById('saveSettings').click();
+});
+
 function renderYearRollover() {
   const section = document.getElementById('yearRolloverSection');
   const host = document.getElementById('yearRolloverWorkspace');
@@ -3065,8 +3101,12 @@ function renderYearRollover() {
   if (!section || !host || !openBtn) return;
 
   const allowed = isHeadTeacher() || isActiveGuest();
-  section.classList.toggle('hidden', !allowed);
-  if (!allowed) return;
+  const yearTab = document.getElementById('setupYearTab');
+  yearTab.hidden = !allowed;
+  if (!allowed) {
+    if (!section.hidden) selectSchoolSetupTab(document.getElementById('setupSchoolTab'));
+    return;
+  }
 
   if (!yearRolloverDraft) {
     host.classList.add('hidden');

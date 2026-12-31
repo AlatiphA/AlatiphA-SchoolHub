@@ -247,7 +247,13 @@
   <!-- SETUP -->
   <section id="view-setup" class="view hidden">
     <h2>School Setup</h2>
-    <p class="setup-intro">Set your school details, term dates and report choices. Save when you finish reviewing the changes.</p>
+    <div class="setup-tabs" id="schoolSetupTabs" role="tablist" aria-label="School Setup">
+      <button type="button" role="tab" id="setupSchoolTab" aria-selected="true" aria-controls="setupSchoolPanel">School Settings</button>
+      <button type="button" role="tab" id="setupTermTab" aria-selected="false" aria-controls="setupTermPanel" tabindex="-1">Current Term</button>
+      <button type="button" role="tab" id="setupYearTab" aria-selected="false" aria-controls="yearRolloverSection" tabindex="-1" hidden>Academic Year</button>
+    </div>
+    <div id="setupSchoolPanel" class="setup-tab-panel" role="tabpanel" aria-labelledby="setupSchoolTab" tabindex="0">
+    <p class="setup-intro">Set your school details and report choices. Save when you finish reviewing the changes.</p>
     <div class="setup-panel">
       <div class="setup-panel-heading"><h3>School details</h3><p>These details appear on school records and report cards.</p></div>
       <div class="setup-fields">
@@ -274,37 +280,6 @@
       <button type="button" id="removeLogo" class="btn-text">Remove logo</button>
     </div>
       </div>
-    </div>
-    <div class="setup-panel">
-      <div class="setup-panel-heading"><h3>Current term</h3><p>Use these dates for attendance and term reports.</p></div>
-    <div class="row">
-      <label>Term
-        <select id="currentTerm">
-          <option value="Term 1">Term One (1)</option>
-          <option value="Term 2">Term Two (2)</option>
-          <option value="Term 3">Term Three (3)</option>
-        </select>
-      </label>
-      <label>Academic Year
-        <input type="text" id="currentYear" placeholder="e.g. 2026/2027">
-      </label>
-    </div>
-    <div class="row">
-      <label>Term Opens
-        <input type="date" id="termStartDate">
-      </label>
-      <label>Term Closes
-        <input type="date" id="termEndDate">
-      </label>
-    </div>
-    <div class="row">
-      <label>Times Open (calculated)
-        <input type="number" min="0" id="attendanceOutOf" readonly placeholder="Calculated from term dates and calendar">
-      </label>
-      <label>Next Term Begins
-        <input type="date" id="nextTermBegins">
-      </label>
-    </div>
     </div>
     <div class="setup-panel">
       <div class="setup-panel-heading"><h3>Reports and grading</h3><p>Choose the report layout, grading system and appearance.</p></div>
@@ -388,7 +363,45 @@
       <button id="syncNowBtn" class="btn-primary hidden">Sync Now</button>
     </div>
 
-    <div class="backup-section year-rollover-section" id="yearRolloverSection">
+    </div>
+    <div id="setupTermPanel" class="setup-tab-panel" role="tabpanel" aria-labelledby="setupTermTab" tabindex="0" hidden>
+    <div class="setup-panel">
+      <div class="setup-panel-heading"><h3>Current term</h3><p>Use these dates for attendance and term reports.</p></div>
+    <div class="row">
+      <label>Term
+        <select id="currentTerm">
+          <option value="Term 1">Term One (1)</option>
+          <option value="Term 2">Term Two (2)</option>
+          <option value="Term 3">Term Three (3)</option>
+        </select>
+      </label>
+      <label>Academic Year
+        <input type="text" id="currentYear" placeholder="e.g. 2026/2027">
+      </label>
+    </div>
+    <div class="row">
+      <label>Term Opens
+        <input type="date" id="termStartDate">
+      </label>
+      <label>Term Closes
+        <input type="date" id="termEndDate">
+      </label>
+    </div>
+    <div class="row">
+      <label>Times Open (calculated)
+        <input type="number" min="0" id="attendanceOutOf" readonly placeholder="Calculated from term dates and calendar">
+      </label>
+      <label>Next Term Begins
+        <input type="date" id="nextTermBegins">
+      </label>
+    </div>
+    </div>
+      <div class="setup-actions">
+        <button type="button" id="saveTermSettings" class="btn-primary">Save Settings</button>
+      </div>
+    </div>
+
+    <div class="setup-tab-panel year-rollover-section" id="yearRolloverSection" role="tabpanel" aria-labelledby="setupYearTab" tabindex="0" hidden>
       <div class="year-rollover-heading">
         <div>
           <h3 class="subsection-title">Academic Year Rollover</h3>
@@ -1633,7 +1646,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.290</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.291</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
