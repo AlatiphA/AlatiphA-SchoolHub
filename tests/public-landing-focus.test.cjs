@@ -24,3 +24,27 @@ test('public features use four groups covering the existing capabilities', () =>
     assert(grid.toLowerCase().includes(term), term);
   }
 });
+
+test('landing preview is a real fictional-data task and the help section retains public destinations', () => {
+  assert.match(html, /src="landing-attendance-demo\.png"[^>]+alt="[^"]*fictional pupils/);
+  assert(fs.statSync(path.join(__dirname, '..', 'landing-attendance-demo.png')).size > 1000);
+  for (const id of ['features', 'pricing', 'help', 'install', 'about', 'resources', 'contact']) {
+    assert(html.includes(`id="${id}"`), id);
+  }
+  assert(html.indexOf('class="public-preview"') < html.indexOf('id="features"'));
+  assert(html.indexOf('id="features"') < html.indexOf('id="pricing"'));
+  assert(html.indexOf('id="pricing"') < html.indexOf('id="help"'));
+  assert.equal((html.match(/data-public-install>Install App<\/button>/g) || []).length, 1);
+});
+
+test('public pricing distinguishes reports from attendance and matches the published amounts', () => {
+  const pricing = html.match(/id="pricing"[\s\S]*?<div class="public-price-grid">([\s\S]*?)<\/div>/)?.[1];
+  assert(pricing);
+  assert.deepEqual([...pricing.matchAll(/<h3>(.*?)<\/h3><strong>(.*?)<\/strong>/g)]
+    .map(match => [match[1], match[2]]), [
+      ['Report credits', 'GH₵0.20'], ['Termly reports', 'GH₵50'],
+      ['Yearly reports', 'GH₵120'], ['Termly attendance', 'GH₵50']
+    ]);
+  assert(pricing.includes('Attendance is separate.'));
+  assert(pricing.includes('Report cards are separate.'));
+});

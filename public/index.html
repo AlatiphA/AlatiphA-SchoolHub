@@ -46,7 +46,7 @@
     <a class="public-brand" href="#publicLanding" aria-label="SchoolHub home"><img src="icon-192.png" alt="" width="42" height="42"><span>AlatiphA <strong>SchoolHub</strong></span></a>
     <button type="button" class="public-menu-button" id="publicMenuButton" aria-expanded="false" aria-controls="publicNav">Menu</button>
     <nav id="publicNav" class="public-nav" aria-label="Public navigation">
-      <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#about">About</a><a href="#resources">Resources</a><a href="#contact">Contact &amp; Support</a>
+      <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#help">Help</a>
       <button type="button" id="publicThemeButton" aria-label="Theme: system. Change theme">Theme</button>
       <button type="button" data-public-auth="login">Sign In</button><button type="button" class="public-nav-primary" data-public-auth="signup">Get Started</button>
     </nav>
@@ -57,7 +57,7 @@
         <div class="public-actions"><button type="button" class="public-primary" data-public-auth="signup">Get Started</button><button type="button" class="public-secondary" data-public-auth="login">Sign In</button></div>
         <p class="public-small">A first sign-in and school setup require internet access.</p>
       </div>
-      <div class="public-preview"><picture><source media="(max-width: 600px)" srcset="landing-mobile-demo.png"><img src="landing-desktop-demo.png" alt="SchoolHub dashboard with fictional demonstration data" width="960" height="600" loading="lazy"></picture><span>Preview with demonstration data</span></div>
+      <figure class="public-preview"><p class="public-preview-eyebrow">SchoolHub in action</p><img src="landing-attendance-demo.png" alt="SchoolHub attendance table showing two fictional pupils marked Present and one marked Absent" width="416" height="496" loading="lazy" decoding="async"><figcaption><strong>Mark pupil attendance</strong><span>Actual light-theme SchoolHub screen with fictional records.</span></figcaption></figure>
     </section>
     <section class="public-section" id="features" aria-labelledby="publicFeaturesHeading"><p class="public-eyebrow">What SchoolHub does</p><h2 id="publicFeaturesHeading">The daily work of a school, together.</h2><div class="public-feature-grid">
       <article><h3>Students</h3><p>Keep pupil records, mark attendance, follow up on absences and manage admissions.</p></article>
@@ -65,11 +65,20 @@
       <article><h3>Money</h3><p>Manage school fees, receipts, balances and financial reports.</p></article>
       <article><h3>Administration</h3><p>Manage staff, teacher access, classes and subjects. Work offline and sync authorized records when connected.</p></article>
     </div></section>
-    <section class="public-section public-accent-section" id="pricing" aria-labelledby="publicPricingHeading"><p class="public-eyebrow">Published pricing</p><h2 id="publicPricingHeading">Choose what your school needs.</h2><p>Prices are in Ghana cedis. Payment and activation are handled through SchoolHub's existing billing process.</p><div class="public-price-grid"><article><strong>GH₵0.20</strong><span>per report</span></article><article><strong>GH₵50</strong><span>unlimited reports for one term</span></article><article><strong>GH₵120</strong><span>unlimited reports for 12 months</span></article><article><strong>GH₵50</strong><span>attendance for one term</span></article></div><a href="refund.html">Read the refund policy</a></section>
-    <section class="public-section" id="about" aria-labelledby="publicAboutHeading"><p class="public-eyebrow">About us</p><h2 id="publicAboutHeading">Built for the work schools do every day.</h2><p>AlatiphA SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia, in Ghana. Schools manage their own accounts and records within the SchoolHub application.</p></section>
-    <section class="public-section public-accent-section" id="resources" aria-labelledby="publicResourcesHeading"><p class="public-eyebrow">Educational resources</p><h2 id="publicResourcesHeading">More tools for educators.</h2><div class="public-resource-grid"><a data-public-resource="promo" href="https://ges-promohub.web.app/">GES Promotion Past Questions / PromoHub <span aria-hidden="true">Open</span></a><a data-public-resource="guide" href="complete-user-guide.html">SchoolHub User Guide <span aria-hidden="true">Open</span></a></div></section>
-    <section class="public-section public-contact" id="contact" aria-labelledby="publicContactHeading"><p class="public-eyebrow">Contact &amp; support</p><h2 id="publicContactHeading">Need help with SchoolHub?</h2><p>Read the <a href="faq.html">FAQ</a> or the <a href="complete-user-guide.html">complete user guide</a>. You can also contact the operator directly.</p><a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a><a href="tel:+233243443688">+233 24 344 3688</a><p>P. O. Box 28, Tamale, Ghana</p></section>
-    <section class="public-section public-install" id="install" aria-labelledby="publicInstallHeading"><p class="public-eyebrow">Install SchoolHub</p><h2 id="publicInstallHeading">Keep SchoolHub close at hand.</h2><p>Use Install App to open your browser's installation prompt where supported. Chrome and Edge also offer Install app in their menus; Samsung Internet offers Add page to or Add to Home screen; on iPhone and iPad, use Safari's Share menu and Add to Home Screen. Other browsers may provide a similar menu option.</p><button type="button" class="public-primary" data-public-install>Install App</button><p class="public-small">Open SchoolHub online once and allow the app to finish saving its offline files before relying on offline access. An existing signed-in school workspace opens offline when its verified data is saved on this device.</p></section>
+    <section class="public-section public-accent-section" id="pricing" aria-labelledby="publicPricingHeading"><p class="public-eyebrow">Published pricing</p><h2 id="publicPricingHeading">Choose what your school needs.</h2><p>These are SchoolHub service prices in Ghana cedis, separate from pupil school fees. Report packages and attendance are purchased separately.</p><div class="public-price-grid">
+      <article><h3>Report credits</h3><strong>GH₵0.20</strong><p>Per generated pupil report card. Buy credits as needed.</p></article>
+      <article><h3>Termly reports</h3><strong>GH₵50</strong><p>Unlimited report cards for the saved school term and academic year. Attendance is separate.</p></article>
+      <article><h3>Yearly reports</h3><strong>GH₵120</strong><p>Unlimited report cards for 12 months from activation. Attendance is separate.</p></article>
+      <article><h3>Termly attendance</h3><strong>GH₵50</strong><p>Attendance access for one school term, shared by its teachers. Report cards are separate.</p></article>
+    </div><p class="public-price-note">New purchases use manual MoMo payment and owner verification. Sending a transaction ID does not activate a package.</p><a href="refund.html">Read the refund policy</a></section>
+    <section class="public-section public-help" id="help" aria-labelledby="publicHelpHeading"><p class="public-eyebrow">Help and information</p><h2 id="publicHelpHeading">Need a hand?</h2><div class="public-help-grid">
+      <section class="public-help-panel public-install" id="install" aria-labelledby="publicInstallHeading"><h3 id="publicInstallHeading">Install SchoolHub</h3><p>Use Install App when your browser offers it. On Samsung Internet, choose Add page to or Add to Home screen; on iPhone or iPad, use Safari’s Share menu.</p><button type="button" class="public-primary" data-public-install>Install App</button><p class="public-small">Open SchoolHub online once so its offline files can be saved.</p></section>
+      <div class="public-help-panel public-help-links"><h3>Help and guides</h3><a href="faq.html">Help &amp; FAQ</a><a data-public-resource="guide" href="complete-user-guide.html">SchoolHub User Guide</a><a href="mailto:alatipha@ymail.com">Email support</a></div>
+    </div><div class="public-help-details">
+      <p id="about"><strong>About SchoolHub.</strong> Operated in Ghana by Abdul-Latif Ahmed, trading as AlatiphA Multimedia.</p>
+      <p id="resources"><strong>More teacher tools.</strong> <a data-public-resource="promo" href="https://ges-promohub.web.app/">GES Promotion Past Questions / PromoHub</a></p>
+      <p id="contact"><strong>Contact.</strong> <a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a> · <a href="tel:+233243443688">+233 24 344 3688</a> · P. O. Box 28, Tamale, Ghana</p>
+    </div></section>
   </main>
   <footer class="public-footer" data-public-footer aria-label="SchoolHub public footer"></footer>
 </div>
@@ -1707,7 +1716,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.298</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.299</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">

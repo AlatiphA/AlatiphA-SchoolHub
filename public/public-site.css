@@ -66,3 +66,32 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 .public-actions>button{flex:1 1 0;max-width:210px;min-width:0;min-height:48px;white-space:nowrap}
 .public-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:600px){.public-feature-grid{grid-template-columns:1fr}}
+
+/* Show one real task at a readable size, followed by compact plans and help. */
+.public-preview{width:min(100%,450px);max-width:450px;margin:0 auto;padding:16px}
+.public-preview img{width:100%;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;border:1px solid var(--rule);border-radius:12px}
+.public-preview .public-preview-eyebrow{margin:0 0 10px;color:var(--gold);font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.public-preview figcaption{margin-top:10px;line-height:1.4}
+.public-preview figcaption strong{display:block;font-size:1rem}
+.public-preview figcaption span{display:block;margin:3px 0 0;color:var(--muted);font-size:.86rem}
+.public-price-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.public-price-grid article{display:flex;flex-direction:column;gap:6px;padding:18px}
+#publicLanding .public-price-grid h3{margin:0;color:var(--paper);font-size:1rem}
+.public-price-grid article p{margin:0;color:var(--muted);font-size:.95rem;line-height:1.5}
+.public-price-note{margin:18px 0 0;color:var(--muted);font-size:.93rem}
+.public-help-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.public-help-panel{min-width:0;padding:20px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+#publicLanding .public-help-panel h3{margin:0 0 10px;font-size:1.08rem}
+.public-help-panel p{margin:0 0 14px;color:var(--muted);line-height:1.5}
+.public-help-panel .public-small{margin:12px 0 0}
+.public-help-links a{display:flex;align-items:center;min-height:44px;padding:9px 0;border-bottom:1px solid var(--rule);color:var(--paper);text-decoration:none}
+.public-help-links a:last-child{border-bottom:0}
+.public-help-links a:hover,.public-help-details a:hover{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+.public-help-details{margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
+.public-help-details p{margin:8px 0;color:var(--muted);line-height:1.5}
+.public-help-details strong{color:var(--paper)}
+.public-help-details a{color:var(--gold);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+#about,#resources,#contact,#install{scroll-margin-top:24px}
+@media(max-width:600px){.public-preview{max-width:360px}.public-help-grid,.public-price-grid{grid-template-columns:1fr}.public-help-panel{padding:18px}.public-help{padding-top:40px;padding-bottom:40px}}
+/* Signed-out support is available through Help; keep its redundant chat bubble off the landing page. */
+html.publicLanding .support-chat{display:none!important}
