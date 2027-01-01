@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="school-chat.css">
 <link rel="stylesheet" href="support-chat.css">
 <link rel="stylesheet" href="secret-visibility.css">
+<link rel="stylesheet" href="public-site.css">
 <script src="firebase-config.js"></script>
 
 <script>
@@ -40,6 +41,35 @@
 </head>
 <body>
 
+<div id="publicLanding" aria-label="SchoolHub public information">
+  <header class="public-header">
+    <a class="public-brand" href="#publicLanding" aria-label="SchoolHub home"><img src="icon-192.png" alt="" width="42" height="42"><span>AlatiphA <strong>SchoolHub</strong></span></a>
+    <button type="button" class="public-menu-button" id="publicMenuButton" aria-expanded="false" aria-controls="publicNav">Menu</button>
+    <nav id="publicNav" class="public-nav" aria-label="Public navigation">
+      <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#about">About</a><a href="#resources">Resources</a><a href="#contact">Contact &amp; Support</a>
+      <button type="button" id="publicThemeButton" aria-label="Theme: system. Change theme">Theme</button>
+      <button type="button" data-public-auth="login">Sign In</button><button type="button" class="public-nav-primary" data-public-auth="signup">Get Started</button>
+    </nav>
+  </header>
+  <main>
+    <section class="public-hero" aria-labelledby="publicHeroHeading">
+      <div class="public-hero-copy"><p class="public-eyebrow">School management, all in one place</p><h1 id="publicHeroHeading" tabindex="-1">Manage Your School Smarter, Not Harder.</h1><p class="public-lead">Simplify attendance, assessments, report cards, school fees, admissions and administration with one powerful platform.</p>
+        <div class="public-actions"><button type="button" class="public-primary" data-public-auth="signup">Get Started</button><button type="button" class="public-secondary" data-public-auth="login">Sign In</button><button type="button" class="public-text-button" data-public-install>Install App</button></div>
+        <p class="public-small">Open SchoolHub in your browser or install it on your device. A first sign-in and school setup require internet access.</p>
+      </div>
+      <div class="public-preview"><picture><source media="(max-width: 600px)" srcset="landing-mobile-demo.png"><img src="landing-desktop-demo.png" alt="SchoolHub dashboard with fictional demonstration data" width="960" height="600" loading="lazy"></picture><span>Preview with demonstration data</span></div>
+    </section>
+    <section class="public-section" id="features" aria-labelledby="publicFeaturesHeading"><p class="public-eyebrow">What SchoolHub does</p><h2 id="publicFeaturesHeading">The daily work of a school, together.</h2><div class="public-feature-grid">
+      <article><h3>Student Management</h3><p>Keep pupil details and school records together.</p></article><article><h3>Attendance Management</h3><p>Record attendance and follow up on absences.</p></article><article><h3>Assessments and Grades</h3><p>Manage marks, grading and progress.</p></article><article><h3>Report Cards and Broadsheets</h3><p>Prepare printable academic reports.</p></article><article><h3>Fees and Receipts</h3><p>Record charges, payments and receipts.</p></article><article><h3>Financial Reporting</h3><p>Review fee balances and financial summaries.</p></article><article><h3>Staff Management</h3><p>Maintain staff records and teacher access.</p></article><article><h3>Admissions</h3><p>Publish a school application form and review submissions.</p></article><article><h3>Offline Functionality</h3><p>Use a prepared school workspace during a connection loss.</p></article><article><h3>Secure Cloud Synchronization</h3><p>Sync authorized school records when connected.</p></article><article><h3>School Administration</h3><p>Configure classes, subjects and school settings.</p></article>
+    </div></section>
+    <section class="public-section public-accent-section" id="pricing" aria-labelledby="publicPricingHeading"><p class="public-eyebrow">Published pricing</p><h2 id="publicPricingHeading">Choose what your school needs.</h2><p>Prices are in Ghana cedis. Payment and activation are handled through SchoolHub's existing billing process.</p><div class="public-price-grid"><article><strong>GH₵0.20</strong><span>per report</span></article><article><strong>GH₵50</strong><span>unlimited reports for one term</span></article><article><strong>GH₵120</strong><span>unlimited reports for 12 months</span></article><article><strong>GH₵50</strong><span>attendance for one term</span></article></div><a href="refund.html">Read the refund policy</a></section>
+    <section class="public-section" id="about" aria-labelledby="publicAboutHeading"><p class="public-eyebrow">About us</p><h2 id="publicAboutHeading">Built for the work schools do every day.</h2><p>AlatiphA SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia, in Ghana. Schools manage their own accounts and records within the SchoolHub application.</p></section>
+    <section class="public-section public-accent-section" id="resources" aria-labelledby="publicResourcesHeading"><p class="public-eyebrow">Educational resources</p><h2 id="publicResourcesHeading">More tools for educators.</h2><div class="public-resource-grid"><a data-public-resource="pasco" href="https://alatipha.github.io/GES-Pasco/">AlatiphA GES Pasco <span aria-hidden="true">Open</span></a><a data-public-resource="promo" href="https://alatipha.github.io/AlatiphA-GES-PromoHub/">GES Promotion Past Questions / PromoHub <span aria-hidden="true">Open</span></a><a data-public-resource="guide" href="complete-user-guide.html">SchoolHub User Guide <span aria-hidden="true">Open</span></a></div></section>
+    <section class="public-section public-contact" id="contact" aria-labelledby="publicContactHeading"><p class="public-eyebrow">Contact &amp; support</p><h2 id="publicContactHeading">Need help with SchoolHub?</h2><p>Read the <a href="faq.html">FAQ</a> or the <a href="complete-user-guide.html">complete user guide</a>. You can also contact the operator directly.</p><a href="mailto:alatipha@ymail.com">alatipha@ymail.com</a><a href="tel:+233243443688">+233 24 344 3688</a><p>P. O. Box 28, Tamale, Ghana</p></section>
+    <section class="public-section public-install" id="install" aria-labelledby="publicInstallHeading"><p class="public-eyebrow">Install SchoolHub</p><h2 id="publicInstallHeading">Keep SchoolHub close at hand.</h2><p>Use Install App to open your browser's installation prompt where supported. Chrome and Edge also offer Install app in their menus; Samsung Internet offers Add page to or Add to Home screen; on iPhone and iPad, use Safari's Share menu and Add to Home Screen. Other browsers may provide a similar menu option.</p><button type="button" class="public-primary" data-public-install>Install App</button><p class="public-small">Open SchoolHub online once and allow the app to finish saving its offline files before relying on offline access. An existing signed-in school workspace opens offline when its verified data is saved on this device.</p></section>
+  </main>
+  <footer class="public-footer" data-public-footer aria-label="SchoolHub public footer"></footer>
+</div>
 
 
 <div id="sessionRestoreGate" aria-live="polite" aria-busy="true">
@@ -53,6 +83,7 @@
 <div id="authGate">
   <div class="lock-box auth-card">
     <a class="auth-brand" href="./"><img src="icon-192.png" alt="" width="36" height="36"><span>AlatiphA SchoolHub</span></a>
+    <button type="button" id="authBackToLanding" class="auth-install-link">← Back to SchoolHub information</button>
     <h2 id="authHeading">Welcome back</h2>
     <p id="authSubtitle" class="auth-subtitle">Sign in to your school account.</p>
     <div id="authFormFields">
@@ -1244,12 +1275,12 @@
 <details><summary>Can I record supervision for last week or earlier?</summary><div class="inline-doc-answer"><p>Yes. In Supervision and Observation, use the week tabs to choose a week, or select a prior Friday in Go to week ending (Friday). Use This week to return. Record when the check actually happened in Date checked, and confirm the correct academic year and term. Saved term dates select the academic year and term automatically. Missing or overlapping dates require manual confirmation. Outstanding checks lists teacher/class pairs still unrecorded for the selected period, based on current teaching assignments; historical staffing may differ. Choose Record check beside a pair to preselect it. Use the teacher/class filters to find saved records. Existing records, teacher feedback and saved drafts are retained.</p></div></details>
 <details><summary>Which changes update automatically on another device?</summary><div class="inline-doc-answer"><p>Classes, students and notifications receive live updates. Selected grades and pupil attendance registers update while open; calendar and teacher attendance update while Attendance is open. Other areas check about every 30 seconds while the app is visible and online, including staff, subjects, settings, remarks, teacher assignments, fees, billing and supervision. Operations checks about every 15 seconds while open. Refresh pauses for changed forms and open dialogs. Finish the operation or leave/reopen the view; manual Refresh remains available. Offline drafts are not automatically submitted.</p></div></details>
 <details><summary>How do I message a school or user?</summary><div class="inline-doc-answer"><p>In Owner Administration, choose Message school or open Access &amp; users → Message user. Review the selected audience, title and message before sending. Archived schools must first be restored. Restrictions cannot erase previously saved offline copies.</p></div></details></section>
-<section class="inline-doc-support"><p><strong>SchoolHub help · Updated 29 December 2026</strong></p><p>Search questions and answers above, or choose Head Teacher, Teacher or Parent / Guardian to see role-specific guidance alongside general answers. Start with installation below, then sign in, prepare school records and follow the daily workflows. The Admissions section covers the public application link, school decisions and records. Later sections cover syncing, conflict review, backups and troubleshooting. Distinguish a local save, an unsent draft and server confirmation. Open the Complete user guide for longer step-by-step instructions.</p></section>
+<section class="inline-doc-support"><p><strong>SchoolHub help · Updated 1 January 2027</strong></p><p>Search questions and answers above, or choose Head Teacher, Teacher or Parent / Guardian to see role-specific guidance alongside general answers. Start with installation below, then sign in, prepare school records and follow the daily workflows. The Admissions section covers the public application link, school decisions and records. Later sections cover syncing, conflict review, backups and troubleshooting. Distinguish a local save, an unsent draft and server confirmation. Open the Complete user guide for longer step-by-step instructions.</p></section>
 
       <section class="inline-doc-section">
         <h2>Install SchoolHub and keep it updated</h2>
         <details><summary>Where do I start?</summary><div class="inline-doc-answer"><p>With internet available, open <a href="https://alatipha-schoolhub.web.app/">SchoolHub</a> in a supported browser. You can use it in the browser or install it as an app. Installing does not create a school or account; sign in, create an account or use the Guest trial in the next step.</p></div></details>
-        <details><summary>How do I install SchoolHub?</summary><div class="inline-doc-answer"><ol><li>Open SchoolHub online on the device you want to use.</li><li>On the Sign in or Sign up screen, choose <strong>Install SchoolHub on this device</strong>. You can also use the available install banner or your browser’s Install app/Add to Home Screen option. Inside the workspace, use <strong>Help &amp; About → Install SchoolHub</strong>.</li><li>Follow the device prompt and open SchoolHub from its app icon.</li></ol><p>The install button hides when SchoolHub is already running as an installed app. If your browser does not offer a direct prompt, the button explains how to use its menu. Installing does not create an account or load an uncached school; first sign-in and school loading need internet.</p></div></details>
+        <details><summary>How do I install SchoolHub?</summary><div class="inline-doc-answer"><ol><li>Open SchoolHub online on the device you want to use.</li><li>On the public SchoolHub page, choose <strong>Install App</strong>. The Sign in or Sign up screen also offers <strong>Install SchoolHub on this device</strong>. You can also use the available install banner or your browser’s Install app/Add to Home Screen option. Inside the workspace, use <strong>Help &amp; About → Install SchoolHub</strong>.</li><li>Follow the device prompt and open SchoolHub from its app icon.</li></ol><p>The install button hides when SchoolHub is already running as an installed app. If your browser does not offer a direct prompt, the button explains how to use its menu. Installing does not create an account or load an uncached school; first sign-in and school loading need internet.</p></div></details>
         <details><summary>The app looks outdated. What should I do?</summary><div class="inline-doc-answer"><p>Open <strong>Profile → About</strong> while online. Use <strong>Check for updates</strong>, wait for the download, then choose <strong>Install update</strong>. If a check fails or you are offline, reconnect and retry. Use <strong>Settings → System Health</strong> for diagnostics. Keep pending records and drafts; do not clear app data to force an update.</p></div></details>
         <details><summary>How are service-worker updates handled?</summary><div class="inline-doc-answer"><p>Open <strong>Profile → About</strong> to see the installed version, latest release, last checked time and a clear update status. Choose <strong>Check for updates</strong> while online. Wait while a release downloads; <strong>Install update</strong> appears only when it is ready. Save open form entries before installing because the app reloads. Saved records and queued uploads remain on this device. The release number advances when changed app content is prepared for deployment.</p></div></details>
       </section>
@@ -1258,7 +1289,7 @@
         <h2>Getting started &amp; accounts</h2>
         <details><summary>What is AlatiphA SchoolHub?</summary><div class="inline-doc-answer"><p>SchoolHub manages school setup, staff, classes, subjects, students, attendance, grades, remarks, reports, Supervision and Observation, Fees &amp; Receipts (FIS), stores and inventory, stock requests, assets, liabilities, notifications, backups and academic-year rollover.</p></div></details>
         <details><summary>Why must I verify a new signup email?</summary><div class="inline-doc-answer"><p>New email/password signups receive a verification email. Open its link, return to SchoolHub and use the verification check before creating or joining a school. Check Spam/Junk and the address you entered; use resend when the waiting period finishes. Google sign-in supplies its verified email. Email verification proves access to the address; Head Teacher approval still controls teacher membership.</p></div></details>
-        <details><summary>What are my sign-in options?</summary><div class="inline-doc-answer"><p>The login page keeps <strong>email/password Sign in and Sign up first</strong>. <strong>Continue with Google</strong> appears below those options. Use the same account each time so SchoolHub returns you to the correct identity.</p></div></details>
+        <details><summary>What are my sign-in options?</summary><div class="inline-doc-answer"><p>On the public page, choose <strong>Sign In</strong> for an existing account or <strong>Get Started</strong> to register. The account form keeps <strong>email/password Sign in and Sign up first</strong>. <strong>Continue with Google</strong> appears below those options. Use the same account each time so SchoolHub returns you to the correct identity.</p></div></details>
         <details><summary>Can the Head Teacher create a teacher login?</summary><div class="inline-doc-answer"><p>Yes. Add the person's name and email in <strong>Staff</strong>, then open <strong>Manage Teachers → Create a teacher account</strong>. An unlinked Teacher, Head Teacher or Assistant Head Teacher Staff record can be selected; support staff cannot. A Staff record already linked to an account cannot receive a second login. The new account has <strong>Teacher permissions</strong>, even when its Staff role is Head Teacher; it does not grant another Head Teacher administrator account. Copy the one-time initial password and give it privately to the person. They sign in and verify the email before SchoolHub activates the linked account. Assign classes and subjects in Manage Teachers. The person can change the password in <strong>Profile → Account Security</strong>. Teachers may still sign up themselves and join with the school code.</p></div></details>
         <details><summary>Does Continue with Google automatically join a school?</summary><div class="inline-doc-answer"><p>No. Google sign-in only authenticates the person. A Teacher must still choose to join an existing school, enter the school's join code, wait for Head Teacher approval, and receive class/subject assignments before entering the school workspace.</p></div></details>
         <details><summary>Why can a Google user appear in Firebase Authentication but not in Manage Teachers?</summary><div class="inline-doc-answer"><p>Firebase Authentication confirms that the Google account signed in successfully. The account appears in <strong>Manage Teachers</strong> only after the user completes SchoolHub's join-school process with the correct join code so a pending school membership is created.</p></div></details>
@@ -1450,7 +1481,7 @@
         <details><summary>What does Sync Pending mean?</summary><div class="inline-doc-answer"><p>A supported record change is saved on this device and waiting for upload. It survives closing and reopening when local storage is available. Several changes to one pupil can still count as <strong>1 pending</strong>; the count is not the number of fields you edited. Reconnect and keep the app open until verification and upload finish. A saved form draft is separate from the upload queue.</p></div></details>
         <details><summary>Does SchoolHub use Background Sync?</summary><div class="inline-doc-answer"><p>Yes, where the browser supports the native Background Sync API. It works with SchoolHub's existing pending queues rather than replacing them. If native Background Sync is unavailable, reconnect/reopen recovery still remains available.</p></div></details>
         <details><summary>What happens if the PWA is completely closed?</summary><div class="inline-doc-answer"><p>Saved edits and drafts remain on the same device. Supported browsers may upload queued records through Background Sync after the window closes, but timing is not guaranteed. Reopen SchoolHub with internet and wait for confirmation if a save remains pending. <strong>My Details and stock request drafts are not submitted automatically</strong>. Signing out stops background uploads.</p></div></details>
-        
+
         <details><summary>What should I do if Sync Pending does not clear?</summary><div class="inline-doc-answer"><p>Keep the browser data intact and open <strong>Profile → Settings → Sync Center → Sync Everything</strong>. Read <strong>Pending school data</strong>, including the section and any class/date or error. Unrelated sections can finish even when another is blocked. For setup, attendance, grades or remarks, use <strong>Review conflicting edits</strong> when a comparison is needed. Fee and stock requests retain their original identifiers; review their own pending-save controls before entering another copy.</p></div></details>
       </section>
 
@@ -1465,8 +1496,8 @@
 
       <section class="inline-doc-section">
         <h2>Sync Center &amp; conflict review</h2>
-        
-        
+
+
         <details><summary>How do I resolve a conflicting edit?</summary><div class="inline-doc-answer"><p>In <strong>Sync Center → Review conflicting edits</strong>, select a pending record and choose <strong>Review saved edits</strong>. Compare the cloud and local values. Choose <strong>Keep this device’s value</strong> or <strong>Use cloud value</strong> for every conflict, then <strong>Apply reviewed choices and retry</strong>. Cloud-only changes are preserved. An original recovery copy is saved locally first. A newer remote change can require another review.</p></div></details>
         <details><summary>Why can a cleared record not be restored through conflict review?</summary><div class="inline-doc-answer"><p>Review cannot recreate a record deleted or cleared elsewhere. The pending edit stays available on this device. Read the error and ask the Head Teacher to review the record’s history before entering a replacement.</p></div></details>
         <details><summary>Does “Image cache appears synchronized” mean all data is synced?</summary><div class="inline-doc-answer"><p>No. It describes accessible image coverage. Check <strong>Pending school data</strong> separately. <strong>Sync Everything</strong> attempts data, fee and operations queues and images; a blocked section remains visible while other work can finish.</p></div></details>
@@ -1509,10 +1540,10 @@
 
       <section class="inline-doc-section">
         <h2>Security &amp; troubleshooting</h2>
-        
+
         <details><summary>What is the PIN Lock?</summary><div class="inline-doc-answer"><p>The optional PIN Lock is a local privacy screen for a shared device. It does not replace your Firebase account password or the Head Teacher/Teacher permission system.</p></div></details>
         <details><summary>Where can I check the app status?</summary><div class="inline-doc-answer"><p>Use <strong>Profile → Settings → System Health</strong> for service, storage, service-worker and data checks, and <strong>Profile → Settings → Sync Center</strong> for cloud synchronization.</p></div></details>
-        
+
       </section>
 
       <section class="inline-doc-section">
@@ -1534,7 +1565,7 @@
     </div>
 </template>
 
-<template id="inlineDocTemplatePrivacy"><p class="effective">Effective: 29 December 2026</p>
+<template id="inlineDocTemplatePrivacy"><p class="effective">Effective: 1 January 2027</p>
 <p class="notice">This notice explains how AlatiphA SchoolHub handles information used to run a school workspace. SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia. Schools and authorized users are responsible for entering information they are permitted to manage.</p>
 
 <h2>1. Information SchoolHub can handle</h2>
@@ -1599,7 +1630,7 @@
 
 <p class="muted">This notice may be updated when SchoolHub features, storage practices or service providers change. The effective date above identifies this version.</p></template>
 
-<template id="inlineDocTemplateTerms"><p class="effective">Effective: 29 December 2026</p>
+<template id="inlineDocTemplateTerms"><p class="effective">Effective: 1 January 2027</p>
 <p class="notice">AlatiphA SchoolHub is operated by Abdul-Latif Ahmed, trading as AlatiphA Multimedia. By using it, you agree to use the service only for lawful school administration and only with information and access you are authorized to manage.</p>
 
 <h2>1. The service</h2>
@@ -1656,7 +1687,7 @@
 <div id="aboutDialog" class="about-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-box dialog-fixed-shell">
     <div class="dialog-fixed-header">
-      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.294</strong></p></div>
+      <div><h2 id="aboutTitle">AlatiphA SchoolHub</h2><p class="about-version">Installed version <strong id="aboutVersion">40.1.295</strong></p></div>
       <button type="button" id="aboutCloseBtn" class="dialog-close-icon" data-dismiss-ui="header" aria-label="Close About SchoolHub" title="Close">&times;</button>
     </div>
     <div class="dialog-scroll-content">
@@ -1685,6 +1716,7 @@
 </div>
 
 <script src="feature-libraries.js"></script>
+<script src="public-site.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-app-compat.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-auth-compat.js"></script>
 <script src="vendor/cdn/firebase/13.4.0/firebase-firestore-compat.js"></script>

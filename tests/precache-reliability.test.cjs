@@ -42,7 +42,9 @@ function worker(fetchAsset){
 
 test('all mandatory bundles are local and the removed entries are absent',()=>{
   const w=worker();
-  assert.equal(w.required.length,100);
+  assert.equal(w.required.length,102);
+  assert(w.required.includes('./public-site.css'));
+  assert(w.required.includes('./public-site.js'));
   assert(w.required.includes('./refund.html'));
   assert.equal(new Set(w.required).size,w.required.length);
   assert(w.required.every(asset=>asset.startsWith('./')));

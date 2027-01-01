@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.294';
+const APP_VERSION = '40.1.295';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -710,8 +710,10 @@ async function signOutAndReset() {
   renderAuthForm();
   showAuthGate();
 
+  let signedOut = false;
   try {
     await firebase.auth().signOut();
+    signedOut = true;
   } catch (err) {
     // Sign-out failures must not trap the user behind a loading screen. The
     // local session has already been invalidated. Show the error on the clean
@@ -723,7 +725,8 @@ async function signOutAndReset() {
       hideSyncingMessage();
       hideSchoolChoiceGate(); hidePendingGate(); hideDisabledGate();
       renderAuthForm();
-      showAuthGate();
+      if (signedOut) showPublicLanding();
+      else showAuthGate();
     }
     manualSignOutInProgress = false;
   }
@@ -14359,7 +14362,7 @@ document.getElementById('syncNowBtn').addEventListener('click', () => {
 
 function showSessionRestoring() {
   document.documentElement.classList.add('sessionRestoring');
-  document.documentElement.classList.remove('authing');
+  document.documentElement.classList.remove('authing', 'publicLanding');
   const heading = document.getElementById('authHeading');
   if (heading) heading.textContent = 'Restoring your session…';
   const fields = document.getElementById('authFormFields');
@@ -14368,8 +14371,27 @@ function showSessionRestoring() {
   if (msg) { msg.textContent = 'Please wait while SchoolHub restores your session.'; msg.classList.remove('hidden'); }
 }
 function hideSessionRestoring() { document.documentElement.classList.remove('sessionRestoring'); }
-function showAuthGate() { window.closeSchoolHubDrawer?.({focus:false,save:false}); document.documentElement.classList.add('authing'); document.documentElement.classList.remove('sessionRestoring'); document.getElementById('schoolHubFloatingPill')?.remove(); }
+function showAuthGate() { window.closeSchoolHubDrawer?.({focus:false,save:false}); document.documentElement.classList.add('authing'); document.documentElement.classList.remove('sessionRestoring', 'publicLanding'); document.getElementById('schoolHubFloatingPill')?.remove(); }
 function hideAuthGate() { document.documentElement.classList.remove('authing'); }
+function showPublicLanding() {
+  window.closeSchoolHubDrawer?.({focus:false,save:false});
+  document.documentElement.classList.remove('sessionRestoring', 'authing');
+  document.documentElement.classList.add('publicLanding');
+  document.getElementById('schoolHubFloatingPill')?.remove();
+}
+function openPublicAuth(mode) {
+  authMode = mode === 'signup' ? 'signup' : 'login';
+  renderAuthForm();
+  showAuthGate();
+  document.getElementById('authEmail')?.focus();
+}
+document.querySelectorAll('[data-public-auth]').forEach(button => button.addEventListener('click', () => openPublicAuth(button.dataset.publicAuth)));
+document.getElementById('authBackToLanding')?.addEventListener('click', () => {
+  if (!window.firebase?.auth?.().currentUser) {
+    showPublicLanding();
+    document.getElementById('publicHeroHeading')?.focus();
+  }
+});
 function showSchoolChoiceGate() { document.documentElement.classList.add('schoolChoice'); }
 function hideSchoolChoiceGate() { document.documentElement.classList.remove('schoolChoice'); }
 function showPendingGate(data) {
@@ -15784,7 +15806,7 @@ function initAuth() {
       } else {
         hideSchoolChoiceGate(); hidePendingGate(); hideDisabledGate();
         renderAuthForm();
-        showAuthGate();
+        showPublicLanding();
       }
     }
   });
@@ -15918,6 +15940,7 @@ function proceedToApp() {
   if (FIREBASE_ENABLED && !sessionReady) return;
   if (FIREBASE_ENABLED && currentUid && currentStatus !== 'active') return;
   if (currentStatus === 'active' && sessionReady) hideSessionRestoring();
+  document.documentElement.classList.remove('publicLanding');
   ensureDefaults();
   renderPinSection();
   if (!FIREBASE_ENABLED || sessionDataReady) loadSettingsForm();

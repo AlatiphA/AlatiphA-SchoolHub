@@ -7,6 +7,14 @@
   let installed = false;
   const isStandalone = () => installed || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const manualInstructions = () => {
+    const agent = navigator.userAgent;
+    if (/SamsungBrowser/i.test(agent)) return 'In Samsung Internet, open the browser menu and choose Add page to, then Home screen. If SchoolHub is already installed, open it from your apps.';
+    if (isIOS) return 'In Safari, tap Share, then Add to Home Screen. Open SchoolHub from its new icon.';
+    if (/Edg\//i.test(agent)) return 'In Microsoft Edge, open the menu and choose Apps, then Install this site as an app. If it is already installed, open it from your apps.';
+    if (/Chrome\//i.test(agent)) return 'In Chrome, open the menu and choose Install app or Add to Home screen. If SchoolHub is already installed, open it from your apps.';
+    return 'Open your browser menu and look for Install app or Add to Home Screen. If your browser does not offer installation, try Chrome, Edge, Samsung Internet or Safari on iOS.';
+  };
 
   const isDismissed = () => Number(localStorage.getItem(DISMISS_KEY) || 0) > Date.now();
   const dismiss = () => localStorage.setItem(DISMISS_KEY, String(Date.now() + DISMISS_DAYS * 86400000));
@@ -25,7 +33,7 @@
   };
 
   const showBanner = (manual = false) => {
-    if (banner || isStandalone() || (!manual && isDismissed())) return;
+    if (banner || isStandalone() || (!manual && (isDismissed() || document.documentElement.classList.contains('publicLanding') || document.documentElement.classList.contains('sessionRestoring')))) return;
     banner = document.createElement('aside');
     banner.className = 'schoolhub-install-banner';
     banner.setAttribute('role', 'dialog');
@@ -63,12 +71,11 @@
         alert('SchoolHub is already installed and running as an app on this device.');
         return;
       }
-      if (!isIOS && !deferredPrompt) {
-        alert('Use your browser menu to look for Install SchoolHub, Install app, or Add to Home Screen. If SchoolHub is already installed, open it from your apps. If no install option appears, try Chrome or Edge.');
+      if (!deferredPrompt) {
+        alert(manualInstructions());
         return;
       }
       if (deferredPrompt) return requestInstall();
-      showBanner(true);
     },
     available() { return !isStandalone() && (!!deferredPrompt || isIOS); },
     isInstalled: isStandalone
