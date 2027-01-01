@@ -11,36 +11,40 @@
     footer.innerHTML = `<div class="public-footer-inner">
       <div class="public-footer-brand"><img src="icon-192.png" width="48" height="48" alt=""><div><strong>AlatiphA SchoolHub</strong><p>Empowering schools through smart, reliable and accessible technology.</p></div></div>
       <div class="public-footer-links">
-        <nav class="public-footer-group" aria-label="Company"><h2>Company</h2><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><a href="${sectionLink('updates')}">App updates</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
+        <nav class="public-footer-group" aria-label="Company"><h2>Company</h2><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
         <nav class="public-footer-group" aria-label="Resources"><h2>Resources</h2><a data-public-resource="promo" href="${resources.promo}">GES Promotion Past Questions</a><a data-public-resource="guide" href="${resources.guide}">SchoolHub User Guide</a></nav>
         <nav class="public-footer-group" aria-label="Legal"><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="refund.html">Refund Policy</a></nav>
       </div>
-      <div class="public-footer-bottom"><small>© <span data-public-year></span> AlatiphA Multimedia</small></div>
+      <div class="public-footer-bottom"><small>Developed by Abdul-Latif Ahmed<br>© All Rights Reserved · AlatiphA Multimedia</small></div>
     </div>`;
   });
   document.querySelectorAll('[data-public-resource]').forEach(link => {
     const url = resources[link.dataset.publicResource];
     if (url) link.href = url;
   });
-  document.querySelectorAll('[data-public-year]').forEach(el => { el.textContent = String(new Date().getFullYear()); });
   document.querySelector('.public-preview img')?.addEventListener('error', event => {
     event.currentTarget.closest('.public-preview').hidden = true;
   });
 
   const menu = document.getElementById('publicMenuButton');
   const nav = document.getElementById('publicNav');
+  const updatesMenu = document.getElementById('updates');
   function closeMenu() {
     if (!menu || !nav) return;
     menu.setAttribute('aria-expanded', 'false');
     nav.classList.remove('is-open');
+    if (updatesMenu) updatesMenu.open = false;
   }
   menu?.addEventListener('click', () => {
     const open = menu.getAttribute('aria-expanded') !== 'true';
     menu.setAttribute('aria-expanded', String(open));
     nav.classList.toggle('is-open', open);
   });
-  nav?.addEventListener('click', event => { if (event.target.closest('a,button')) closeMenu(); });
+  nav?.addEventListener('click', event => { if (event.target.closest('a,button') && !event.target.closest('.public-updates-menu')) closeMenu(); });
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && updatesMenu?.open) {
+      updatesMenu.open = false; updatesMenu.querySelector('summary')?.focus(); return;
+    }
     if (event.key === 'Escape' && menu?.getAttribute('aria-expanded') === 'true') {
       closeMenu(); menu.focus();
     }

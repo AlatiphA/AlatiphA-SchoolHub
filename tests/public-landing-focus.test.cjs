@@ -19,7 +19,7 @@ test('public features use four groups covering the existing capabilities', () =>
   const grid = html.match(/<div class="public-feature-grid">([\s\S]*?)<\/div>/)?.[1];
   assert(grid);
   assert.deepEqual([...grid.matchAll(/<h3>(.*?)<\/h3>/g)].map(match => match[1]),
-    ['Students', 'Academics', 'Money', 'Administration']);
+    ['Students', 'Academics', 'Finance', 'Administration']);
   for (const term of ['attendance', 'admissions', 'grades', 'report cards', 'broadsheets', 'fees', 'receipts', 'staff', 'classes', 'subjects', 'offline', 'sync']) {
     assert(grid.toLowerCase().includes(term), term);
   }
@@ -47,4 +47,12 @@ test('public pricing distinguishes reports from attendance and matches the publi
     ]);
   assert(pricing.includes('Attendance is separate.'));
   assert(pricing.includes('Report cards are separate.'));
+});
+
+test('public footer uses the centered developer credit', () => {
+  const footer = fs.readFileSync(path.join(__dirname, '..', 'public-site.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'public-site.css'), 'utf8');
+  assert(footer.includes('Developed by Abdul-Latif Ahmed<br>© All Rights Reserved · AlatiphA Multimedia'));
+  assert(styles.includes('.public-footer-bottom{grid-column:1/-1;'));
+  assert(styles.includes('text-align:center'));
 });

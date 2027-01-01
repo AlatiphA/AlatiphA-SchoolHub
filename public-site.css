@@ -44,8 +44,8 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 .public-footer .public-footer-group a:last-child,.public-footer .public-footer-group button:last-child{border-bottom:0}
 .public-footer .public-footer-group a:hover,.public-footer .public-footer-group button:hover{color:var(--gold,var(--guide-link,#edca73));text-decoration:underline;text-underline-offset:3px}
 .public-footer .public-footer-group button:disabled{min-height:44px;margin-top:8px;padding:9px 12px;border:1px solid var(--rule,var(--guide-border,#39493e));border-radius:10px;background:var(--surface-alt,var(--guide-field,#263a2e));color:var(--paper,var(--guide-text,#f1efe6));text-decoration:none;cursor:default}
-.public-footer-bottom{grid-column:1/-1;border-top:1px solid var(--rule,var(--guide-border,#39493e));padding-top:18px}
-.public-footer-bottom small{font-size:.86rem}
+.public-footer-bottom{grid-column:1/-1;border-top:1px solid var(--rule,var(--guide-border,#39493e));padding-top:18px;text-align:center}
+.public-footer-bottom small{display:block;font-size:.86rem;line-height:1.6}
 @media(max-width:1000px){.public-footer-inner{grid-template-columns:1fr}.public-footer-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.public-footer{padding:32px 18px 28px}.public-footer-inner{gap:16px}.public-footer-links{grid-template-columns:1fr;gap:14px}.public-footer-brand,.public-footer .public-footer-group{padding:20px}.public-footer-bottom{margin-top:2px}}
 
@@ -96,13 +96,20 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 /* Signed-out support is available through Help; keep its redundant chat bubble off the landing page. */
 html.publicLanding .support-chat{display:none!important}
 
-/* Signed-out visitors can use the same managed update flow as About. */
-.public-update-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:16px 18px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
-#publicLanding .public-update-row h3{margin:0 0 4px;font-size:1rem}
-.public-update-row p{margin:0;color:var(--paper);line-height:1.4}
-.public-update-row small{display:block;margin-top:5px;color:var(--muted);line-height:1.4}
-.public-update-actions{display:flex;flex-wrap:wrap;gap:8px;flex:none}
-.public-update-actions button{min-height:44px;padding:9px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt);color:var(--paper);font-weight:600}
+/* Keep pricing copy aligned with the cards, including in a phone browser's desktop mode. */
+#publicLanding #pricing>p:not(.public-eyebrow){max-width:none}
+
+/* Signed-out visitors can update from the top navigation without leaving the page. */
+.public-updates-menu{position:relative;flex:none}
+.public-updates-menu>summary{list-style:none;min-height:44px;display:flex;align-items:center;padding:8px 5px;color:var(--paper);font-size:.92rem;cursor:pointer}
+.public-updates-menu>summary::-webkit-details-marker{display:none}
+.public-updates-menu>summary:hover,.public-updates-menu[open]>summary{color:var(--gold)}
+.public-updates-panel{position:absolute;z-index:30;top:calc(100% + 8px);right:0;width:min(360px,calc(100vw - 36px));padding:18px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);box-shadow:0 16px 35px rgba(0,0,0,.2)}
+#publicLanding .public-updates-panel h3{margin:0 0 8px;font-size:1rem}
+.public-updates-panel p{margin:0;color:var(--paper);line-height:1.4}
+.public-updates-panel small{display:block;margin-top:8px;color:var(--muted);line-height:1.4}
+.public-update-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px}
+#publicLanding .public-update-actions button{width:100%;min-height:44px;padding:9px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt);color:var(--paper);font-weight:600;text-align:center}
+#publicLanding .public-update-actions .public-primary{background:var(--gold);border-color:var(--gold);color:var(--on-accent)}
 .public-update-actions button:disabled{opacity:.65;cursor:default}
-#updates{scroll-margin-top:24px}
-@media(max-width:700px){.public-update-row{align-items:stretch;flex-direction:column}.public-update-actions{display:grid;grid-template-columns:1fr}.public-update-actions button{width:100%}}
+@media(max-width:1000px){.public-nav{max-height:calc(100vh - 90px);overflow-y:auto}.public-updates-menu{width:100%}.public-updates-menu>summary{padding:10px 12px}.public-updates-panel{position:static;width:100%;box-shadow:none;margin-top:4px}}
