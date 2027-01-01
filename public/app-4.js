@@ -1,6 +1,6 @@
 // AlatiphA SchoolHub — app-4.js
 // v40 sync-safety patch: non-destructive hydration, dirty-record upserts, explicit cloud-confirmed deletes.
-const APP_VERSION = '40.1.296';
+const APP_VERSION = '40.1.297';
 const STUDENT_RESULTS_PAGE_SIZE = 50;
 let studentListVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
 let studentDetailsTableVisibleCount = STUDENT_RESULTS_PAGE_SIZE;
@@ -6379,12 +6379,13 @@ document.getElementById('addStaffBtn').addEventListener('click', async () => {
 
 
 
-/* ---------- Inline Help / FAQ / Privacy / Terms ---------- */
+/* ---------- Inline Help / FAQ / Privacy / Terms / Refund ---------- */
 const INLINE_DOCS = {
   faq: { title: 'Help & FAQ', templateId: 'inlineDocTemplateFaq' },
   guide: { title: 'Complete user guide', url: 'complete-user-guide.html' },
   privacy: { title: 'Privacy Notice', templateId: 'inlineDocTemplatePrivacy' },
-  terms: { title: 'Terms of Use', templateId: 'inlineDocTemplateTerms' }
+  terms: { title: 'Terms of Use', templateId: 'inlineDocTemplateTerms' },
+  refund: { title: 'Refund Policy', templateId: 'inlineDocTemplateRefund' }
 };
 
 let inlineDocReturnFocus = null;

@@ -28,3 +28,35 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 .public-footer nav button:hover{color:var(--gold,var(--guide-link,#edca73))}
 .public-footer nav button:focus-visible{outline:3px solid var(--gold,var(--guide-link,#edca73));outline-offset:3px}
 .public-footer nav button:disabled{cursor:default;color:var(--muted,var(--guide-muted,#b5c7bb))}
+
+/* A readable, touch-friendly footer shared by the landing and public documents. */
+.public-footer{display:block;background:var(--ink,var(--guide-bg,#16241c));padding:48px 24px 28px}
+.public-footer-inner{max-width:1144px;margin:0 auto;display:grid;grid-template-columns:minmax(240px,.85fr) minmax(0,2fr);gap:24px 34px;align-items:start}
+.public-footer-brand,.public-footer-group{min-width:0;background:var(--surface,var(--guide-field,#20342a));border:1px solid var(--rule,var(--guide-border,#39493e));border-radius:18px}
+.public-footer-brand{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;padding:22px;align-items:start}
+.public-footer-brand img{display:block;border-radius:12px}
+.public-footer-brand strong{display:block;color:var(--paper,var(--guide-text,#f1efe6));font-size:1.08rem;line-height:1.3}
+.public-footer-brand p{margin:10px 0 0;line-height:1.5;font-size:.95rem}
+.public-footer-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.public-footer .public-footer-group{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:18px 20px}
+#publicLanding .public-footer h2,.public-footer h2{font-family:inherit;font-size:1rem;font-weight:700;letter-spacing:.01em;line-height:1.3;color:var(--paper,var(--guide-text,#f1efe6));margin:0 0 8px;text-align:center}
+.public-footer .public-footer-group a,.public-footer .public-footer-group button{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:10px 0;border:0;border-bottom:1px solid var(--rule,var(--guide-border,#39493e));background:none;color:var(--paper,var(--guide-text,#f1efe6));font:inherit;font-size:1rem;text-align:center;text-decoration:none;line-height:1.4;overflow-wrap:anywhere;cursor:pointer}
+.public-footer .public-footer-group a:last-child,.public-footer .public-footer-group button:last-child{border-bottom:0}
+.public-footer .public-footer-group a:hover,.public-footer .public-footer-group button:hover{color:var(--gold,var(--guide-link,#edca73));text-decoration:underline;text-underline-offset:3px}
+.public-footer .public-footer-group button:disabled{min-height:44px;margin-top:8px;padding:9px 12px;border:1px solid var(--rule,var(--guide-border,#39493e));border-radius:10px;background:var(--surface-alt,var(--guide-field,#263a2e));color:var(--paper,var(--guide-text,#f1efe6));text-decoration:none;cursor:default}
+.public-footer-bottom{grid-column:1/-1;border-top:1px solid var(--rule,var(--guide-border,#39493e));padding-top:18px}
+.public-footer-bottom small{font-size:.86rem}
+@media(max-width:1000px){.public-footer-inner{grid-template-columns:1fr}.public-footer-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.public-footer{padding:32px 18px 28px}.public-footer-inner{gap:16px}.public-footer-links{grid-template-columns:1fr;gap:14px}.public-footer-brand,.public-footer .public-footer-group{padding:20px}.public-footer-bottom{margin-top:2px}}
+
+/* Standalone FAQ and policies have an explicit back destination. */
+.standalone-doc-head{flex-direction:column;align-items:center;gap:12px;padding:20px;background:var(--surface-alt,var(--guide-field,#263a2e));text-align:center}
+.standalone-doc-head h1{font-family:Fraunces,Georgia,serif;font-size:clamp(1.4rem,4vw,1.85rem);line-height:1.2}
+.standalone-back-link{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:10px 18px;border:1px solid var(--gold,var(--guide-link,#edca73));border-radius:999px;background:var(--surface,var(--guide-field,#20342a));color:var(--paper,var(--guide-text,#f1efe6));font:600 1rem 'IBM Plex Sans',Arial,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.standalone-back-link svg{display:block;flex:none}
+.standalone-back-link:hover{border-color:var(--gold,var(--guide-link,#edca73));color:var(--gold,var(--guide-link,#edca73))}
+.standalone-back-link:focus-visible{outline:3px solid var(--gold,var(--guide-link,#edca73));outline-offset:3px}
+@media(max-width:700px){.standalone-doc-head{padding:16px}.standalone-doc-head h1{margin:0}}
+.guide-app-link{text-align:center}
+.schoolhub-post a.standalone-back-link{color:var(--guide-text)}
+.schoolhub-post a.standalone-back-link:hover{color:var(--guide-link)}

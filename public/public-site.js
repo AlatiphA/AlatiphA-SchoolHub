@@ -2,17 +2,21 @@
 (function () {
   'use strict';
   const resources = Object.freeze({
-    pasco: 'https://alatipha.github.io/GES-Pasco/',
-    promo: 'https://alatipha.github.io/AlatiphA-GES-PromoHub/',
+    promo: 'https://ges-promohub.web.app/',
     guide: 'complete-user-guide.html'
   });
   const onLanding = !!document.getElementById('publicLanding');
   const sectionLink = id => (onLanding ? '#' : 'index.html#') + id;
   document.querySelectorAll('[data-public-footer]').forEach(footer => {
-    footer.innerHTML = `<div><strong>AlatiphA SchoolHub</strong><p>Empowering schools through smart, reliable and accessible technology.</p><small>© <span data-public-year></span> AlatiphA Multimedia</small></div>
-      <nav aria-label="Company"><strong>Company</strong><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
-      <nav aria-label="Resources"><strong>Resources</strong><a data-public-resource="pasco" href="${resources.pasco}">GES Pasco</a><a data-public-resource="promo" href="${resources.promo}">GES Promotion Past Questions</a><a data-public-resource="guide" href="${resources.guide}">SchoolHub User Guide</a></nav>
-      <nav aria-label="Legal"><strong>Legal</strong><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>`;
+    footer.innerHTML = `<div class="public-footer-inner">
+      <div class="public-footer-brand"><img src="icon-192.png" width="48" height="48" alt=""><div><strong>AlatiphA SchoolHub</strong><p>Empowering schools through smart, reliable and accessible technology.</p></div></div>
+      <div class="public-footer-links">
+        <nav class="public-footer-group" aria-label="Company"><h2>Company</h2><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
+        <nav class="public-footer-group" aria-label="Resources"><h2>Resources</h2><a data-public-resource="promo" href="${resources.promo}">GES Promotion Past Questions</a><a data-public-resource="guide" href="${resources.guide}">SchoolHub User Guide</a></nav>
+        <nav class="public-footer-group" aria-label="Legal"><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="refund.html">Refund Policy</a></nav>
+      </div>
+      <div class="public-footer-bottom"><small>© <span data-public-year></span> AlatiphA Multimedia</small></div>
+    </div>`;
   });
   document.querySelectorAll('[data-public-resource]').forEach(link => {
     const url = resources[link.dataset.publicResource];
