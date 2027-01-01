@@ -12,7 +12,8 @@ test('public hero offers the two existing account actions', () => {
   assert.match(actions, /data-public-auth="signup">Get Started<\/button>/);
   assert.match(actions, /data-public-auth="login">Sign In<\/button>/);
   assert(!actions.includes('data-public-install'));
-  assert.match(html, /id="install"[\s\S]*?data-public-install>Install App<\/button>/);
+  const footer = fs.readFileSync(path.join(__dirname, '..', 'public-site.js'), 'utf8');
+  assert(footer.includes('data-public-install-footer>Install App</button>'));
 });
 
 test('public features use four groups covering the existing capabilities', () => {
@@ -25,16 +26,22 @@ test('public features use four groups covering the existing capabilities', () =>
   }
 });
 
-test('landing preview is a real fictional-data task and the help section retains public destinations', () => {
+test('landing preview is a real fictional-data task and About and Contact stay reachable', () => {
   assert.match(html, /src="landing-attendance-demo\.png"[^>]+alt="[^"]*fictional pupils/);
   assert(fs.statSync(path.join(__dirname, '..', 'landing-attendance-demo.png')).size > 1000);
-  for (const id of ['features', 'pricing', 'help', 'install', 'about', 'resources', 'contact']) {
+  for (const id of ['features', 'pricing', 'help', 'about', 'contact']) {
     assert(html.includes(`id="${id}"`), id);
   }
   assert(html.indexOf('class="public-preview"') < html.indexOf('id="features"'));
   assert(html.indexOf('id="features"') < html.indexOf('id="pricing"'));
   assert(html.indexOf('id="pricing"') < html.indexOf('id="help"'));
-  assert.equal((html.match(/data-public-install>Install App<\/button>/g) || []).length, 1);
+  assert(!html.includes('class="public-help-grid"'));
+  assert(!html.includes('id="resources"'));
+  assert(!html.includes('data-public-install>Install App</button>'));
+  const footer = fs.readFileSync(path.join(__dirname, '..', 'public-site.js'), 'utf8');
+  assert(!footer.includes('>Support</a>'));
+  assert(footer.includes('data-public-resource="promo"'));
+  assert(footer.includes('data-public-resource="guide"'));
 });
 
 test('public pricing distinguishes reports from attendance and matches the published amounts', () => {

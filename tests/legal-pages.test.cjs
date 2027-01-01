@@ -56,9 +56,9 @@ test('public legal navigation includes refunds and an explicit return to SchoolH
 });
 
 test('public resources use verified destinations without a GitHub Pages link', () => {
+  assert(read('public-site.js').includes('https://ges-promohub.web.app/'));
   for (const name of ['index.html', 'public-site.js']) {
     const source = read(name);
-    assert(source.includes('https://ges-promohub.web.app/'), name);
     assert(!source.includes('alatipha.github.io'), name);
     assert(!source.includes('data-public-resource="pasco"'), name);
   }
