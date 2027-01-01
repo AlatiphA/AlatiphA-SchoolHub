@@ -33,7 +33,7 @@
   };
 
   const showBanner = (manual = false) => {
-    if (banner || isStandalone() || (!manual && (isDismissed() || document.documentElement.classList.contains('publicLanding') || document.documentElement.classList.contains('sessionRestoring')))) return;
+    if (banner || isStandalone() || (!manual && (isDismissed() || !document.getElementById('authGate') || document.documentElement.classList.contains('publicLanding') || document.documentElement.classList.contains('sessionRestoring')))) return;
     banner = document.createElement('aside');
     banner.className = 'schoolhub-install-banner';
     banner.setAttribute('role', 'dialog');

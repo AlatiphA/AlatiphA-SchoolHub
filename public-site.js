@@ -10,7 +10,7 @@
   const sectionLink = id => (onLanding ? '#' : 'index.html#') + id;
   document.querySelectorAll('[data-public-footer]').forEach(footer => {
     footer.innerHTML = `<div><strong>AlatiphA SchoolHub</strong><p>Empowering schools through smart, reliable and accessible technology.</p><small>© <span data-public-year></span> AlatiphA Multimedia</small></div>
-      <nav aria-label="Company"><strong>Company</strong><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><a href="${sectionLink('install')}">Install App</a></nav>
+      <nav aria-label="Company"><strong>Company</strong><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
       <nav aria-label="Resources"><strong>Resources</strong><a data-public-resource="pasco" href="${resources.pasco}">GES Pasco</a><a data-public-resource="promo" href="${resources.promo}">GES Promotion Past Questions</a><a data-public-resource="guide" href="${resources.guide}">SchoolHub User Guide</a></nav>
       <nav aria-label="Legal"><strong>Legal</strong><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a></nav>`;
   });
@@ -58,11 +58,13 @@
   function refreshInstallButtons() {
     const installed = window.SchoolHubInstall?.isInstalled();
     document.querySelectorAll('[data-public-install]').forEach(button => {
-      button.hidden = !!installed;
+      const footerButton = button.hasAttribute('data-public-install-footer');
+      button.hidden = !!installed && !footerButton;
       button.disabled = !!installed;
+      if (footerButton) button.textContent = installed ? 'Installed app' : 'Install App';
     });
   }
   document.querySelectorAll('[data-public-install]').forEach(button => button.addEventListener('click', () => window.SchoolHubInstall?.prompt()));
-  window.addEventListener('appinstalled', refreshInstallButtons);
+  window.addEventListener('appinstalled', () => setTimeout(refreshInstallButtons, 0));
   window.addEventListener('load', refreshInstallButtons);
 })();

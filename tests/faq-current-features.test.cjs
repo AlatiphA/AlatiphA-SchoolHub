@@ -56,6 +56,21 @@ test('root and public index keep matching inline FAQ content', () => {
   assert.equal(extract(index),standalone.replace(/\r\n/g, "\n").trim());
 });
 
+test('FAQ introduces installation and accounts before packages and owner controls', () => {
+  const headings = [
+    'SchoolHub help · Updated 1 January 2027',
+    'Install SchoolHub and keep it updated',
+    'Getting started &amp; accounts',
+    'Current packages, owner controls and automatic updates',
+    'Find your way around'
+  ];
+  for (const [name, html] of [['standalone FAQ', faq], ['in-app FAQ', index]]) {
+    const positions = headings.map(heading => html.indexOf(heading));
+    assert(positions.every(position => position >= 0), `${name} is missing an introductory section`);
+    assert(positions.every((position, i) => i === 0 || position > positions[i - 1]), `${name} has sections out of order`);
+  }
+});
+
 test('FAQ preserves important existing help topics and support links', () => {
   for (const phrase of ['Save, Update &amp; deleting','Attendance &amp; Calendar','Backup, recovery &amp; rollover','Security &amp; troubleshooting','Call 0243443688']) {
     assert.ok(faq.includes(phrase), `existing FAQ topic missing: ${phrase}`);

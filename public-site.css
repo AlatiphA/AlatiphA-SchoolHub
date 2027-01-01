@@ -24,3 +24,7 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 .public-footer p,.public-footer small,.public-footer nav a{color:var(--muted,var(--guide-muted,#b5c7bb))}
 .public-footer nav a:hover{color:var(--gold,var(--guide-link,#edca73))}
 .public-footer a:focus-visible{outline:3px solid var(--gold,var(--guide-link,#edca73));outline-offset:3px}
+.public-footer nav button{background:none;border:0;padding:0;color:var(--muted,var(--guide-muted,#b5c7bb));font:inherit;text-align:left;line-height:inherit;cursor:pointer}
+.public-footer nav button:hover{color:var(--gold,var(--guide-link,#edca73))}
+.public-footer nav button:focus-visible{outline:3px solid var(--gold,var(--guide-link,#edca73));outline-offset:3px}
+.public-footer nav button:disabled{cursor:default;color:var(--muted,var(--guide-muted,#b5c7bb))}
