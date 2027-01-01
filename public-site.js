@@ -11,7 +11,7 @@
     footer.innerHTML = `<div class="public-footer-inner">
       <div class="public-footer-brand"><img src="icon-192.png" width="48" height="48" alt=""><div><strong>AlatiphA SchoolHub</strong><p>Empowering schools through smart, reliable and accessible technology.</p></div></div>
       <div class="public-footer-links">
-        <nav class="public-footer-group" aria-label="Company"><h2>Company</h2><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
+        <nav class="public-footer-group" aria-label="Company"><h2>Company</h2><a href="${sectionLink('pricing')}">Pricing</a><a href="${sectionLink('about')}">About Us</a><a href="${sectionLink('contact')}">Contact Us</a><a href="${sectionLink('contact')}">Support</a><a href="faq.html">FAQ</a><a href="${sectionLink('updates')}">App updates</a><button type="button" data-public-install data-public-install-footer>Install App</button></nav>
         <nav class="public-footer-group" aria-label="Resources"><h2>Resources</h2><a data-public-resource="promo" href="${resources.promo}">GES Promotion Past Questions</a><a data-public-resource="guide" href="${resources.guide}">SchoolHub User Guide</a></nav>
         <nav class="public-footer-group" aria-label="Legal"><h2>Legal</h2><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Service</a><a href="refund.html">Refund Policy</a></nav>
       </div>

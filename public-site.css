@@ -95,3 +95,14 @@ html.locked #publicLanding,html.authing #publicLanding,html.sessionRestoring #pu
 @media(max-width:600px){.public-preview{max-width:360px}.public-help-grid,.public-price-grid{grid-template-columns:1fr}.public-help-panel{padding:18px}.public-help{padding-top:40px;padding-bottom:40px}}
 /* Signed-out support is available through Help; keep its redundant chat bubble off the landing page. */
 html.publicLanding .support-chat{display:none!important}
+
+/* Signed-out visitors can use the same managed update flow as About. */
+.public-update-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:16px 18px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+#publicLanding .public-update-row h3{margin:0 0 4px;font-size:1rem}
+.public-update-row p{margin:0;color:var(--paper);line-height:1.4}
+.public-update-row small{display:block;margin-top:5px;color:var(--muted);line-height:1.4}
+.public-update-actions{display:flex;flex-wrap:wrap;gap:8px;flex:none}
+.public-update-actions button{min-height:44px;padding:9px 14px;border:1px solid var(--rule);border-radius:10px;background:var(--surface-alt);color:var(--paper);font-weight:600}
+.public-update-actions button:disabled{opacity:.65;cursor:default}
+#updates{scroll-margin-top:24px}
+@media(max-width:700px){.public-update-row{align-items:stretch;flex-direction:column}.public-update-actions{display:grid;grid-template-columns:1fr}.public-update-actions button{width:100%}}

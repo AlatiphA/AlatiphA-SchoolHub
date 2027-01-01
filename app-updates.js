@@ -14,8 +14,10 @@
     }
   }
   function display(message,ready=false,state){
-    const status=element('aboutUpdateStatus'),check=element('aboutCheckUpdateBtn'),install=element('aboutInstallUpdateBtn');
-    if(status)status.textContent=message;
+    const statuses=[element('aboutUpdateStatus'),element('publicUpdateStatus')];
+    const checks=[element('aboutCheckUpdateBtn'),element('publicCheckUpdateBtn')];
+    const installs=[element('aboutInstallUpdateBtn'),element('publicInstallUpdateBtn')];
+    for(const status of statuses)if(status)status.textContent=message;
     if(!state){
       if(ready||/update is ready|available|downloading|installing/i.test(message))state='available';
       else if(/up to date/i.test(message))state='current';
@@ -24,8 +26,8 @@
       else state='unknown';
     }
     updateSummary(state);
-    if(check)check.disabled=checking||installing;
-    if(install){install.hidden=!ready&&!installing;install.disabled=!ready||checking||installing;install.textContent=installing?'Installing…':'Install update';}
+    for(const check of checks)if(check)check.disabled=checking||installing;
+    for(const install of installs)if(install){install.hidden=!ready&&!installing;install.disabled=!ready||checking||installing;install.textContent=installing?'Installing…':'Install update';}
   }
   function versionOf(worker){
     if(!worker||typeof root.MessageChannel!=='function')return Promise.resolve('');
@@ -82,7 +84,7 @@
       updateSummary('checking');
       if(!('serviceWorker' in root.navigator))throw Error('Updates are unavailable in this browser.');
       const reg=await root.navigator.serviceWorker.getRegistration('./');
-      if(!reg)throw Error('Offline support is still starting. Reload once and try again.');
+      if(!reg)throw Error('Offline support is still starting. Wait a moment and try again.');
       registration=reg;observe(reg);await reg.update();
       checking=false;await refresh();
     }catch(error){checking=false;display('Update check failed. '+(error.message||'Try again when online.'),!!registration?.waiting);}
@@ -113,6 +115,8 @@
     if(installed)return;installed=version;
     try{const cached=JSON.parse(root.localStorage.getItem(REMOTE_KEY+'_data')||'null');if(cached&&/^\d+\.\d+\.\d+$/.test(cached.version||''))remote=cached;}catch(_){}
     element('aboutInstallUpdateBtn')?.addEventListener('click',install);
+    element('publicCheckUpdateBtn')?.addEventListener('click',check);
+    element('publicInstallUpdateBtn')?.addEventListener('click',install);
     root.addEventListener('schoolhub-sw-update-ready',()=>refresh());
     root.navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(!installing)refresh();});
     updateSummary('unknown');
