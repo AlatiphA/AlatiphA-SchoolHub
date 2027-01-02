@@ -11,7 +11,7 @@
 </head>
 <body>
   <main class="admissions-shell">
-    <header class="admissions-header"><a href="./"><img src="icon-192.png" alt=""><span>AlatiphA SchoolHub</span></a><span>School admissions</span></header>
+    <header class="admissions-header"><a href="./"><img src="icon-192.png" alt=""><span>AlatiphA SchoolHub</span></a><p class="admissions-page-label">School admissions</p></header>
     <section class="admissions-intro"><p class="eyebrow">One child per application</p><h1 id="schoolName">School admissions</h1><p id="schoolInstructions"></p><p id="admissionYear"></p></section>
     <p id="pageStatus" role="status" aria-live="polite">Checking the school’s admission period…</p>
     <form id="applicationForm" hidden>
@@ -57,7 +57,7 @@
       </section>
     </form>
     <section id="confirmation" class="card" hidden><h2>Application submitted</h2><p>Keep this reference and contact the school if you need help. Status checking will be available in a later release.</p><p class="reference" id="applicationReference"></p><button id="anotherApplication" type="button">Apply for another child</button></section>
-    <footer><a href="privacy.html">SchoolHub privacy</a><span>Applications are reviewed by the school. Submission is not enrolment.</span></footer>
+    <footer class="admissions-footer"><div class="admissions-footer-info"><a href="privacy.html">SchoolHub privacy</a><span>Applications are reviewed by the school. Submission is not enrolment.</span></div><div class="admissions-footer-credit">Developed by Abdul-Latif Ahmed<br>© All Rights Reserved · AlatiphA Multimedia</div></footer>
   </main>
   <script src="firebase-config.js"></script>
   <script src="vendor/cdn/firebase/13.4.0/firebase-app-compat.js"></script>
