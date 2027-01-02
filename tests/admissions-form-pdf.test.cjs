@@ -15,6 +15,19 @@ const load = async bytes => {
   return pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
 };
 
+test('blank PDF downloads follow the online submission form without submitting it', () => {
+  const html = fs.readFileSync('admissions.html', 'utf8');
+  const formStart = html.indexOf('<form id="applicationForm"');
+  const submit = html.indexOf('id="submitApplication"');
+  const downloads = html.indexOf('id="admissionFormDownloads"');
+  const formEnd = html.indexOf('</form>', formStart);
+  assert(formStart >= 0 && submit > formStart && downloads > submit && downloads < formEnd);
+  for (const id of ['downloadFillableForm', 'downloadPrintableForm']) {
+    assert.match(html, new RegExp('id="' + id + '" type="button"'));
+  }
+  assert.equal(html, fs.readFileSync('public/admissions.html', 'utf8'));
+});
+
 test('fillable form is A4, school branded and has editable agreed fields', async () => {
   const result = form.generate(jspdf, branding, classes, '2026/2027', true);
   assert.equal(result.logoIncluded, true);

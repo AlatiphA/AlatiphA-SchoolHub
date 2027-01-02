@@ -14,13 +14,6 @@
     <header class="admissions-header"><a href="./"><img src="icon-192.png" alt=""><span>AlatiphA SchoolHub</span></a><span>School admissions</span></header>
     <section class="admissions-intro"><p class="eyebrow">One child per application</p><h1 id="schoolName">School admissions</h1><p id="schoolInstructions"></p><p id="admissionYear"></p></section>
     <p id="pageStatus" role="status" aria-live="polite">Checking the school’s admission period…</p>
-    <section id="admissionFormDownloads" class="card" hidden aria-labelledby="admissionFormDownloadsTitle">
-      <h2 id="admissionFormDownloadsTitle">Download a blank application form</h2>
-      <p class="hint">Choose a PDF you can fill in a compatible PDF viewer, or a clear form to print and complete by hand. The school admissions privacy notice is included in either PDF. Downloading a form does not submit an application or reserve a place.</p>
-      <div class="download-actions"><button id="downloadFillableForm" type="button">Download fillable PDF</button><button id="downloadPrintableForm" type="button">Download printable PDF</button></div>
-      <p id="pdfStatus" class="hint" role="status" aria-live="polite"></p>
-      <p class="hint">PDF form support varies by phone and viewer. If fields do not save after you fill them, use the printable form. Open the downloaded PDF in a PDF viewer to print it. Return the saved PDF through the school’s approved email or WhatsApp contact, or hand in the printed form at the school office.</p>
-    </section>
     <form id="applicationForm" hidden>
       <section class="card"><h2>1. Child and class</h2>
         <label>Class applied for<select id="classOption" required><option value="">Choose a class</option></select></label>
@@ -54,6 +47,13 @@
         <label class="declaration"><input id="declaration" type="checkbox" required><span>I am the parent or authorised guardian. The details are accurate, and I have read the school admissions privacy notice.</span></label>
         <p class="hint">Submitting sends this application to the school for review. It does not enrol the child or reserve a place. A connection is required; SchoolHub will not queue the form offline.</p>
         <button id="submitApplication" type="submit">Submit application</button>
+      </section>
+      <section id="admissionFormDownloads" class="card" hidden aria-labelledby="admissionFormDownloadsTitle">
+        <h2 id="admissionFormDownloadsTitle">Download a blank application form</h2>
+        <p class="hint">Choose a PDF you can fill in a compatible PDF viewer, or a clear form to print and complete by hand. The school admissions privacy notice is included in either PDF. Downloading a form does not submit an application or reserve a place.</p>
+        <div class="download-actions"><button id="downloadFillableForm" type="button">Download fillable PDF</button><button id="downloadPrintableForm" type="button">Download printable PDF</button></div>
+        <p id="pdfStatus" class="hint" role="status" aria-live="polite"></p>
+        <p class="hint">PDF form support varies by phone and viewer. If fields do not save after you fill them, use the printable form. Open the downloaded PDF in a PDF viewer to print it. Return the saved PDF through the school’s approved email or WhatsApp contact, or hand in the printed form at the school office.</p>
       </section>
     </form>
     <section id="confirmation" class="card" hidden><h2>Application submitted</h2><p>Keep this reference and contact the school if you need help. Status checking will be available in a later release.</p><p class="reference" id="applicationReference"></p><button id="anotherApplication" type="button">Apply for another child</button></section>
